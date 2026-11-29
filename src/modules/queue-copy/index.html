@@ -360,10 +360,14 @@
 </fieldset>
 
 <!-- Confirm Queue Copy modal -->
-<dialog id="copy-modal" aria-labelledby="copy-modal-title">
-    <div class="copy-modal-body">
-        <h3 id="copy-modal-title" class="m-0 mb-4">Confirm Queue Copy</h3>
-
+<dialog id="copy-modal" class="modal-md" aria-labelledby="copy-modal-title">
+    <div class="modal-head">
+        <div class="flex-row justify-between items-center mb-4">
+            <h3 id="copy-modal-title" class="m-0">Confirm Queue Copy</h3>
+            <button id="copy-modal-close" type="button" class="btn-icon modal-close" title="Close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+        </div>
+    </div>
+    <div class="modal-body">
         <!-- Verification phase -->
         <div id="copy-modal-verify" class="copy-modal-section">
             <div class="copy-modal-block">
@@ -442,8 +446,9 @@
             </div>
             <div id="copy-run-error" class="text-error mt-2 hidden text-body-sm"></div>
         </div>
-
-        <div class="flex-row justify-between mt-4">
+    </div>
+    <div class="modal-foot">
+        <div class="flex-row justify-end gap-2 mt-4">
             <button id="copy-modal-cancel" class="btn btn-secondary">Cancel</button>
             <button id="copy-modal-start" class="btn btn-primary" disabled>Copy</button>
         </div>

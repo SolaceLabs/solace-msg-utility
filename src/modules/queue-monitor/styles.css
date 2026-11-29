@@ -267,7 +267,10 @@ th[aria-sort='descending'] .qmon-sort svg { opacity: 1; }
 
 .qmon-error { color: var(--status-error); }
 
-/* The queue popup. The frame (width, padding, backdrop, scrolling) is the shared dialog.modal-lg. */
+/* The queue popup. The frame (width, padding, backdrop) is the shared dialog.modal-lg; the title row and
+ * the toolbar stay in view in its head while its body scrolls. */
+.qmon-detail-toolbar { margin-bottom: 1rem; }
+
 .qmon-detail-title { min-width: 0; }
 
 .qmon-detail-title h3 { overflow-wrap: anywhere; }
@@ -283,7 +286,6 @@ th[aria-sort='descending'] .qmon-sort svg { opacity: 1; }
     flex-direction: column;
     gap: 1.25rem;
     min-width: 0;
-    margin-top: 1rem;
 }
 
 .qmon-detail-message {

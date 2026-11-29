@@ -155,74 +155,86 @@
 
 <!-- Solace Advanced Settings Modal (native <dialog>) -->
 <dialog id="solace-settings-modal" aria-labelledby="solace-settings-modal-title">
-    <h3 id="solace-settings-modal-title">Advanced Connection Settings</h3>
-    <div class="form-group">
-        <label>Connect Retries</label>
-        <input type="number" id="sol-connect-retries" class="form-control" value="0" min="0">
+    <div class="modal-head">
+        <div class="flex-row justify-between items-center mb-4">
+            <h3 id="solace-settings-modal-title" class="m-0">Advanced Connection Settings</h3>
+            <button id="btn-settings-close" type="button" class="btn-icon modal-close" title="Close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+        </div>
     </div>
-    <div class="form-group">
-        <label>Connect Timeout (ms)</label>
-        <input type="number" id="sol-connect-timeout" class="form-control" value="10000" min="100">
+    <div class="modal-body">
+        <div class="form-group">
+            <label>Connect Retries</label>
+            <input type="number" id="sol-connect-retries" class="form-control" value="0" min="0">
+        </div>
+        <div class="form-group">
+            <label>Connect Timeout (ms)</label>
+            <input type="number" id="sol-connect-timeout" class="form-control" value="10000" min="100">
+        </div>
+        <div class="form-group">
+            <label>Reconnect Retries</label>
+            <input type="number" id="sol-reconnect-retries" class="form-control" value="1" min="-1">
+            <small class="text-secondary text-xs">-1 for infinite</small>
+        </div>
+        <div class="form-group">
+            <label>Reconnect Wait (ms)</label>
+            <input type="number" id="sol-reconnect-wait" class="form-control" value="3000" min="100">
+        </div>
+        <div class="form-group">
+            <label for="sol-max-messages">Max Messages per Queue</label>
+            <input type="number" id="sol-max-messages" class="form-control" value="100" min="1" max="10000" step="1">
+            <div class="invalid-feedback" id="sol-max-messages-error"></div>
+        </div>
+        <div class="form-group">
+            <label for="solace-client-name-id">Client Name Identifier</label>
+            <input type="text" id="solace-client-name-id" class="form-control" maxlength="100"
+                placeholder="Auto-generated identifier (editable)">
+            <div class="invalid-feedback" id="solace-client-name-id-error"></div>
+        </div>
     </div>
-    <div class="form-group">
-        <label>Reconnect Retries</label>
-        <input type="number" id="sol-reconnect-retries" class="form-control" value="1" min="-1">
-        <small class="text-secondary text-xs">-1 for infinite</small>
-    </div>
-    <div class="form-group">
-        <label>Reconnect Wait (ms)</label>
-        <input type="number" id="sol-reconnect-wait" class="form-control" value="3000" min="100">
-    </div>
-    <div class="form-group">
-        <label for="sol-max-messages">Max Messages per Queue</label>
-        <input type="number" id="sol-max-messages" class="form-control" value="100" min="1" max="10000" step="1">
-        <div class="invalid-feedback" id="sol-max-messages-error"></div>
-    </div>
-    <div class="form-group">
-        <label for="solace-client-name-id">Client Name Identifier</label>
-        <input type="text" id="solace-client-name-id" class="form-control" maxlength="100"
-            placeholder="Auto-generated identifier (editable)">
-        <div class="invalid-feedback" id="solace-client-name-id-error"></div>
-    </div>
-    <div class="flex-row justify-between mt-4">
-        <button id="btn-cancel-settings" class="btn btn-secondary">Close</button>
+    <div class="modal-foot">
+        <div class="flex-row justify-end gap-2 mt-4">
+            <button id="btn-cancel-settings" class="btn btn-secondary">Close</button>
+        </div>
     </div>
 </dialog>
 
 <!-- SSL Trust Modal (native <dialog>) -->
-<dialog id="ssl-trust-modal" aria-labelledby="ssl-trust-modal-title" class="conn-ssl-dialog">
-    <div class="flex-col gap-4">
-        <div class="flex-row justify-between items-center">
+<dialog id="ssl-trust-modal" aria-labelledby="ssl-trust-modal-title">
+    <div class="modal-head">
+        <div class="flex-row justify-between items-center mb-4">
             <h3 id="ssl-trust-modal-title" class="m-0">Certificate Trust Helper</h3>
-            <button id="btn-close-ssl-modal" class="btn-icon conn-ssl-close" title="Close" aria-label="Close">&times;</button>
+            <button id="btn-close-ssl-modal" type="button" class="btn-icon modal-close" title="Close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
         </div>
+    </div>
+    <div class="modal-body">
+        <div class="flex-col gap-4">
+            <div class="text-secondary leading-normal">
+                <p class="mt-0">The browser may have blocked the connection because the broker's certificate is
+                    not trusted.</p>
 
-        <div class="text-secondary leading-normal">
-            <p class="mt-0">The browser may have blocked the connection because the broker's certificate is
-                not trusted.</p>
+                <div class="p-4 conn-ssl-box">
+                    <strong>Step 1:</strong> Click the link below to open the broker in a new tab.<br>
+                    <strong>Step 2:</strong> If you see a privacy warning, click <strong>Advanced</strong> and then
+                    <strong>Proceed</strong> (or Accept).<br>
+                    <strong>Step 3:</strong> Once the page loads, close that tab and return here to connect.
+                </div>
 
-            <div class="p-4 conn-ssl-box">
-                <strong>Step 1:</strong> Click the link below to open the broker in a new tab.<br>
-                <strong>Step 2:</strong> If you see a privacy warning, click <strong>Advanced</strong> and then
-                <strong>Proceed</strong> (or Accept).<br>
-                <strong>Step 3:</strong> Once the page loads, close that tab and return here to connect.
+                <p class="mt-4 mb-0"><strong>Or it could be CORS</strong></p>
+                <div class="p-4 conn-ssl-box">
+                    "Failed to fetch" can also mean the broker did not send an
+                    <code>Access-Control-Allow-Origin</code> header that permits this page's origin.
+                    If trusting the certificate doesn't fix it, ask your broker admin to enable CORS
+                    for this page's origin:<br>
+                    <span id="cors-origin-text" class="conn-ssl-origin"></span>
+                </div>
             </div>
 
-            <p class="mt-4 mb-0"><strong>Or it could be CORS</strong></p>
-            <div class="p-4 conn-ssl-box">
-                "Failed to fetch" can also mean the broker did not send an
-                <code>Access-Control-Allow-Origin</code> header that permits this page's origin.
-                If trusting the certificate doesn't fix it, ask your broker admin to enable CORS
-                for this page's origin:<br>
-                <span id="cors-origin-text" class="conn-ssl-origin"></span>
-            </div>
-        </div>
-
-        <div class="text-center mt-2">
-            <a id="ssl-trust-link" href="#" target="_blank" class="btn btn-primary conn-ssl-link">
-                Open Broker URL ↗
-            </a>
-            <div id="ssl-trust-url-text" class="text-secondary mt-2 conn-ssl-url">
+            <div class="text-center mt-2">
+                <a id="ssl-trust-link" href="#" target="_blank" class="btn btn-primary conn-ssl-link">
+                    Open Broker URL ↗
+                </a>
+                <div id="ssl-trust-url-text" class="text-secondary mt-2 conn-ssl-url">
+                </div>
             </div>
         </div>
     </div>

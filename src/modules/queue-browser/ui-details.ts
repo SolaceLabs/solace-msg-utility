@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { errMessage, escapeHtml } from '../../core/utils';
 import { logger } from '../../core/logger';
 import { showToast } from '../../core/toast';
+import { openModal } from '../../core/dom';
 import { showPayload } from './features.js';
 import { bytesToBase64, contentFileName } from './payload.js';
 import { detectKind, imageSize, MAX_PREVIEW_PIXELS, type PreviewImage } from './file-kind.js';
@@ -232,7 +233,7 @@ export function initDetails(ctx: AppContext) {
     ui.showRawContent = function (msg: any) {
         const els = ui.getElements();
         els.rawContentText.textContent = msg._originalMsg.dump();
-        els.modalRaw.showModal();
+        openModal(els.modalRaw);
         els.btnRawClose.onclick = () => els.modalRaw.close();
     };
 

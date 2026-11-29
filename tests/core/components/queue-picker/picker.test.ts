@@ -83,6 +83,14 @@ async function flushAsync(): Promise<void> {
     for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
+/**
+ * jsdom queues a `selectionchange` event on a 0 ms timer when the focus moves, as it does when the
+ * picker opens. Under fake timers, this lets it fire so a test counts only the picker's own timers.
+ */
+async function settleFocus(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(0);
+}
+
 describe('core/components/queue-picker', () => {
     /** This test's picker's `pick`. */
     let pickQueue: QueuePicker['pick'];
@@ -1574,6 +1582,7 @@ describe('core/components/queue-picker', () => {
 
             const p = pickQueue(src(sempCtx));
             await flushAsync();
+            await settleFocus();
 
             const input = $<HTMLInputElement>('.picker-vpn-input');
             input.value = 'b';
@@ -1602,6 +1611,7 @@ describe('core/components/queue-picker', () => {
             $<HTMLInputElement>('.picker-vpn-input').dispatchEvent(new Event('focus'));
             $<HTMLDivElement>('.picker-vpn-list .picker-dropdown-option').click();
             await flushAsync();
+            await settleFocus();
 
             const input = $<HTMLInputElement>('.picker-queue-input');
             input.value = '2';
@@ -1632,6 +1642,7 @@ describe('core/components/queue-picker', () => {
             stubVpnsAndQueues(sempCtx, ['v'], { v: ['q'] });
             const p = pickQueue(src(sempCtx));
             await flushAsync();
+            await settleFocus();
 
             // Capture references before closing — querySelector after close still
             // works (DOM persists), but doing it now mirrors real-world usage where
@@ -1800,6 +1811,169 @@ describe('core/components/queue-picker', () => {
 
             $<HTMLButtonElement>('.picker-cancel').click();
             await p;
+        });
+    });
+
+    describe('popup frame and floating lists', () => {
+        const vpnList = () => $<HTMLDivElement>('.picker-vpn-list');
+        const queueList = () => $<HTMLDivElement>('.picker-queue-list');
+        const shown = (el: HTMLElement) => el.classList.contains('show');
+
+        /** Pick `vpn` from its list so the queue field is enabled with its queues loaded. */
+        async function pickVpn(vpn: string): Promise<void> {
+            $<HTMLInputElement>('.picker-vpn-input').dispatchEvent(new Event('focus'));
+            Array.from(document.querySelectorAll<HTMLElement>('.picker-vpn-list .picker-dropdown-option'))
+                .find(o => o.textContent === vpn)!.click();
+            await flushAsync();
+        }
+
+        /** Stub the rect of a field's row, so a list opened against it has a place to go. */
+        function stubRow(selector: string, rect: { left: number; top: number; width: number; height: number }): void {
+            $<HTMLElement>(selector).getBoundingClientRect = () => ({
+                ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height,
+                x: rect.left, y: rect.top, toJSON: () => ({}),
+            });
+        }
+
+        it('is a medium popup of head, body and foot, with the X named Close', async () => {
+            const sempCtx = makeSempCtx();
+            stubVpnsAndQueues(sempCtx, ['v'], { v: [] });
+            const p = pickQueue(src(sempCtx));
+            await flushAsync();
+
+            const d = getDialog();
+            expect(d.classList.contains('modal-md')).toBe(true);
+            expect(d.querySelector('.modal-head .picker-title')).not.toBeNull();
+            expect(d.querySelector('.modal-body .picker-body')).not.toBeNull();
+            expect(d.querySelector('.modal-foot .picker-cancel')).not.toBeNull();
+            expect(d.querySelector('.modal-foot .picker-confirm')).not.toBeNull();
+            const x = $<HTMLButtonElement>('.picker-close');
+            expect(x.classList.contains('modal-close')).toBe(true);
+            expect([x.type, x.title, x.getAttribute('aria-label')]).toEqual(['button', 'Close', 'Close']);
+            expect(x.querySelector('svg')).not.toBeNull();
+
+            x.click();
+            expect(await p).toBeNull();
+        });
+
+        it('opens with the cursor in the VPN field and its list closed, on a cache miss', async () => {
+            const sempCtx = makeSempCtx();
+            stubVpnsAndQueues(sempCtx, ['v1', 'v2'], {});
+            const p = pickQueue(src(sempCtx));
+            await flushAsync();
+
+            expect(document.activeElement).toBe($<HTMLInputElement>('.picker-vpn-input'));
+            expect(shown(vpnList())).toBe(false);
+
+            $<HTMLButtonElement>('.picker-cancel').click();
+            await p;
+        });
+
+        it('opens with the cursor in the VPN field and its list closed, on a cache hit', async () => {
+            const sempCtx = makeSempCtx();
+            stubVpnsAndQueues(sempCtx, ['v1', 'v2'], {});
+            let p = pickQueue(src(sempCtx));
+            await flushAsync();
+            $<HTMLButtonElement>('.picker-cancel').click();
+            await p;
+            ($<HTMLInputElement>('.picker-vpn-input')).blur();
+
+            p = pickQueue(src(sempCtx));
+            await flushAsync();
+            expect(document.activeElement).toBe($<HTMLInputElement>('.picker-vpn-input'));
+            expect(shown(vpnList())).toBe(false);
+            expect(visibleOptions('.picker-vpn-list')).toEqual(['v1', 'v2']);
+
+            $<HTMLButtonElement>('.picker-cancel').click();
+            await p;
+        });
+
+        it('a click on the already-focused VPN field opens its list, and a later focus still does', async () => {
+            const sempCtx = makeSempCtx();
+            stubVpnsAndQueues(sempCtx, ['v1'], {});
+            const p = pickQueue(src(sempCtx));
+            await flushAsync();
+            const input = $<HTMLInputElement>('.picker-vpn-input');
+
+            input.click();
+            expect(shown(vpnList())).toBe(true);
+
+            $<HTMLDivElement>('.picker-status').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            expect(shown(vpnList())).toBe(false);
+            input.dispatchEvent(new Event('focus'));
+            expect(shown(vpnList())).toBe(true);
+
+            $<HTMLButtonElement>('.picker-cancel').click();
+            await p;
+        });
+
+        it('a click on the queue field opens its list once the VPN is chosen, and not before', async () => {
+            const sempCtx = makeSempCtx();
+            stubVpnsAndQueues(sempCtx, ['v'], { v: ['q1'] });
+            const p = pickQueue(src(sempCtx));
+            await flushAsync();
+            const qInput = $<HTMLInputElement>('.picker-queue-input');
+
+            qInput.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            expect(shown(queueList())).toBe(false);
+
+            await pickVpn('v');
+            qInput.click();
+            expect(shown(queueList())).toBe(true);
+
+            $<HTMLButtonElement>('.picker-cancel').click();
+            await p;
+        });
+
+        it('places an open list against its field row', async () => {
+            const sempCtx = makeSempCtx();
+            stubVpnsAndQueues(sempCtx, ['v'], { v: ['q1'] });
+            const p = pickQueue(src(sempCtx));
+            await flushAsync();
+            window.innerHeight = 800;
+            stubRow('.picker-vpn-row', { left: 40, top: 100, width: 320, height: 36 });
+            stubRow('.picker-queue-row', { left: 40, top: 180, width: 300, height: 36 });
+            expect(vpnList().classList.contains('floating-list')).toBe(true);
+
+            $<HTMLInputElement>('.picker-vpn-input').click();
+            expect([vpnList().style.left, vpnList().style.width, vpnList().style.top]).toEqual(['40px', '320px', '140px']);
+
+            await pickVpn('v');
+            $<HTMLInputElement>('.picker-queue-input').click();
+            expect([queueList().style.left, queueList().style.width, queueList().style.top]).toEqual(['40px', '300px', '220px']);
+
+            $<HTMLButtonElement>('.picker-cancel').click();
+            await p;
+        });
+
+        it('closes an open list when the window is resized', async () => {
+            const sempCtx = makeSempCtx();
+            stubVpnsAndQueues(sempCtx, ['v'], {});
+            const p = pickQueue(src(sempCtx));
+            await flushAsync();
+            $<HTMLInputElement>('.picker-vpn-input').click();
+            expect(shown(vpnList())).toBe(true);
+
+            window.dispatchEvent(new Event('resize'));
+            expect(shown(vpnList())).toBe(false);
+
+            $<HTMLButtonElement>('.picker-cancel').click();
+            await p;
+        });
+
+        it('closes an open list, and its window listeners, when the popup closes', async () => {
+            const sempCtx = makeSempCtx();
+            stubVpnsAndQueues(sempCtx, ['v'], {});
+            const p = pickQueue(src(sempCtx));
+            await flushAsync();
+            $<HTMLInputElement>('.picker-vpn-input').click();
+            const remove = vi.spyOn(window, 'removeEventListener');
+
+            $<HTMLButtonElement>('.picker-close').click();
+            expect(await p).toBeNull();
+            expect(shown(vpnList())).toBe(false);
+            expect(remove.mock.calls.map(([type]) => type).sort()).toEqual(['resize', 'scroll']);
+            remove.mockRestore();
         });
     });
 });

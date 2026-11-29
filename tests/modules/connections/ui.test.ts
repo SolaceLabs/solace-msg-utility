@@ -55,12 +55,34 @@ describe('connections/ui', () => {
             expect(modal.open).toBe(false);
         });
 
+        it('closes the settings modal with its X, which is a Close button', () => {
+            ui.initEvents();
+            const els = ui.getElements();
+
+            els.btnSettings.click();
+            expect(els.btnSettingsX.classList.contains('modal-close')).toBe(true);
+            expect(els.btnSettingsX.type).toBe('button');
+            expect(els.btnSettingsX.getAttribute('aria-label')).toBe('Close');
+            els.btnSettingsX.click();
+            expect(els.elSettingsModal.open).toBe(false);
+        });
+
+        it('opens the settings modal with the focus on its first field', () => {
+            ui.initEvents();
+            const els = ui.getElements();
+
+            els.btnSettings.click();
+            expect(document.activeElement).toBe(els.elConnectRetries);
+        });
+
         it('wires SSL modal close', () => {
             ui.initEvents();
             const els = ui.getElements();
             ui.openSslModal('https://test:8080');
             expect(els.elSslModal.open).toBe(true);
 
+            expect(els.btnCloseSsl.classList.contains('modal-close')).toBe(true);
+            expect(els.btnCloseSsl.type).toBe('button');
             els.btnCloseSsl.click();
             expect(els.elSslModal.open).toBe(false);
         });

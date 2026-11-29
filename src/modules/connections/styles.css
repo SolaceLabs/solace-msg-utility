@@ -22,16 +22,8 @@
 }
 
 /* Certificate trust helper dialog. */
-dialog.conn-ssl-dialog {
-    max-width: 500px;
-}
-
-.btn-icon.conn-ssl-close {
-    font-size: 1.5rem;
-}
-
 .conn-ssl-box {
-    background: var(--bg-secondary);
+    background: var(--bg-input);
     border-radius: 6px;
     border: 1px solid var(--border-color);
     margin: 0.5rem 0;

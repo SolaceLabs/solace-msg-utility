@@ -720,40 +720,92 @@ a.btn {
 }
 
 /* ---------- Modals ----------
- * Native <dialog> element styling. Each `<dialog>` renders in the browser's
- * top layer (above everything, no z-index fight) when opened with .showModal().
- * The dim overlay is the `::backdrop` pseudo-element. Visibility is driven
- * by the `[open]` attribute set/cleared by .showModal() / .close().
- *
- * Callers (filter, raw content, settings, SSL, forward) all share the box
- * styling here; .modal-lg is the wider variant used by the queue-browser
- * modals. Top-aligned (margin-top instead of vertical centering) to match
- * the previous .modal-backdrop padding-top: 4rem behaviour. */
+ * Native <dialog> element styling. A dialog opened with .showModal() renders
+ * in the browser's top layer; its dim overlay is the `::backdrop`. The frame
+ * is 400px wide, or 560px (.modal-md) or 800px (.modal-lg), top-aligned 4rem
+ * from the window's top, and never taller than the window less a 2rem gap
+ * below. A popup is made of three parts: .modal-head (the title row),
+ * .modal-body (the only part that scrolls, its scrollbar on the box edge) and
+ * .modal-foot (the buttons); .modal-body-fill is for a body whose one child
+ * does the scrolling. A dialog with no .modal-body scrolls as a whole.
+ * `display: flex` applies to the open dialog only, so a closed one stays
+ * hidden. */
 dialog {
     background-color: var(--bg-card);
     padding: 1.5rem;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-md);
     width: 400px;
-    max-width: 90%;
-    max-height: 90vh;
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100vh - 6rem);
     overflow-y: auto;
     border: 1px solid var(--border-color);
     color: var(--text-primary);
-    /* Horizontal centering via auto margins; 4rem from top to match the previous
-     * .modal-backdrop padding-top: 4rem behaviour. Bottom auto so the dialog
-     * doesn't grow to fill the viewport when content is short. */
     margin: 4rem auto auto auto;
+}
+
+dialog[open] {
+    display: flex;
+    flex-direction: column;
 }
 
 dialog::backdrop {
     background-color: rgba(0, 0, 0, 0.5);
 }
 
+dialog.modal-md {
+    width: 560px;
+}
+
 dialog.modal-lg {
     width: 800px;
-    max-width: 95%;
-    min-width: 600px;
+}
+
+.modal-head,
+.modal-foot {
+    flex: 0 0 auto;
+}
+
+/* The side margins and padding put the scrollbar on the box edge; the 2px
+ * above and below keep the focus outline of a control at the edge from being
+ * cut. */
+.modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 -1.5rem;
+    padding: 2px 1.5rem;
+}
+
+/* The foot brings the gap above the buttons, so the body's last child needs none. */
+.modal-body > :last-child {
+    margin-bottom: 0;
+}
+
+.modal-body-fill {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.modal-close {
+    flex: 0 0 auto;
+}
+
+/* A dropdown list drawn above everything and placed in code
+ * (src/core/floating-list.ts), so no scrolling box cuts it. The owner of the
+ * list gives it its look. */
+.floating-list {
+    position: fixed;
+    z-index: var(--z-dropdown);
+    overflow-y: auto;
+    /* Wheeling past the list's end must not scroll the popup under it, which would close the list. */
+    overscroll-behavior: contain;
+    display: none;
+}
+
+.floating-list.show {
+    display: block;
 }
 
 .input-with-badge {

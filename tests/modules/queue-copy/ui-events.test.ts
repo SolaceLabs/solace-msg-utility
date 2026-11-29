@@ -484,6 +484,51 @@ describe('queue-copy/ui-events', () => {
         });
     });
 
+    describe('modal X behaves exactly like Cancel', () => {
+        it('is a Close button that stays titled Close whatever the Cancel button says', () => {
+            const { els } = setup();
+            els.btnModalCancel.textContent = 'Cancel copy';
+            expect(els.btnModalClose.classList.contains('modal-close')).toBe(true);
+            expect(els.btnModalClose.type).toBe('button');
+            expect(els.btnModalClose.title).toBe('Close');
+            expect(els.btnModalClose.getAttribute('aria-label')).toBe('Close');
+        });
+
+        it('during verify: aborts the probe and closes the dialog', () => {
+            const { els, state } = setup();
+            const abort = new AbortController();
+            state.verify = { inProgress: true, abort, result: null };
+            els.modal.showModal();
+
+            els.btnModalClose.click();
+
+            expect(abort.signal.aborted).toBe(true);
+            expect(state.verify).toBeNull();
+            expect(els.modal.hasAttribute('open')).toBe(false);
+        });
+
+        it('during a run: flags the cancel and keeps the dialog open until the run ends', () => {
+            const { els, state } = setup();
+            state.job = { total: 5, copied: 2, cancelRequested: false, lastError: null, status: 'running' };
+            els.modal.showModal();
+
+            els.btnModalClose.click();
+
+            expect(state.job.cancelRequested).toBe(true);
+            expect(els.modal.hasAttribute('open')).toBe(true);
+        });
+
+        it('once the run has finished: closes the dialog', () => {
+            const { els, state } = setup();
+            state.job = { total: 5, copied: 5, cancelRequested: false, lastError: null, status: 'completed' };
+            els.modal.showModal();
+
+            els.btnModalClose.click();
+
+            expect(els.modal.hasAttribute('open')).toBe(false);
+        });
+    });
+
     describe('modal Esc (the dialog cancel event) behaves exactly like Cancel', () => {
         const pressEsc = (modal: HTMLDialogElement): Event => {
             const e = new Event('cancel', { cancelable: true });

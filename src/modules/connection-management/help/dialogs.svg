@@ -2,6 +2,8 @@
     <rect x="0" y="0" width="640" height="330" fill="#f8fafc" rx="8"/>
     <rect x="20" y="20" width="570" height="130" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
     <text x="44" y="62" font-size="14">Delete connection &quot;west-test&quot;?</text>
+    <rect x="542" y="44" width="24" height="24" fill="#ffffff" rx="4" stroke="#e2e8f0"/>
+    <path d="M550 52 l8 8 M558 52 l-8 8" fill="none" stroke="#64748b" stroke-width="1.5"/>
     <rect x="400" y="100" width="66" height="26" fill="#ffffff" rx="5" stroke="#cbd5e1"/>
     <text x="433" y="117" font-weight="700" text-anchor="middle">Cancel</text>
     <rect x="474" y="100" width="100" height="26" fill="#00C895" rx="5"/>
@@ -12,6 +14,8 @@
     <text x="612" y="117" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
     <rect x="20" y="180" width="570" height="130" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
     <text x="44" y="222" font-size="13">This connection was changed by someone else since you opened it.</text>
+    <rect x="542" y="204" width="24" height="24" fill="#ffffff" rx="4" stroke="#e2e8f0"/>
+    <path d="M550 212 l8 8 M558 212 l-8 8" fill="none" stroke="#64748b" stroke-width="1.5"/>
     <rect x="400" y="260" width="66" height="26" fill="#ffffff" rx="5" stroke="#cbd5e1"/>
     <text x="433" y="277" font-weight="700" text-anchor="middle">Cancel</text>
     <rect x="474" y="260" width="100" height="26" fill="#00C895" rx="5"/>

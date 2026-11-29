@@ -372,6 +372,21 @@ describe('queue-browser/module', () => {
             consoleSpy.mockRestore();
         });
 
+        it('filter X closes the modal without applying the filter', async () => {
+            const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+            await QueueBrowserModule.install(ctx);
+
+            const cached = ui.getElements();
+            cached.modalFilter.showModal();
+            cached.inputFilterId.value = 'm1';
+            expect(cached.btnFilterClose.classList.contains('modal-close')).toBe(true);
+            expect(cached.btnFilterClose.type).toBe('button');
+            cached.btnFilterClose.click();
+            expect(cached.modalFilter.open).toBe(false);
+            expect(state.activeFilters.msgId).toBe('');
+            consoleSpy.mockRestore();
+        });
+
         it('mousedown on filter date inputs runs the prefill wiring', async () => {
             // Covers the two arrow wrappers in module.ts that bridge
             // the date inputs' mousedown/focus events to

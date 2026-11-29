@@ -309,7 +309,7 @@ If the broker later refuses your SEMP account in the middle of your work, the pa
 
 ### Advanced Settings
 
-Press the settings button beside the title of the Messaging card to open **Advanced Connection Settings**. The settings control the Solace client connection only. Close the dialog with **Close**, the <kbd>Esc</kbd> key or a click outside it.
+Press the settings button beside the title of the Messaging card to open **Advanced Connection Settings**. The settings control the Solace client connection only. Close the dialog with **Close**, the **X** at the top right, the <kbd>Esc</kbd> key or a click outside it.
 
 ![The Advanced Connection Settings dialog: five number boxes, the Client Name Identifier box and a Close button.](../src/modules/connections/help/advanced.svg)
 
@@ -555,7 +555,7 @@ Press the filter button (4 in Figure 1) to open **Filter Messages**. A filter ch
 **Body Content** needs no wildcard: it always looks for your text anywhere in the payload.
 
 > [!TIP]
-> Every dialog in the app closes with <kbd>Esc</kbd> or a click outside its box.
+> Every dialog in the app has an **X** at the top right, and closes with it, with <kbd>Esc</kbd> or with a click outside its box. Confirm Queue Copy is the exception: a click outside does nothing, and <kbd>Esc</kbd> does what **Cancel** does.
 
 ### Forwarding messages
 
@@ -599,7 +599,7 @@ You can delete only on a queue whose badge reads **Read-Write**. It reads so whe
 - **One message**: press the delete button on its row. A dialog asks `Delete message <id>?`
 - **Several messages**: tick them and press **Delete** above the table. The dialog says how many.
 
-**Delete** in the dialog sends the removal. **Cancel**, <kbd>Esc</kbd> or a click outside sends nothing.
+**Delete** in the dialog sends the removal. **Cancel**, the **X**, <kbd>Esc</kbd> or a click outside sends nothing.
 
 A message then reports `Removal requested for N message(s).` and those rows leave the table. The broker does not confirm a removal: a message it did not remove shows up again the next time you bind the queue. If a removal could not be requested, the message is red and adds `M could not be requested: <reason>`; those rows stay in the table.
 
@@ -657,7 +657,7 @@ An administrator may give you a build of the app that never shows what a message
 | --- | --- | --- |
 | <kbd>Enter</kbd> | Queue Name | Binds to the queue. |
 | <kbd>Enter</kbd> | Destination Name in Forward Message | Sends. |
-| <kbd>Esc</kbd> | Any dialog | Closes it. |
+| <kbd>Esc</kbd> | Any dialog | Closes it. In Confirm Queue Copy it does what **Cancel** does. |
 
 ---
 
@@ -702,11 +702,11 @@ Both magnifier buttons open the same dialog. Its title is **Pick source queue** 
 
 | Part | What it does |
 | --- | --- |
-| **Message VPN** | Type to narrow the list, or choose from it. The list opens on the Message VPN the page is using, when it can. A line under the boxes says how many VPNs have loaded. |
+| **Message VPN** | The cursor starts here, with the list closed. Press the box to open the list, then type to narrow it or choose from it. The list opens on the Message VPN the page is using, when it can. A line under the boxes says how many VPNs have loaded. |
 | **Queue** | Locked until you choose a Message VPN. Then type to narrow the list (any part of the name, in any letter case), or choose from it. |
 | The two refresh buttons | Fetch the VPN list, or the queue list of the chosen VPN, again from the broker. The dialog remembers lists it has loaded, so opening it again is quick. |
 | **Confirm** | Switched on once you have chosen a queue. It fills the page with your choice. |
-| **Cancel** and the close button | Close the dialog and change nothing. |
+| **Cancel** and the **X** at the top right | Close the dialog and change nothing. |
 
 In a signed-in session the lists hold only what you are entitled to see. The destination's list holds only the queues you may write to.
 
@@ -831,7 +831,7 @@ Before anything moves, the dialog checks the source queue and shows what it foun
 3. **Status**: how the check went.
 4. The **Destination** block: where the messages will go.
 5. A red banner or message here says why the run cannot start.
-6. **Cancel**.
+6. **Cancel**. The **X** at the top right of the dialog does the same.
 7. The start button, labelled **Copy** or **Move** after the mode you chose. It stays off until the check has succeeded and no banner applies.
 
 #### The Source block
@@ -892,7 +892,7 @@ While the run is going, every control on the page is locked, so nothing can chan
 
 #### Stopping a run
 
-Press **Cancel copy** or **Cancel move**, or press <kbd>Esc</kbd>. The page stops reading the queue and does not wait for acknowledgements still outstanding: a message not yet acknowledged when you cancel is not counted. The dialog stays open until the run has settled, then shows **Cancelled** with the number sent. The page notices the request when the next message arrives or a publish ends, so if the queue is sending nothing, the stop can take up to 30 seconds. In the check, **Cancel** and <kbd>Esc</kbd> stop the check and close the dialog.
+Press **Cancel copy** or **Cancel move**, press the **X** at the top right, or press <kbd>Esc</kbd>. All three do the same. The page stops reading the queue and does not wait for acknowledgements still outstanding: a message not yet acknowledged when you cancel is not counted. The dialog stays open until the run has settled, then shows **Cancelled** with the number sent. The page notices the request when the next message arrives or a publish ends, so if the queue is sending nothing, the stop can take up to 30 seconds. In the check, **Cancel**, the **X** and <kbd>Esc</kbd> stop the check and close the dialog.
 
 If your entitlements change during a run in a signed-in session, for example when you refresh them or sign out, and the change takes away your access to an endpoint of the run, the run stops in the same way and shows **Cancelled**.
 
@@ -1584,7 +1584,7 @@ Where a form takes a list, such as the entitlements of a user or the Message VPN
 
 Before something that is hard to undo, the app asks a question in a small window and waits. Its two buttons are **Cancel** and a button named for the action, such as **Delete**, **Reset** or **Reload**. Examples are `Delete user "bob"?` and `Reset two-factor sign-in for "bob"? They will have to set it up again.`
 
-- **Cancel**, the <kbd>Esc</kbd> key and a click outside the window all answer no, and nothing happens.
+- **Cancel**, the **X** beside the question, the <kbd>Esc</kbd> key and a click outside the window all answer no, and nothing happens.
 - The action button has the focus when the window opens, so pressing <kbd>Enter</kbd> answers yes. Read the question first.
 
 #### Saving at the same time as another administrator
@@ -2004,7 +2004,7 @@ Pressing **Cancel** returns to the list and drops your edits.
 ### Deleting a connection
 
 1. In the list, press the bin on the row.
-2. A question appears: `Delete connection "west-test"?` Press **Delete** to confirm, or **Cancel**, <kbd>Esc</kbd> or a click outside the question to keep the connection.
+2. A question appears: `Delete connection "west-test"?` Press **Delete** to confirm, or **Cancel**, the **X**, <kbd>Esc</kbd> or a click outside the question to keep the connection.
 3. The page shows `Connection deleted` and loads the list again.
 
 ![Two questions the page asks: whether to delete the connection west-test, and whether to reload after someone else changed a connection.](../src/modules/connection-management/help/dialogs.svg)

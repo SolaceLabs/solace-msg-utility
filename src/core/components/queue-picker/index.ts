@@ -1,4 +1,6 @@
-import { required, attachBackdropClose } from '../../dom';
+import { required, attachBackdropClose, openModal } from '../../dom';
+import { createFloatingList, type FloatingList } from '../../floating-list';
+import { ICONS } from '../../icons';
 import { INPUT_DEBOUNCE_MS } from '../../timing';
 import { errMessage } from '../../utils';
 import type { QueueSource } from '../../services/queue-source';
@@ -28,6 +30,11 @@ import type { QueueSource } from '../../services/queue-source';
  * subsequent opens; the user invalidates with the refresh icons, and a changed
  * `key` (e.g. an RBAC/provisioning edit) invalidates it automatically.
  *
+ * The two dropdown lists are floating lists (`createFloatingList`): drawn above
+ * the popup and placed against their field's row, so the popup's scrolling box
+ * never cuts them. Opening the picker puts the cursor in the VPN field without
+ * opening its list; a focus or a click on a field opens its list.
+ *
  * Concurrency: one dialog open at a time per picker. A call while it is
  * open rejects with an error. The dialog DOM is lazily created on first use
  * and reused across calls (state resets per call).
@@ -52,9 +59,11 @@ interface Refs {
     btnClose: HTMLButtonElement;
     vpnInput: HTMLInputElement;
     vpnList: HTMLDivElement;
+    vpnFloat: FloatingList;
     btnVpnRefresh: HTMLButtonElement;
     queueInput: HTMLInputElement;
     queueList: HTMLDivElement;
+    queueFloat: FloatingList;
     btnQueueRefresh: HTMLButtonElement;
     status: HTMLDivElement;
     btnCancel: HTMLButtonElement;
@@ -112,6 +121,8 @@ export function createQueuePicker(): QueuePicker {
     let refs: Refs | null = null;
     let state: State | null = null;
     let pendingResolve: ((v: PickQueueResult | null) => void) | null = null;
+    /** True while the popup is opening: the focus that opening gives the VPN field must not open its list. */
+    let opening = false;
 
     function pick(source: QueueSource, opts: PickQueueOptions = {}): Promise<PickQueueResult | null> {
         if (pendingResolve) {
@@ -151,11 +162,16 @@ export function createQueuePicker(): QueuePicker {
             r.btnConfirm.disabled = true;
             r.vpnList.innerHTML = '';
             r.queueList.innerHTML = '';
-            r.vpnList.classList.remove('show');
-            r.queueList.classList.remove('show');
+            r.vpnFloat.close();
+            r.queueFloat.close();
             setStatus('');
 
-            r.dialog.showModal();
+            opening = true;
+            try {
+                openModal(r.dialog);
+            } finally {
+                opening = false;
+            }
 
             if (state.vpns) {
                 // Cache hit -- render the cached VPN list immediately so the user
@@ -353,7 +369,7 @@ export function createQueuePicker(): QueuePicker {
         s.selectedVpn = vpn;
         s.selectedQueue = null;
         r.vpnInput.value = vpn;
-        r.vpnList.classList.remove('show');
+        r.vpnFloat.close();
         r.queueInput.value = '';
         r.queueInput.disabled = false;
         r.btnQueueRefresh.disabled = false;
@@ -377,7 +393,7 @@ export function createQueuePicker(): QueuePicker {
     function selectQueue(queue: string): void {
         state!.selectedQueue = queue;
         refs!.queueInput.value = queue;
-        refs!.queueList.classList.remove('show');
+        refs!.queueFloat.close();
         refs!.btnConfirm.disabled = false;
     }
 
@@ -390,51 +406,61 @@ export function createQueuePicker(): QueuePicker {
 
     function createDialogDOM(): Refs {
         const dialog = document.createElement('dialog') as HTMLDialogElement;
-        dialog.className = 'picker-dialog';
+        dialog.className = 'picker-dialog modal-md';
         dialog.innerHTML = `
-          <div class="picker-header">
-            <h3 class="picker-title">Pick a queue</h3>
-            <button class="picker-close btn-icon" type="button" aria-label="Close">&times;</button>
-          </div>
-          <div class="picker-body">
-            <div class="picker-field">
-              <label>Message VPN</label>
-              <div class="picker-searchable">
-                <div class="picker-input-wrap">
-                  <input class="picker-vpn-input form-control" type="text" placeholder="Type or select a VPN…">
-                  <span class="picker-select-icon">${chevronSvg()}</span>
-                </div>
-                <button class="picker-vpn-refresh btn btn-secondary" type="button" title="Refresh VPNs">↻</button>
-              </div>
-              <div class="picker-vpn-list picker-dropdown-list"></div>
+          <div class="modal-head">
+            <div class="flex-row justify-between items-center mb-4">
+              <h3 class="picker-title m-0">Pick a queue</h3>
+              <button class="picker-close btn-icon modal-close" type="button" title="Close" aria-label="Close">${ICONS.close}</button>
             </div>
-            <div class="picker-field">
-              <label>Queue</label>
-              <div class="picker-searchable">
-                <div class="picker-input-wrap">
-                  <input class="picker-queue-input form-control" type="text" placeholder="Select a VPN first" disabled>
-                  <span class="picker-select-icon">${chevronSvg()}</span>
-                </div>
-                <button class="picker-queue-refresh btn btn-secondary" type="button" title="Refresh queues" disabled>↻</button>
-              </div>
-              <div class="picker-queue-list picker-dropdown-list"></div>
-            </div>
-            <div class="picker-status" aria-live="polite"></div>
           </div>
-          <div class="picker-footer">
-            <button class="picker-cancel btn btn-secondary" type="button">Cancel</button>
-            <button class="picker-confirm btn btn-primary" type="button" disabled>Confirm</button>
+          <div class="modal-body">
+            <div class="picker-body">
+              <div class="picker-field">
+                <label>Message VPN</label>
+                <div class="picker-vpn-row picker-searchable">
+                  <div class="picker-input-wrap">
+                    <input class="picker-vpn-input form-control" type="text" placeholder="Type or select a VPN…">
+                    <span class="picker-select-icon">${chevronSvg()}</span>
+                  </div>
+                  <button class="picker-vpn-refresh btn btn-secondary" type="button" title="Refresh VPNs">↻</button>
+                </div>
+                <div class="picker-vpn-list picker-dropdown-list"></div>
+              </div>
+              <div class="picker-field">
+                <label>Queue</label>
+                <div class="picker-queue-row picker-searchable">
+                  <div class="picker-input-wrap">
+                    <input class="picker-queue-input form-control" type="text" placeholder="Select a VPN first" disabled>
+                    <span class="picker-select-icon">${chevronSvg()}</span>
+                  </div>
+                  <button class="picker-queue-refresh btn btn-secondary" type="button" title="Refresh queues" disabled>↻</button>
+                </div>
+                <div class="picker-queue-list picker-dropdown-list"></div>
+              </div>
+              <div class="picker-status" aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <div class="flex-row justify-end gap-2 mt-4">
+              <button class="picker-cancel btn btn-secondary" type="button">Cancel</button>
+              <button class="picker-confirm btn btn-primary" type="button" disabled>Confirm</button>
+            </div>
           </div>
         `;
+        const vpnList = required<HTMLDivElement>(dialog, '.picker-vpn-list');
+        const queueList = required<HTMLDivElement>(dialog, '.picker-queue-list');
         return {
             dialog,
             title: required(dialog, '.picker-title'),
             btnClose: required(dialog, '.picker-close'),
             vpnInput: required(dialog, '.picker-vpn-input'),
-            vpnList: required(dialog, '.picker-vpn-list'),
+            vpnList,
+            vpnFloat: createFloatingList(required(dialog, '.picker-vpn-row'), vpnList),
             btnVpnRefresh: required(dialog, '.picker-vpn-refresh'),
             queueInput: required(dialog, '.picker-queue-input'),
-            queueList: required(dialog, '.picker-queue-list'),
+            queueList,
+            queueFloat: createFloatingList(required(dialog, '.picker-queue-row'), queueList),
             btnQueueRefresh: required(dialog, '.picker-queue-refresh'),
             status: required(dialog, '.picker-status'),
             btnCancel: required(dialog, '.picker-cancel'),
@@ -446,6 +472,9 @@ export function createQueuePicker(): QueuePicker {
         attachBackdropClose(r.dialog);
 
         r.dialog.addEventListener('close', () => {
+            // No window listener of an open list outlives the popup.
+            r.vpnFloat.close();
+            r.queueFloat.close();
             if (pendingResolve) resolveAndClose(null);
         });
         r.btnClose.addEventListener('click', () => r.dialog.close());
@@ -458,16 +487,15 @@ export function createQueuePicker(): QueuePicker {
         // VPN input: debounced filter on type, show full list on focus.
         r.vpnInput.addEventListener('input', () => {
             if (!state || !state.vpns) return;
-            r.vpnList.classList.add('show');
+            r.vpnFloat.open();
             if (state.vpnFilterTimer !== null) clearTimeout(state.vpnFilterTimer);
             state.vpnFilterTimer = setTimeout(() => {
                 state!.vpnFilterTimer = null;
                 applyVpnFilter();
             }, INPUT_DEBOUNCE_MS);
         });
-        r.vpnInput.addEventListener('focus', () => {
+        const openVpnList = (): void => {
             if (!state || !state.vpns) return;
-            r.vpnList.classList.add('show');
             // The user clicking the field expects to see the full list of VPNs
             // (or at least everything that doesn't start matching their prior
             // selection). Match queue-discovery: when the input value is the
@@ -481,7 +509,11 @@ export function createQueuePicker(): QueuePicker {
                 );
                 opts.forEach((opt) => { opt.style.display = ''; });
             }
-        });
+            // Placed last: the list is measured with the options it will show.
+            r.vpnFloat.open();
+        };
+        r.vpnInput.addEventListener('focus', () => { if (!opening) openVpnList(); });
+        r.vpnInput.addEventListener('click', openVpnList);
         r.btnVpnRefresh.addEventListener('click', () => {
             if (!state) return;
             // Drop the picker cache for this broker's VPN list; the next fetch
@@ -495,24 +527,26 @@ export function createQueuePicker(): QueuePicker {
 
         r.queueInput.addEventListener('input', () => {
             if (!state || !state.selectedVpn || !state.queueCache.has(state.selectedVpn)) return;
-            r.queueList.classList.add('show');
+            r.queueFloat.open();
             if (state.queueFilterTimer !== null) clearTimeout(state.queueFilterTimer);
             state.queueFilterTimer = setTimeout(() => {
                 state!.queueFilterTimer = null;
                 applyQueueFilter();
             }, INPUT_DEBOUNCE_MS);
         });
-        r.queueInput.addEventListener('focus', () => {
+        const openQueueList = (): void => {
             if (!state || !state.selectedVpn) return;
             if (!state.queueCache.has(state.selectedVpn)) return;
-            r.queueList.classList.add('show');
             if (r.queueInput.value === '' || r.queueInput.value === state.selectedQueue) {
                 const opts = r.queueList.querySelectorAll<HTMLElement>(
                     '.picker-dropdown-option:not(.picker-dropdown-empty)',
                 );
                 opts.forEach((opt) => { opt.style.display = ''; });
             }
-        });
+            r.queueFloat.open();
+        };
+        r.queueInput.addEventListener('focus', openQueueList);
+        r.queueInput.addEventListener('click', openQueueList);
         r.btnQueueRefresh.addEventListener('click', () => {
             if (!state || !state.selectedVpn) return;
             ensureCache(state.source).queues.delete(state.selectedVpn);
@@ -525,10 +559,10 @@ export function createQueuePicker(): QueuePicker {
         r.dialog.addEventListener('click', (e) => {
             const target = e.target as HTMLElement;
             if (!r.vpnInput.contains(target) && !r.vpnList.contains(target) && !r.btnVpnRefresh.contains(target)) {
-                r.vpnList.classList.remove('show');
+                r.vpnFloat.close();
             }
             if (!r.queueInput.contains(target) && !r.queueList.contains(target) && !r.btnQueueRefresh.contains(target)) {
-                r.queueList.classList.remove('show');
+                r.queueFloat.close();
             }
         });
     }

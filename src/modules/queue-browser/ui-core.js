@@ -93,11 +93,13 @@ ui.initElements = function (container) {
     els.confirmDeleteMessage = required(container, '#browser-confirm-delete-message');
     els.btnConfirmDelete = required(container, '#btn-confirm-delete');
     els.btnConfirmDeleteCancel = required(container, '#btn-confirm-delete-cancel');
+    els.btnConfirmDeleteClose = required(container, '#btn-confirm-delete-close');
 
     // Filter Controls
     els.btnFilter = container.querySelector('#btn-browser-filter');
     els.modalFilter = container.querySelector('#browser-filter-modal');
     els.btnFilterCancel = container.querySelector('#btn-filter-cancel');
+    els.btnFilterClose = required(container, '#btn-filter-close');
     els.btnFilterClear = container.querySelector('#btn-filter-clear');
     els.btnFilterApply = required(container, '#btn-filter-apply');
     els.inputFilterContent = container.querySelector('#filter-content');

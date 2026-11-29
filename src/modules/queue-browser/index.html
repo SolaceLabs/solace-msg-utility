@@ -209,8 +209,13 @@
 
 <!-- Filter Modal (native <dialog>) -->
 <dialog id="browser-filter-modal" class="modal-lg" aria-labelledby="browser-filter-modal-title">
-    <h3 id="browser-filter-modal-title" class="mb-4">Filter Messages</h3>
-
+    <div class="modal-head">
+        <div class="flex-row justify-between items-center mb-4">
+            <h3 id="browser-filter-modal-title" class="m-0">Filter Messages</h3>
+            <button id="btn-filter-close" type="button" class="btn-icon modal-close" title="Close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+        </div>
+    </div>
+    <div class="modal-body">
         <!-- Criteria Selection: a slide choice (core/slide-choice.ts). Unchecked = Match ANY (OR), checked = Match ALL (AND). -->
         <div class="form-group flex-row items-center gap-4">
             <label id="filter-criteria-label" class="font-bold m-0">Search Criteria:</label>
@@ -307,6 +312,8 @@
             </div>
         </div>
 
+    </div>
+    <div class="modal-foot">
         <div class="flex-row justify-between gap-2 mt-4">
             <button id="btn-filter-clear" class="btn btn-secondary text-error">Clear Filter</button>
             <div class="flex-row gap-2">
@@ -314,44 +321,51 @@
                 <button id="btn-filter-apply" class="btn btn-primary">Apply Filter</button>
             </div>
         </div>
+    </div>
 </dialog>
 
 <!-- Raw Content Modal (native <dialog>) -->
 <dialog id="browser-raw-content-modal" data-payload class="modal-lg" aria-labelledby="browser-raw-content-modal-title">
-    <div class="flex-row justify-between items-center mb-4">
-        <h3 id="browser-raw-content-modal-title" class="m-0">Raw Content</h3>
-        <button id="btn-raw-close" class="btn-icon" title="Close" aria-label="Close">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-        </button>
+    <div class="modal-head">
+        <div class="flex-row justify-between items-center mb-4">
+            <h3 id="browser-raw-content-modal-title" class="m-0">Raw Content</h3>
+            <button id="btn-raw-close" type="button" class="btn-icon modal-close" title="Close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+        </div>
     </div>
-    <pre id="raw-content-text" class="browser-raw-content"></pre>
+    <div class="modal-body modal-body-fill">
+        <pre id="raw-content-text" class="browser-raw-content" tabindex="0"></pre>
+    </div>
 </dialog>
 
 <!-- Delete Confirmation Modal (native <dialog>). The question is set per delete;
      Delete closes it with 'delete', Cancel / Escape / backdrop close it without. -->
-<dialog id="browser-confirm-delete-modal" aria-labelledby="browser-confirm-delete-modal-title" class="browser-confirm-dialog">
-    <h3 id="browser-confirm-delete-modal-title" class="mb-4">Delete Messages</h3>
-    <p id="browser-confirm-delete-message" class="mt-0 mb-4"></p>
-    <div class="flex-row justify-end gap-2 mt-4">
-        <button id="btn-confirm-delete-cancel" class="btn btn-secondary">Cancel</button>
-        <button id="btn-confirm-delete" class="btn btn-danger">Delete</button>
+<dialog id="browser-confirm-delete-modal" aria-labelledby="browser-confirm-delete-modal-title">
+    <div class="modal-head">
+        <div class="flex-row justify-between items-center mb-4">
+            <h3 id="browser-confirm-delete-modal-title" class="m-0">Delete Messages</h3>
+            <button id="btn-confirm-delete-close" type="button" class="btn-icon modal-close" title="Close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+        </div>
+    </div>
+    <div class="modal-body">
+        <p id="browser-confirm-delete-message" class="mt-0 mb-4"></p>
+    </div>
+    <div class="modal-foot">
+        <div class="flex-row justify-end gap-2 mt-4">
+            <button id="btn-confirm-delete-cancel" class="btn btn-secondary">Cancel</button>
+            <button id="btn-confirm-delete" class="btn btn-danger">Delete</button>
+        </div>
     </div>
 </dialog>
 
 <!-- Forward Message Modal (native <dialog>) -->
 <dialog id="browser-forward-modal" class="modal-lg" aria-labelledby="browser-forward-modal-title">
-    <div class="flex-row justify-between items-center mb-4">
-        <h3 id="browser-forward-modal-title" class="m-0">Forward Message</h3>
-        <button id="btn-forward-close" class="btn-icon" title="Close" aria-label="Close">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-        </button>
+    <div class="modal-head">
+        <div class="flex-row justify-between items-center mb-4">
+            <h3 id="browser-forward-modal-title" class="m-0">Forward Message</h3>
+            <button id="btn-forward-close" type="button" class="btn-icon modal-close" title="Close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+        </div>
     </div>
+    <div class="modal-body">
     <div class="flex-row gap-2">
         <div class="form-group browser-forward-type">
             <label>Destination Type</label>
@@ -375,10 +389,12 @@
             <!-- Dynamic Items -->
         </div>
     </div>
-
-    <div class="flex-row justify-end gap-2 mt-4">
-        <button id="btn-forward-cancel" class="btn btn-secondary">Close</button>
-        <button id="btn-forward-send" class="btn btn-primary" disabled>Send</button>
+    </div>
+    <div class="modal-foot">
+        <div class="flex-row justify-end gap-2 mt-4">
+            <button id="btn-forward-cancel" class="btn btn-secondary">Close</button>
+            <button id="btn-forward-send" class="btn btn-primary" disabled>Send</button>
+        </div>
     </div>
 </dialog>
 

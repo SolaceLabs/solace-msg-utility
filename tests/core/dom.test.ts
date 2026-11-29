@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { required, setError, attachBackdropClose } from '../../src/core/dom';
+import { required, setError, attachBackdropClose, openModal } from '../../src/core/dom';
 
 describe('core/dom', () => {
     describe('required()', () => {
@@ -109,6 +109,56 @@ describe('core/dom', () => {
 
             expect(dialog.open).toBe(true);
             dialog.remove();
+        });
+    });
+
+    describe('openModal()', () => {
+        /** An attached popup with `html` as its content. */
+        function popup(html: string): HTMLDialogElement {
+            const dialog = document.createElement('dialog');
+            dialog.innerHTML = html;
+            document.body.appendChild(dialog);
+            return dialog;
+        }
+        const X = '<button type="button" class="btn-icon modal-close">x</button>';
+
+        it('opens the dialog and focuses the first field, not the X before it', () => {
+            const dialog = popup(`<div>${X}</div><input id="a"><button id="b">Go</button>`);
+            openModal(dialog);
+            expect(dialog.open).toBe(true);
+            expect(document.activeElement?.id).toBe('a');
+            dialog.remove();
+        });
+
+        it('skips disabled controls and controls inside a hidden element', () => {
+            const dialog = popup(`${X}<button id="off" disabled>off</button><div class="hidden"><input id="h1"></div><div hidden><input id="h2"></div><textarea id="t"></textarea>`);
+            openModal(dialog);
+            expect(document.activeElement?.id).toBe('t');
+            dialog.remove();
+        });
+
+        it('takes a tabindex="0" region or a link when it comes first', () => {
+            const region = popup(`${X}<div id="r" tabindex="0">text</div><button id="b">Go</button>`);
+            openModal(region);
+            expect(document.activeElement?.id).toBe('r');
+            region.remove();
+
+            const link = popup(`${X}<a id="l" href="#x">link</a><button id="b">Go</button>`);
+            openModal(link);
+            expect(document.activeElement?.id).toBe('l');
+            link.remove();
+        });
+
+        it('leaves the focus alone when only the X exists', () => {
+            const outside = document.createElement('button');
+            document.body.appendChild(outside);
+            outside.focus();
+            const dialog = popup(X);
+            openModal(dialog);
+            expect(dialog.open).toBe(true);
+            expect(document.activeElement).toBe(outside);
+            dialog.remove();
+            outside.remove();
         });
     });
 });

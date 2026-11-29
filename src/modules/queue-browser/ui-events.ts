@@ -4,6 +4,7 @@ import { showPayload } from './features.js';
 import type { createService, DeleteResult } from './service.js';
 import { queueSourceFrom } from '../../core/services/queue-source';
 import { showToast } from '../../core/toast';
+import { openModal } from '../../core/dom';
 import { logger } from '../../core/logger';
 import type { AppContext } from '../../core/types';
 
@@ -319,7 +320,8 @@ export function createUiEvents(ctx: AppContext, service: ReturnType<typeof creat
         dialog.returnValue = '';
         els.btnConfirmDelete.onclick = () => dialog.close('delete');
         els.btnConfirmDeleteCancel.onclick = () => dialog.close();
-        dialog.showModal();
+        els.btnConfirmDeleteClose.onclick = () => dialog.close();
+        openModal(dialog);
         return new Promise((resolve) => {
             dialog.addEventListener('close', () => resolve(dialog.returnValue === 'delete'), { once: true });
         });

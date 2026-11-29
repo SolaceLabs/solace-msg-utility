@@ -109,7 +109,7 @@
     </table>
     <p><strong>Body Content</strong> needs no wildcard: it always looks for your text anywhere in the payload.</p>
     <aside class="manual-note" data-kind="tip">
-        <p>Every dialog in the app closes with <kbd>Esc</kbd> or a click outside its box.</p>
+        <p>Every dialog in the app has an <strong>X</strong> at the top right, and closes with it, with <kbd>Esc</kbd> or with a click outside its box. Confirm Queue Copy is the exception: a click outside does nothing, and <kbd>Esc</kbd> does what <strong>Cancel</strong> does.</p>
     </aside>
 
     <h3>Forwarding messages</h3>
@@ -154,7 +154,7 @@
         <li><strong>One message</strong>: press the delete button on its row. A dialog asks <code>Delete message &lt;id&gt;?</code></li>
         <li><strong>Several messages</strong>: tick them and press <strong>Delete</strong> above the table. The dialog says how many.</li>
     </ul>
-    <p><strong>Delete</strong> in the dialog sends the removal. <strong>Cancel</strong>, <kbd>Esc</kbd> or a click outside sends nothing.</p>
+    <p><strong>Delete</strong> in the dialog sends the removal. <strong>Cancel</strong>, the <strong>X</strong>, <kbd>Esc</kbd> or a click outside sends nothing.</p>
     <p>A message then reports <code>Removal requested for N message(s).</code> and those rows leave the table. The broker does not confirm a removal: a message it did not remove shows up again the next time you bind the queue. If a removal could not be requested, the message is red and adds <code>M could not be requested: &lt;reason&gt;</code>; those rows stay in the table.</p>
 
     <h3>Downloading messages</h3>
@@ -206,7 +206,7 @@
         <tbody>
             <tr><td><kbd>Enter</kbd></td><td>Queue Name</td><td>Binds to the queue.</td></tr>
             <tr><td><kbd>Enter</kbd></td><td>Destination Name in Forward Message</td><td>Sends.</td></tr>
-            <tr><td><kbd>Esc</kbd></td><td>Any dialog</td><td>Closes it.</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Any dialog</td><td>Closes it. In Confirm Queue Copy it does what <strong>Cancel</strong> does.</td></tr>
         </tbody>
     </table>
 </article>

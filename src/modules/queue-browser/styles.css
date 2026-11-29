@@ -141,32 +141,6 @@
     color: var(--accent-primary) !important;
 }
 
-/* ---------- Raw content modal (larger, flex-column) ---------- */
-.modal-content-raw {
-    background-color: var(--bg-card);
-    padding: 1.5rem;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
-    width: 70%;
-    height: 70%;
-    min-width: 500px;
-    min-height: 400px;
-    display: flex;
-    flex-direction: column;
-}
-
-.modal-content-raw textarea {
-    flex: 1;
-    font-family: monospace;
-    font-size: 0.85rem;
-    background-color: var(--solace-white);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: 0.5rem;
-    margin-top: 1rem;
-    resize: none;
-}
-
 /* "vpn :: queue" title, scrolled as one unit. */
 .browser-title-scroll {
     overflow-x: auto;
@@ -192,16 +166,13 @@
 }
 
 .browser-raw-content {
-    max-height: calc(90vh - 120px);
+    flex: 1 1 auto;
+    min-height: 5rem;
     overflow: auto;
-    background: var(--bg-tertiary);
+    background: var(--bg-input);
     padding: 1rem;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     border: 1px solid var(--border-color);
-}
-
-dialog.browser-confirm-dialog {
-    max-width: 480px;
 }
 
 /* Forward modal: destination type and name side by side. */

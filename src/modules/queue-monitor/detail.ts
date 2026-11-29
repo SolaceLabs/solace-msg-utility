@@ -8,7 +8,7 @@
  * stops the poller, which aborts the poll in flight, and every `await` in a poll
  * checks the signal before it touches the page.
  */
-import { attachBackdropClose, required } from '../../core/dom';
+import { attachBackdropClose, openModal, required } from '../../core/dom';
 import { PAGE_DELAY_MS } from '../../core/services/semp-discovery';
 import { escapeHtml } from '../../core/utils';
 import type { QueueDetail } from './parse';
@@ -185,8 +185,9 @@ export function createQueueDetail(container: HTMLElement, options: QueueDetailOp
             elTitle.textContent = queue;
             elVpn.textContent = `Message VPN ${vpn}`;
             elBody.innerHTML = loadingHtml();
-            dialog.showModal();
+            // Started first so Refresh data is already disabled when the popup opens and the focus lands on the body.
             poller.start();
+            openModal(dialog);
         },
         close() {
             dialog.close();

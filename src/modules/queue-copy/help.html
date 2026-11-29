@@ -37,11 +37,11 @@
             <tr><th>Part</th><th>What it does</th></tr>
         </thead>
         <tbody>
-            <tr><td><strong>Message VPN</strong></td><td>Type to narrow the list, or choose from it. The list opens on the Message VPN the page is using, when it can. A line under the boxes says how many VPNs have loaded.</td></tr>
+            <tr><td><strong>Message VPN</strong></td><td>The cursor starts here, with the list closed. Press the box to open the list, then type to narrow it or choose from it. The list opens on the Message VPN the page is using, when it can. A line under the boxes says how many VPNs have loaded.</td></tr>
             <tr><td><strong>Queue</strong></td><td>Locked until you choose a Message VPN. Then type to narrow the list (any part of the name, in any letter case), or choose from it.</td></tr>
             <tr><td>The two refresh buttons</td><td>Fetch the VPN list, or the queue list of the chosen VPN, again from the broker. The dialog remembers lists it has loaded, so opening it again is quick.</td></tr>
             <tr><td><strong>Confirm</strong></td><td>Switched on once you have chosen a queue. It fills the page with your choice.</td></tr>
-            <tr><td><strong>Cancel</strong> and the close button</td><td>Close the dialog and change nothing.</td></tr>
+            <tr><td><strong>Cancel</strong> and the <strong>X</strong> at the top right</td><td>Close the dialog and change nothing.</td></tr>
         </tbody>
     </table>
     <p>In a signed-in session the lists hold only what you are entitled to see. The destination's list holds only the queues you may write to.</p>
@@ -166,7 +166,7 @@
         <li><strong>Status</strong>: how the check went.</li>
         <li>The <strong>Destination</strong> block: where the messages will go.</li>
         <li>A red banner or message here says why the run cannot start.</li>
-        <li><strong>Cancel</strong>.</li>
+        <li><strong>Cancel</strong>. The <strong>X</strong> at the top right of the dialog does the same.</li>
         <li>The start button, labelled <strong>Copy</strong> or <strong>Move</strong> after the mode you chose. It stays off until the check has succeeded and no banner applies.</li>
     </ol>
     <h4>The Source block</h4>
@@ -229,7 +229,7 @@
     <p>While the run is going, every control on the page is locked, so nothing can change under it. When the run ends, each control returns to the state it had before, and the dialog stays open until you press <strong>Close</strong>.</p>
 
     <h4>Stopping a run</h4>
-    <p>Press <strong>Cancel copy</strong> or <strong>Cancel move</strong>, or press <kbd>Esc</kbd>. The page stops reading the queue and does not wait for acknowledgements still outstanding: a message not yet acknowledged when you cancel is not counted. The dialog stays open until the run has settled, then shows <strong>Cancelled</strong> with the number sent. The page notices the request when the next message arrives or a publish ends, so if the queue is sending nothing, the stop can take up to 30 seconds. In the check, <strong>Cancel</strong> and <kbd>Esc</kbd> stop the check and close the dialog.</p>
+    <p>Press <strong>Cancel copy</strong> or <strong>Cancel move</strong>, press the <strong>X</strong> at the top right, or press <kbd>Esc</kbd>. All three do the same. The page stops reading the queue and does not wait for acknowledgements still outstanding: a message not yet acknowledged when you cancel is not counted. The dialog stays open until the run has settled, then shows <strong>Cancelled</strong> with the number sent. The page notices the request when the next message arrives or a publish ends, so if the queue is sending nothing, the stop can take up to 30 seconds. In the check, <strong>Cancel</strong>, the <strong>X</strong> and <kbd>Esc</kbd> stop the check and close the dialog.</p>
     <p>If your entitlements change during a run in a signed-in session, for example when you refresh them or sign out, and the change takes away your access to an endpoint of the run, the run stops in the same way and shows <strong>Cancelled</strong>.</p>
 
     <h4>How a run ends</h4>

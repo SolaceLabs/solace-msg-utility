@@ -149,6 +149,7 @@ export interface CopyUiElements {
     progressText: HTMLElement;
     modalRunError: HTMLElement;
 
+    btnModalClose: HTMLButtonElement;
     btnModalCancel: HTMLButtonElement;
     btnModalStart: HTMLButtonElement;
 }
@@ -282,6 +283,7 @@ export function cacheElements(container: HTMLElement): CopyUiElements {
         progressText: required(container, '#copy-progress-text'),
         modalRunError: required(container, '#copy-run-error'),
 
+        btnModalClose: required<HTMLButtonElement>(container, '#copy-modal-close'),
         btnModalCancel: required<HTMLButtonElement>(container, '#copy-modal-cancel'),
         btnModalStart: required<HTMLButtonElement>(container, '#copy-modal-start'),
     };

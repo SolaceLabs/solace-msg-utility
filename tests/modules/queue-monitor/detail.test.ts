@@ -80,6 +80,20 @@ describe('queue-monitor/detail opening', () => {
         expect(service.readQueue).toHaveBeenCalledWith('vpn-1', 'orders.new', expect.any(AbortSignal));
     });
 
+    it('opens with the focus on the scrolling body, on a first open and on a reopen', async () => {
+        const scroller = container.querySelector<HTMLElement>('#qmon-detail .modal-body');
+
+        popup.open('vpn-1', 'orders.new');
+        expect(document.activeElement).toBe(scroller);
+        await advance(PAGE_DELAY_MS);
+
+        popup.close();
+        (document.activeElement as HTMLElement).blur();
+        popup.open('vpn-1', 'orders.new');
+        expect(document.activeElement).toBe(scroller);
+        expect(refreshButton().disabled).toBe(true);
+    });
+
     it('draws the values when the first read comes back, and counts down to the next poll', async () => {
         popup.open('vpn-1', 'orders.new');
         await flush();
@@ -216,7 +230,9 @@ describe('queue-monitor/detail closing', () => {
     it('closes from the X button, and tells the module once', async () => {
         await openAndSettle();
 
-        el<HTMLButtonElement>('#btn-qmon-detail-close').click();
+        const x = el<HTMLButtonElement>('#btn-qmon-detail-close');
+        expect(x.classList.contains('modal-close')).toBe(true);
+        x.click();
 
         expect(dialog().open).toBe(false);
         expect(popup.isOpen()).toBe(false);

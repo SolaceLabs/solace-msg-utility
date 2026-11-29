@@ -1,16 +1,14 @@
-/* Confirm dialog (src/core/components/confirm-dialog): a short question and
- * its two buttons, on the shared <dialog> styles from components.css. */
-
-.confirm-dialog {
-    max-width: 440px;
-}
+/* Confirm dialog (src/core/components/confirm-dialog): a short question with
+ * the X beside it, and its two buttons, on the shared <dialog> frame from
+ * components.css. */
 
 .confirm-dialog-message {
-    margin: 0 0 1.25rem;
+    margin: 0;
     line-height: 1.5;
 }
 
 .confirm-dialog-actions {
+    margin-top: 1.25rem;
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;

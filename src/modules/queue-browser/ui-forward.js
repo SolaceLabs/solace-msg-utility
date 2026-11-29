@@ -2,6 +2,7 @@ import { ui } from './ui-core.js';
 import { state } from './state.js';
 import { showPayload } from './features.js';
 import { escapeHtml } from '../../core/utils';
+import { openModal } from '../../core/dom';
 
 // ui-forward.js - Message Forwarding Modal
 
@@ -87,7 +88,8 @@ ui.showForwardModal = function (msgs) {
 
     ui.renderForwardList();
 
-    els.modalForward.showModal();
+    openModal(els.modalForward);
+    // The name is what the user types next.
     els.inputForwardDestName.focus();
 };
 

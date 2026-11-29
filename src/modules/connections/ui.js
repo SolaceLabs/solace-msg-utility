@@ -1,6 +1,6 @@
 // @ts-nocheck -- checkJs backlog (JSDoc types for this file are pending; remove this line once they are in).
 import { isValidHost, isValidPort } from '../../core/utils';
-import { required, attachBackdropClose } from '../../core/dom';
+import { required, attachBackdropClose, openModal } from '../../core/dom';
 import { createSegmented } from '../../core/segmented';
 
 /** @type {any} */
@@ -68,6 +68,7 @@ export const ui = {};
         elements.btnSettings = required(container, '#btn-solace-settings');
         elements.elSettingsModal = required(container, '#solace-settings-modal');
         elements.btnCloseSettings = required(container, '#btn-cancel-settings');
+        elements.btnSettingsX = required(container, '#btn-settings-close');
         elements.elConnectRetries = required(container, '#sol-connect-retries');
         elements.elConnectTimeout = required(container, '#sol-connect-timeout');
         elements.elReconnectRetries = required(container, '#sol-reconnect-retries');
@@ -85,8 +86,9 @@ export const ui = {};
 
     ui.initEvents = function () {
         const els = elements;
-        els.btnSettings.addEventListener('click', () => els.elSettingsModal.showModal());
+        els.btnSettings.addEventListener('click', () => openModal(els.elSettingsModal));
         els.btnCloseSettings.addEventListener('click', () => els.elSettingsModal.close());
+        els.btnSettingsX.addEventListener('click', () => els.elSettingsModal.close());
         els.btnCloseSsl.addEventListener('click', () => els.elSslModal.close());
         attachBackdropClose(els.elSettingsModal);
         attachBackdropClose(els.elSslModal);
@@ -143,7 +145,7 @@ export const ui = {};
         els.elSslLink.href = url;
         els.elSslUrlText.textContent = url;
         els.elCorsOriginText.textContent = globalThis.location.origin;
-        els.elSslModal.showModal();
+        openModal(els.elSslModal);
     };
 
     ui.getAuthMode = function () {

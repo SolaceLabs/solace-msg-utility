@@ -157,7 +157,8 @@ src/
     kernel.ts          # Module orchestrator, state, navigation, SEMP auth
     boot.ts            # Starts the app; the demo build swaps it for mock-broker/boot
     dom.ts             # required() fail-fast required-element assertion, setError(el, msg) error banner,
-                       # attachBackdropClose(dialog)
+                       # attachBackdropClose(dialog), openModal(dialog)
+    floating-list.ts   # createFloatingList(anchor, list): places a dropdown list above a popup, against its field
     segmented.ts       # createSegmented(): wires a .segmented group of joined buttons (the broker type, Queue Copy's Copy to,
                        # the Direct form's Basic / OAuth2, Conn. Mgmt's schemes); the pressed button is the choice
     slide-choice.ts    # createSlideChoice(): wires a .slide-choice, a switch with an answer on either side (Queue Copy's
@@ -644,8 +645,12 @@ A finding is fixed, not silenced. Where a disable must stay, an `// eslint-disab
 
 ### Modals
 
-- Use the native `<dialog>` element. Open with `dialog.showModal()`, close with `dialog.close()`. Visibility is driven by the `[open]` attribute, not a `.hidden` class.
+- Use the native `<dialog>` element. Open it with `openModal(dialog)` from `src/core/dom.ts`, which calls `showModal()` and puts the focus on the first enabled field, button, link or `tabindex="0"` region that is not the X (a popup with nothing else keeps the browser's choice). Close with `dialog.close()`. Visibility is driven by the `[open]` attribute, not a `.hidden` class.
+- Every popup shares one frame (`dialog` in `components.css`): 1.5rem padding, `--radius-lg` corners, a 50% dim backdrop, top-aligned 4rem from the window's top, and never taller than the window less a 2rem gap below, so the page behind never scrolls. It is 400px wide; add `modal-md` for 560px or `modal-lg` for 800px.
+- A popup has three parts: `.modal-head` (the title row), `.modal-body` (the only part that scrolls, its scrollbar on the box edge) and `.modal-foot` (the buttons). Add `.modal-body-fill` to a body whose one child does the scrolling. A dialog with no `.modal-body` (a small one, or the notifications drawer) scrolls as a whole.
+- Every popup has the same X: `<button type="button" class="btn-icon modal-close" title="Close" aria-label="Close">` holding the 24px svg `ICONS.close` (`iconButton(ICONS.close, 'Close', 'modal-close', ...)` builds it). On a popup with a Cancel button the X does what Cancel does.
 - Wire backdrop-click-to-close with `attachBackdropClose(dialog)` from `src/core/dom.ts`: a click where `e.target === dialog` hit the backdrop; a click in a child has another target and is ignored.
+- A dropdown list inside a popup is a `position: fixed` list placed by `createFloatingList(anchor, list)` from `src/core/floating-list.ts`, so the body's scroll never cuts it. `open()` shows it against the anchor (above when there is no room below) and places it again if already open; it closes itself when anything scrolls or the window is resized, and `close()` removes its listeners, so close it when the popup closes. The list's owner styles its look; the helper adds `floating-list`.
 - Add `aria-labelledby` pointing at the dialog's title so screen readers announce the modal's name.
 - The browser handles Escape, the focus trap, top-layer rendering, and `role="dialog"` with `aria-modal="true"`.
 - Tests assert on `dialog.open`, not on a class. The polyfill for `HTMLDialogElement.prototype.{showModal,show,close}` in `tests/setup.ts` stands in for what jsdom lacks, by toggling the attribute.

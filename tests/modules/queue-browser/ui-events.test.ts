@@ -907,6 +907,18 @@ describe('queue-browser/ui-events', () => {
             expect(toasts.children.length).toBe(0);
         });
 
+        it('does nothing when the dialog is closed with its X', async () => {
+            const done = uiEvents.handleDelete('msg-1');
+
+            expect(els.btnConfirmDeleteClose.classList.contains('modal-close')).toBe(true);
+            expect(els.btnConfirmDeleteClose.getAttribute('aria-label')).toBe('Close');
+            els.btnConfirmDeleteClose.click();
+            await done;
+
+            expect(els.modalConfirmDelete.open).toBe(false);
+            expect(service.deleteMessages).not.toHaveBeenCalled();
+        });
+
         it('a dialog dismissed without a choice (Escape) after an earlier Delete does not delete again', async () => {
             const first = uiEvents.handleDelete('msg-1');
             els.btnConfirmDelete.click();

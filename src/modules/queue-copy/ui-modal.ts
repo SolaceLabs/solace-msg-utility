@@ -4,6 +4,7 @@ import { isQueueVisible, canOperate } from '../../core/rbac';
 import { verifySource } from './service-verify';
 import { runCopyJob, selectPublisher } from './service-copy';
 import { logger } from '../../core/logger';
+import { openModal } from '../../core/dom';
 import { solaceErrorText } from '../../core/utils';
 import * as ui from './ui';
 import type { CopyUiElements, SourceSummary, DestSummary } from './ui';
@@ -66,7 +67,7 @@ export function openCopyModal(
     const source = buildSourceSummary(ctx, state.sourceQueue);
     const dest = buildDestSummary(ctx, state);
     ui.renderModalInitial(els, source, dest, state.mode);
-    els.modal.showModal();
+    openModal(els.modal);
 
     // Wire the Start button once the modal opens so it reflects the current
     // state.mode and calls the right run path.

@@ -49,6 +49,12 @@ describe('queue-browser/ui-forward', () => {
             expect(ui.getElements().modalForward.open).toBe(true);
         });
 
+        it('opens with the cursor in the Destination Name field', () => {
+            ui.showForwardModal({ id: 'msg-1', content: 'test' });
+
+            expect(document.activeElement).toBe(ui.getElements().inputForwardDestName);
+        });
+
         it('shows modal with array of messages', () => {
             const msgs = [
                 { id: 'msg-1', content: 'First' },

@@ -30,6 +30,23 @@ export function attachBackdropClose(dialog: HTMLDialogElement): void {
     });
 }
 
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]';
+
+/**
+ * Opens a popup and puts the focus on its first field or button rather than on
+ * its X: the first enabled button, input, select, textarea, link or
+ * `tabindex="0"` region in document order that is not the `.modal-close`
+ * button and not inside a `.hidden` or `[hidden]` element. A popup with no
+ * such control keeps the browser's own choice.
+ */
+export function openModal(dialog: HTMLDialogElement): void {
+    dialog.showModal();
+    const first = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).find(
+        (el) => !el.classList.contains('modal-close') && !el.closest('.hidden, [hidden]'),
+    );
+    first?.focus();
+}
+
 /**
  * Shows `msg` in an error element, or hides the element for null / empty.
  * The one place modules turn an error banner on and off.

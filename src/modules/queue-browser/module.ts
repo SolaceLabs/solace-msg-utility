@@ -17,7 +17,7 @@ import { logger } from '../../core/logger';
 import { createUiEvents } from './ui-events.js';
 import { initDetails } from './ui-details.js';
 import { showPayload } from './features.js';
-import { required, attachBackdropClose } from '../../core/dom';
+import { required, attachBackdropClose, openModal } from '../../core/dom';
 import { createGate } from '../../core/components/module-gate';
 import type { AppContext } from '../../core/types';
 
@@ -143,11 +143,12 @@ export const QueueBrowserModule = {
 
         // Filter Modal — native <dialog> with showModal/close + backdrop click closes.
         els.btnFilter.addEventListener('click', () => {
-            if (els.modalFilter.open) els.modalFilter.close(); else els.modalFilter.showModal();
+            if (els.modalFilter.open) els.modalFilter.close(); else openModal(els.modalFilter);
         });
         els.btnFilterApply.addEventListener('click', () => uiEvents.applyFilters());
         els.btnFilterClear.addEventListener('click', () => uiEvents.clearFilters());
         els.btnFilterCancel.addEventListener('click', () => els.modalFilter.close());
+        els.btnFilterClose.addEventListener('click', () => els.modalFilter.close());
 
         // Pre-fill datetime inputs with today @ 00:00:00 on first interaction so
         // the native picker opens at midnight rather than the current time.

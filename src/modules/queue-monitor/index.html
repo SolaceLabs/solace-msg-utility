@@ -45,21 +45,25 @@
 
 <!-- One queue's popup (native <dialog> on the shared popup frame). See detail.ts. -->
 <dialog id="qmon-detail" class="modal-lg qmon-detail" aria-labelledby="qmon-detail-title">
-    <div class="flex-row justify-between items-center mb-4">
-        <div class="qmon-detail-title">
-            <h3 id="qmon-detail-title" class="m-0"></h3>
-            <p id="qmon-detail-vpn" class="qmon-detail-vpn"></p>
+    <div class="modal-head">
+        <div class="flex-row justify-between items-center mb-4">
+            <div class="qmon-detail-title">
+                <h3 id="qmon-detail-title" class="m-0"></h3>
+                <p id="qmon-detail-vpn" class="qmon-detail-vpn"></p>
+            </div>
+            <button id="btn-qmon-detail-close" type="button" class="btn-icon modal-close" title="Close" aria-label="Close">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
         </div>
-        <button id="btn-qmon-detail-close" type="button" class="btn-icon" title="Close" aria-label="Close">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-        </button>
+        <div class="qmon-toolbar qmon-detail-toolbar">
+            <button id="btn-qmon-detail-refresh" type="button" class="btn btn-primary btn-compact qmon-refresh">Refresh data</button>
+            <div id="qmon-detail-status" class="qmon-status"></div>
+        </div>
     </div>
-    <div class="qmon-toolbar">
-        <button id="btn-qmon-detail-refresh" type="button" class="btn btn-primary btn-compact qmon-refresh">Refresh data</button>
-        <div id="qmon-detail-status" class="qmon-status"></div>
+    <div class="modal-body" tabindex="0">
+        <div id="qmon-detail-body" class="qmon-detail-body"></div>
     </div>
-    <div id="qmon-detail-body" class="qmon-detail-body"></div>
 </dialog>

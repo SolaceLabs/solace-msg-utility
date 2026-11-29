@@ -261,6 +261,10 @@ export function wireUiEvents(
     els.btnModalCancel.addEventListener('click', () => {
         cancelCopyModal(els, state);
     });
+    // The X is Cancel: the same handler in every phase.
+    els.btnModalClose.addEventListener('click', () => {
+        cancelCopyModal(els, state);
+    });
     // Esc fires `cancel` on a modal <dialog> and would close it outright:
     // route it through the same handler, so a verify is aborted and a running
     // copy is flagged to cancel (the dialog stays open until it ends) rather

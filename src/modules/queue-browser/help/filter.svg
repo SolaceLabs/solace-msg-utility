@@ -3,6 +3,8 @@
     <rect x="24" y="24" width="600" height="500" fill="#e2e8f0" rx="10"/>
     <rect x="20" y="20" width="600" height="500" fill="#ffffff" rx="10" stroke="#cbd5e1"/>
     <text x="44" y="58" font-size="16" font-weight="700">Filter Messages</text>
+    <rect x="572" y="40" width="24" height="24" fill="#ffffff" rx="4" stroke="#e2e8f0"/>
+    <path d="M580 48 l8 8 M588 48 l-8 8" fill="none" stroke="#64748b" stroke-width="1.5"/>
     <text x="44" y="92" font-weight="700">Search Criteria:</text>
     <text x="166" y="92" font-weight="700">Match ANY (OR)</text>
     <rect x="274.8" y="80" width="30" height="16" fill="#cbd5e1" rx="8"/>

@@ -707,8 +707,15 @@ describe('queue-browser/ui-details', () => {
             expect(els.modalRaw.open).toBe(true);
         });
 
+        it('opens with the focus on the scrolling text', () => {
+            ui.showRawContent({ _originalMsg: { dump: () => 'dump' } });
+            expect(document.activeElement).toBe(els.rawContentText);
+        });
+
         it('close button hides modal', () => {
             ui.showRawContent({ _originalMsg: { dump: () => 'dump' } });
+            expect(els.btnRawClose.classList.contains('modal-close')).toBe(true);
+            expect(els.btnRawClose.type).toBe('button');
             els.btnRawClose.click();
             expect(els.modalRaw.open).toBe(false);
         });
