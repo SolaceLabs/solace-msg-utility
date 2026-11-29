@@ -84,6 +84,7 @@ const fieldId = (key: string): string => `#gw-set-${key.replace('.', '-')}`;
 const MODULE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     'queue-browser': 'Browse, inspect and delete queued messages.',
     'queue-copy': 'Copy or move messages between queues.',
+    'queue-monitor': 'Watch the spool, consumers and rates of the queues, refreshed every 30 seconds.',
     'queue-subscription-explorer': 'See which topics each queue subscribes to.',
 };
 

@@ -56,11 +56,21 @@ The app runs in one of three modes. [deployment.md](deployment.md#choosing-a-mod
   - [Finding a subscription](#finding-a-subscription)
   - [What you can type](#what-you-can-type)
   - [Keeping the list up to date](#keeping-the-list-up-to-date)
+- [Queue Monitor](#queue-monitor)
+  - [The page at a glance](#the-page-at-a-glance-3)
+  - [Reading the broker](#reading-the-broker)
+  - [Choosing what is read](#choosing-what-is-read)
+  - [Filtering the rows](#filtering-the-rows)
+  - [Sorting](#sorting)
+  - [Choosing the columns](#choosing-the-columns)
+  - [Change marks](#change-marks)
+  - [Opening a queue](#opening-a-queue)
+  - [Long lists](#long-lists)
 
 **Provisioned mode** -- signing in and picking a broker, in place of typing its details.
 
 - [Provisioned connections](#provisioned-connections)
-  - [The page at a glance](#the-page-at-a-glance-3)
+  - [The page at a glance](#the-page-at-a-glance-4)
   - [The sidebar in Provisioned mode](#the-sidebar-in-provisioned-mode)
   - [The two tabs](#the-two-tabs)
   - [Signing in](#signing-in)
@@ -79,13 +89,13 @@ The app runs in one of three modes. [deployment.md](deployment.md#choosing-a-mod
 
 - [Administration](#administration)
   - [Who may open it](#who-may-open-it)
-  - [The page at a glance](#the-page-at-a-glance-4)
+  - [The page at a glance](#the-page-at-a-glance-5)
   - [Signing in](#signing-in-1)
   - [Finding your way around](#finding-your-way-around-1)
   - [When your session ends](#when-your-session-ends)
   - [Things every page shares](#things-every-page-shares)
 - [User Mgmt.](#user-mgmt)
-  - [The page at a glance](#the-page-at-a-glance-5)
+  - [The page at a glance](#the-page-at-a-glance-6)
   - [Finding a user](#finding-a-user)
   - [Adding a user](#adding-a-user)
   - [The account card](#the-account-card)
@@ -99,7 +109,7 @@ The app runs in one of three modes. [deployment.md](deployment.md#choosing-a-mod
   - [What a change does to a user who is signed in](#what-a-change-does-to-a-user-who-is-signed-in)
   - [When the gateway refuses](#when-the-gateway-refuses)
 - [Conn. Mgmt](#conn-mgmt)
-  - [The page at a glance](#the-page-at-a-glance-6)
+  - [The page at a glance](#the-page-at-a-glance-7)
   - [Finding a connection](#finding-a-connection)
   - [Adding a connection](#adding-a-connection)
   - [The fields of the form](#the-fields-of-the-form)
@@ -109,7 +119,7 @@ The app runs in one of three modes. [deployment.md](deployment.md#choosing-a-mod
   - [What a change does to users who are connected](#what-a-change-does-to-users-who-are-connected)
   - [When the page or the gateway refuses](#when-the-page-or-the-gateway-refuses)
 - [Gateway Settings](#gateway-settings)
-  - [The page at a glance](#the-page-at-a-glance-7)
+  - [The page at a glance](#the-page-at-a-glance-8)
   - [Reload and Save](#reload-and-save)
   - [Connections](#connections-1)
   - [Access](#access)
@@ -124,7 +134,7 @@ The app runs in one of three modes. [deployment.md](deployment.md#choosing-a-mod
   - [When the settings file was changed on the host](#when-the-settings-file-was-changed-on-the-host)
   - [Restarting the gateway](#restarting-the-gateway)
 - [Certificates](#certificates)
-  - [The page at a glance](#the-page-at-a-glance-8)
+  - [The page at a glance](#the-page-at-a-glance-9)
   - [Reading the gateway certificate](#reading-the-gateway-certificate)
   - [Expiry marks](#expiry-marks)
   - [Replacing the gateway certificate](#replacing-the-gateway-certificate)
@@ -136,7 +146,7 @@ The app runs in one of three modes. [deployment.md](deployment.md#choosing-a-mod
   - [Refusals](#refusals)
 - [Backup & Restore](#backup--restore)
   - [What a backup holds](#what-a-backup-holds)
-  - [The page at a glance](#the-page-at-a-glance-9)
+  - [The page at a glance](#the-page-at-a-glance-10)
   - [Exporting a backup](#exporting-a-backup)
   - [Restoring from a file](#restoring-from-a-file)
   - [Scheduled backups](#scheduled-backups)
@@ -979,6 +989,121 @@ Press **Refresh** to fetch the list again, for example after a queue or a subscr
 
 ---
 
+## Queue Monitor
+
+Watch every queue on the broker in one table, and open any queue to see its message rates, consumers, topic subscriptions and settings. The page reads the broker again by itself.
+
+Queue Monitor needs the **SEMP connection** from the Connections page. Until SEMP is connected, the page shows **Connection Required** in place of everything below.
+
+The table holds one row for each queue. Its columns are the spool (**Messages**, **Spool usage** and **Highest usage**) and the consumers (**Consumers**, **Incoming** and **Outgoing**). If you signed in to a gateway, the page reads only the Message VPNs provisioned for you, and shows only the queues your access covers.
+
+### The page at a glance
+
+![The Queue Monitor page: a toolbar with a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings, a filter row and four queues whose names are links, one number marked as risen on an amber tint and one as fallen on a teal tint.](../src/modules/queue-monitor/help/page.svg)
+
+*Figure 1. Queue Monitor, reading the queues of the `prod` and `test` VPNs whose names start with `orders` or `billing`.*
+
+1. **Refresh data** reads the broker at once.
+2. The status: when the table was last read, and how long until the next read. While a read is under way it shows the progress, and when the page is paused it says **Paused**.
+3. **Columns** chooses which columns the table shows. The counter beside it says how many queues the table holds.
+4. **VPNs** chooses which Message VPNs are read.
+5. **Queue name** narrows the read to the queues whose names match.
+6. The headings. Click one to sort the table by it.
+7. The filter row: one box under each number column, and a choice under each On or Off column.
+8. A number that rose since the previous read: an up arrow on an amber tint.
+9. A number that fell since the previous read: a down arrow on a teal tint.
+10. A queue's name. Press it to open the queue's popup.
+
+### Reading the broker
+
+The page reads the broker by itself every 30 seconds, for as long as the page is open and the SEMP connection is up. The wait is counted from the end of one read to the start of the next, so a slow broker is never asked for a second read while the first is still running.
+
+Press **Refresh data** to read at once. Pressing it while a read is under way does nothing.
+
+After 5 minutes with no key press, click or scroll on the page, the page stops reading and shows **Paused**. Use the page, or press **Refresh data**, to carry on.
+
+While a queue's popup is open, the table is not read. Its status says **Stopped while a queue is open**. When the popup closes, the table is read at once.
+
+### Choosing what is read
+
+Two controls narrow what the page asks of the broker, so each read fetches only what matches.
+
+- **VPNs**: the drop-down chooses which Message VPNs are read. All of them are read to begin with.
+- **Queue name**: part of a name, or a pattern with `*`, which stands for any run of characters. `orders*` finds the queues whose names start with `orders`. The characters `< > & ; ? '` are refused.
+
+If a VPN cannot be read, a warning names it, and its queues are left out of the table until a read of it succeeds.
+
+### Filtering the rows
+
+The row under the headings filters the rows the page has already read. Changing it does not contact the broker.
+
+| Column | What you can type |
+| --- | --- |
+| A number column | A comparison and a number: `>1000`, `>=5`, `<10` or `=0`. |
+| A bytes column | The same, with a unit: `>10MB`. |
+| **Incoming** and **Outgoing** | Choose **Any**, **On** or **Off**. |
+
+A row is shown only when it passes every box you filled in.
+
+### Sorting
+
+Click a heading to sort the table by that column. Click it again to reverse the order.
+
+### Choosing the columns
+
+Press **Columns** and tick the columns you want. The browser remembers your choice.
+
+| Column | What it holds |
+| --- | --- |
+| **Messages** | The messages spooled on the queue. |
+| **Spool usage** | The spool the queue uses now. |
+| **Highest usage** | The most spool the queue has used. |
+| **Consumers** | The consumers bound to the queue. |
+| **Incoming** | Whether the queue accepts messages: On or Off. |
+| **Outgoing** | Whether the queue delivers messages: On or Off. |
+
+### Change marks
+
+After each read, the page compares every number with the one from the read before. A number that rose has an up arrow on an amber tint. A number that fell has a down arrow on a teal tint. The tints show direction only: a rise is not good or bad in itself. Hover over a marked number to see by how much it changed. The popup marks its numbers the same way.
+
+### Opening a queue
+
+Press a queue's name to open its popup. The popup shows what the table has no room for: how fast messages move, who is bound to the queue, which topics it subscribes to and how it is set up.
+
+![The popup of the queue orders.incoming: its name and Message VPN with a close button; a Refresh data button and the time of the last read; three boxes, Incoming, In the queue and Outgoing, holding message and byte rates, spool figures with a meter, and the consumer count; a table of two consumers; a table of two topic subscriptions with the time they were read; and the queue's settings in two columns.](../src/modules/queue-monitor/help/popup.svg)
+
+*Figure 2. The popup of `orders.incoming` in the `prod` VPN.*
+
+1. The queue's name, and the Message VPN it belongs to.
+2. The close button. <kbd>Esc</kbd>, or a click outside the popup, closes it too.
+3. **Refresh data** reads the queue at once, and reads its topic subscriptions again.
+4. The status, worded as the table's is: when the queue was last read, and how long until the next read.
+5. The values that change, in three boxes. **Incoming** and **Outgoing** show whether the queue accepts and delivers messages, the messages and bytes each second now, and the average over the last minute. **In the queue** shows the messages spooled, the spool used, the most spool it has used and the messages delivered but not yet acknowledged.
+6. A number that rose since the previous read: an up arrow on an amber tint.
+7. A number that fell since the previous read: a down arrow on a teal tint.
+8. The meter: how much of the queue's spool quota is in use.
+9. **Consumers**: the clients bound to the queue, with their state, the time they bound, their flow ID and their window size.
+10. **Topic subscriptions**: the topics the queue subscribes to, with the time they were read.
+11. **Settings**: how the queue is set up, such as its owner, quota and limits.
+
+A figure the broker does not report shows as a dash (**-**).
+
+#### How the popup reads the broker
+
+While the popup is open, the page reads only that queue. It reads it when the popup opens and then every 30 seconds, counted from the end of one read to the start of the next. **Refresh data** reads at once, and does nothing while a read is under way. After 5 minutes with no key press, click or scroll, the popup shows **Paused**. Use the popup, or press **Refresh data**, to carry on.
+
+The topic subscriptions are read when the popup opens, again when a read shows that the queue has a different number of them, and again when you press **Refresh data**. If that read fails, the section says why and keeps the list it had. A list longer than 500 rows shows its first 500 and says how many there are.
+
+If a read fails, the status says why, the popup keeps the values it had, and the next read tries again. If the queue is no longer on the broker, or your access does not cover it, the popup says so and stops reading. It stays open until you close it.
+
+The popup closes by itself, and nothing is read, when you leave the page, when SEMP disconnects or when your permissions change. The popup shows the names of the clients bound to the queue and the queue's owner.
+
+### Long lists
+
+The table draws at most 500 rows. When more queues match, a last row says how many there are in all. Narrow the VPNs, the queue name or the filters to see the rest.
+
+---
+
 ## Provisioned connections
 
 Sign in to the gateway and connect to the brokers an administrator has granted you. You choose a broker and a Message VPN by name. You never see or type a broker address, a username or a password for the broker.
@@ -1013,7 +1138,7 @@ Signing in changes the sidebar in two ways. An account control appears at the to
 2. **Two-factor sign-in**, the padlock. It opens the gateway's page where you set two-factor sign-in up, or set it up again. See "Two-factor sign-in" below.
 3. **Sign out**, the arrow leaving a box. It closes your connection and ends your session on the gateway.
 4. Your username. An administrator's name is followed by a small `admin` tag. A long name is cut short: rest the pointer on it to read `Signed in as alice`.
-5. The page list. It holds Connections and About, and then only the pages your administrator gave you, out of Queue Browser, Queue Copy and Queue Subscriptions. Here Queue Subscriptions was not given, so it is not listed.
+5. The page list. It holds Connections and About, and then only the pages your administrator gave you, out of Queue Browser, Queue Copy, Queue Subscriptions and Queue Monitor. Here Queue Subscriptions and Queue Monitor were not given, so they are not listed.
 6. The Client and SEMP indicators. A Provisioned connection is both connections, so both are green while you are connected, and both are red after **Disconnect**.
 7. The collapsed sidebar. The three icons stack and your username is hidden. Rest the pointer on an icon to read its name.
 
@@ -1213,6 +1338,7 @@ The gateway shows you only what an administrator granted you. Each grant names b
 - In Queue Copy, the queue lists of the destination hold only queues on which you hold Operate, because copying into a queue changes it.
 - The page applies the queue limits itself: the gateway checks that you were granted the broker, and the page then narrows each list to the queues you were granted.
 - Queue Subscriptions lists only subscriptions on queues you may see, as the Queue Subscriptions chapter says.
+- Queue Monitor reads only the Message VPNs provisioned for you and lists only the queues you may see, as the Queue Monitor chapter says.
 - In Queue Copy, a destination queue you may not write to gives `You are not entitled to write to queue "orders.archive".` A topic destination is not checked against your grants: the broker decides where the connection may publish.
 - The sidebar lists only the pages your administrator gave you, as "The sidebar in Provisioned mode" above says.
 
@@ -1592,7 +1718,7 @@ The toast `User deleted` appears and the list reloads. The user's sessions end a
 
 ### Modules
 
-The **Modules** card sets which pages of the app a user may open: Queue Browser, Queue Copy and Queue Subscriptions. The Connections page and the About page are always shown. Which of the three the gateway offers at all, and what a user without a list of their own gets, are set in Gateway Settings ([What users may open](provisioned-mode.md#what-users-may-open)).
+The **Modules** card sets which pages of the app a user may open: Queue Browser, Queue Copy, Queue Subscriptions and Queue Monitor. The Connections page and the About page are always shown. Which of the four the gateway offers at all, and what a user without a list of their own gets, are set in Gateway Settings ([What users may open](provisioned-mode.md#what-users-may-open)).
 
 | Choice | What it does |
 | --- | --- |
@@ -2019,7 +2145,7 @@ The page offers only these two modes, because this app is served only while the 
 
 The Access card decides which computers may reach the gateway at all. It opens with one line that says which address the gateway takes your browser for. Read it before you change either list.
 
-![Three cards of Gateway Settings: Access with the client address line and two address lists side by side, Modules with three toggle tiles and a two-part button, and Audit trail with two switches and a switch between two answers.](../src/modules/gateway-settings/help/cards.svg)
+![Three cards of Gateway Settings: Access with the client address line and two address lists side by side, Modules with four toggle tiles and a two-part button, and Audit trail with two switches and a switch between two answers.](../src/modules/gateway-settings/help/cards.svg)
 
 *Figure 2. The Access, Modules and Audit trail cards.*
 
@@ -2105,7 +2231,7 @@ This card decides which pages of the user app a signed-in user may open. The pag
 
 | Field | What it does | Choices |
 | --- | --- | --- |
-| **Modules signed-in users may be given** | A row of toggle tiles, one for each module, each with its name and a line saying what it does. A tile with a tick is offered. Click a tile, or press <kbd>Space</kbd> or <kbd>Enter</kbd> on it, to switch it. A module that is not offered is out of reach for every user, whatever their own list says. | **Queue Browser**: Browse, inspect and delete queued messages. **Queue Copy**: Copy or move messages between queues. **Queue Subscriptions**: See which topics each queue subscribes to. All three are offered by default. |
+| **Modules signed-in users may be given** | A row of toggle tiles, one for each module, each with its name and a line saying what it does. A tile with a tick is offered. Click a tile, or press <kbd>Space</kbd> or <kbd>Enter</kbd> on it, to switch it. A module that is not offered is out of reach for every user, whatever their own list says. | **Queue Browser**: Browse, inspect and delete queued messages. **Queue Copy**: Copy or move messages between queues. **Queue Subscriptions**: See which topics each queue subscribes to. **Queue Monitor**: Watch the spool, consumers and rates of the queues, refreshed every 30 seconds. All four are offered when the gateway first starts. |
 | **A user without a list of their own gets** | What a user receives when no list has been set on their account. A user who has a list gets what it names, among the modules on offer. | **Every offered module** (the default) or **No modules**. |
 
 A user's own list is set on the User Management page.

@@ -258,10 +258,11 @@ func (l loginLimits) minPassword() int {
 // provisioned VPNs and visible queues in the browser (visibleQueueRows in
 // src/core/managed-semp-filter.ts), like the queue lists. Queue Discovery is
 // left out: nothing filters it, so it stays hidden in every Provisioned
-// session (src/core/rbac.ts). tests/variants.test.ts parses this line and
+// session (src/core/rbac.ts). Queue Monitor polls SEMP v1 `show queue` and
+// filters its rows the same way. tests/variants.test.ts parses this line and
 // checks it against the managed variant.
 func moduleCatalog() []string {
-	return []string{"queue-browser", "queue-copy", "queue-subscription-explorer"}
+	return []string{"queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"}
 }
 
 // modules.userDefault values: what a user without a list of their own gets.

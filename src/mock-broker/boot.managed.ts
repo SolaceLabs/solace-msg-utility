@@ -36,7 +36,7 @@ export const SNAPSHOT_KEY = 'smu-managed-demo';
 export const PANEL_SEEN_KEY = 'smu-managed-demo-panel-seen';
 const BANNER = 'Demo gateway and broker: nothing leaves this page, and no real gateway or broker is reached.';
 /** Bumped when the snapshot's shape changes: an older one is ignored, and the tab starts from the seed. */
-const SNAPSHOT_VERSION = 2;
+const SNAPSHOT_VERSION = 3;
 const RESTORE_FAILED = 'Saved demo state could not be restored; the demo was reset.';
 const RESTORE_NOTICE_MS = 8000;
 

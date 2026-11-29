@@ -33,8 +33,8 @@ Both container modes run the same image: Gateway mode by default, Provisioned mo
 
 Both demos are attached to every Release. They run from disk with nothing else: no broker, no gateway and no network request.
 
-- `demo.html` -- Standalone and Gateway mode: the Direct connection form and every module, against a broker inside the page. Use Broker Host `broker.solace.com` and any non-empty credentials, or **Fill the connection form** in its Demo controls panel. See [demo.md](docs/demo.md#direct-demo-demohtml).
-- `provisioned-demo.html` -- Provisioned mode: sign in with a demo account, then browse, copy and administer against a fake gateway. See [demo.md](docs/demo.md#provisioned-demo-provisioned-demohtml).
+- `demo.html` -- Standalone and Gateway mode: the Direct connection form and every module, against a broker inside the page. Use Broker Host `broker.solace.com`, any port and any non-empty credentials, or **Fill the connection form** in its Demo controls panel. See [demo.md](docs/demo.md#direct-demo-demohtml).
+- `provisioned-demo.html` -- Provisioned mode: sign in with a demo account, then browse, copy, monitor and administer against a fake gateway. See [demo.md](docs/demo.md#provisioned-demo-provisioned-demohtml).
 
 ## Quick start
 
@@ -80,6 +80,7 @@ Every screen, field and shortcut is described click by click in the [user guide]
 - **Queue Browser** -- bind up to three queues at once and watch messages arrive in a sortable table. Inspect each message, filter by properties and body, forward messages to a topic or queue with per-message status, delete them (read-write queues only) and download them as a ZIP.
 - **Queue Copy** -- copy or move messages between queues on one broker or across brokers. A verify step checks count, size and quota first, a run is bounded to the snapshot taken at verify time, and it stops on the first error so partial state stays visible.
 - **Queue Subscriptions** -- list every VPN, queue and topic subscription your SEMP user can see, filter each column, and answer "which queues subscribe to topic X?" with Solace topic matching.
+- **Queue Monitor** -- watch the queues of the VPNs you tick in one live table: messages, spool usage and consumers, refreshed every 30 seconds while the page is open, with rises and falls marked and number filters per column. Press a queue's name to open its popup: message rates, the clients bound to it, its topic subscriptions and its settings.
 - **Administration (Provisioned mode)** -- manage users, brokers, grants, gateway settings, certificates and encrypted backups from `/solAdmin`.
 - **Self-signed certificates** -- a helper dialog explains how to trust a broker certificate that the browser blocks.
 - **Built-in manual** -- the About page shows the version you run, and its Help tab holds an illustrated chapter for each page of your build.

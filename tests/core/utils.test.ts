@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { formatBytes, formatUtc, generateUuid, matchString, matchContains, isValidHost, isValidPort, normalizeUrlPath, escapeHtml, escapeXml, topicsIntersect, topicFilterMatches, solaceErrorText, moduleLabel, errMessage, basicAuthHeader, sempAccountError, sempUsernameOk, clientUsernameError, clientUsernameOk } from '../../src/core/utils';
+import { formatBytes, formatUtc, generateUuid, matchString, matchContains, isValidHost, isValidPort, normalizeUrlPath, escapeHtml, escapeXml, topicsIntersect, topicFilterMatches, solaceErrorText, moduleLabel, errMessage, basicAuthHeader, sempAccountError, sempUsernameOk, clientUsernameError, clientUsernameOk, queueFilterProblem } from '../../src/core/utils';
 
 describe('core/utils', () => {
 
@@ -510,5 +510,34 @@ describe('core/utils clientUsernameError', () => {
     ])('refuses %j', (user, message) => {
         expect(clientUsernameError(user)).toBe(message);
         expect(clientUsernameOk(user)).toBe(false);
+    });
+});
+
+describe('core/utils queueFilterProblem', () => {
+    it('blank text is no filter and has no problem', () => {
+        expect(queueFilterProblem('')).toBeNull();
+        expect(queueFilterProblem('   ')).toBeNull();
+    });
+
+    it.each(['orders.new', 'orders/*', '*dead-letter*', 'my queue', 'a_b-c#1', 'a,b=c!'])('accepts %j', (text) => {
+        expect(queueFilterProblem(text)).toBeNull();
+    });
+
+    it.each(['<', '>', '&', ';', '?', "'"])('refuses %j and names it', (ch) => {
+        const problem = queueFilterProblem(`orders${ch}x`);
+        expect(problem).toContain(`must not contain "${ch}".`);
+    });
+
+    it.each(['\u0000', '\n', '\t', '\u001f', '\u007f'])('refuses the control character %j', (ch) => {
+        expect(queueFilterProblem(`orders${ch}x`)).toBe('Queue name filter must not contain control characters.');
+    });
+
+    it('refuses a trailing newline that trimming would hide', () => {
+        expect(queueFilterProblem('orders\n')).toBe('Queue name filter must not contain control characters.');
+    });
+
+    it('accepts 200 characters and refuses 201', () => {
+        expect(queueFilterProblem('a'.repeat(200))).toBeNull();
+        expect(queueFilterProblem('a'.repeat(201))).toBe('Queue name filter must not exceed 200 characters.');
     });
 });

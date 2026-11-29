@@ -32,7 +32,7 @@
         <li><strong>Two-factor sign-in</strong>, the padlock. It opens the gateway's page where you set two-factor sign-in up, or set it up again. See "Two-factor sign-in" below.</li>
         <li><strong>Sign out</strong>, the arrow leaving a box. It closes your connection and ends your session on the gateway.</li>
         <li>Your username. An administrator's name is followed by a small <code>admin</code> tag. A long name is cut short: rest the pointer on it to read <code>Signed in as alice</code>.</li>
-        <li>The page list. It holds Connections and About, and then only the pages your administrator gave you, out of Queue Browser, Queue Copy and Queue Subscriptions. Here Queue Subscriptions was not given, so it is not listed.</li>
+        <li>The page list. It holds Connections and About, and then only the pages your administrator gave you, out of Queue Browser, Queue Copy, Queue Subscriptions and Queue Monitor. Here Queue Subscriptions and Queue Monitor were not given, so they are not listed.</li>
         <li>The Client and SEMP indicators. A Provisioned connection is both connections, so both are green while you are connected, and both are red after <strong>Disconnect</strong>.</li>
         <li>The collapsed sidebar. The three icons stack and your username is hidden. Rest the pointer on an icon to read its name.</li>
     </ol>
@@ -228,6 +228,7 @@
         <li>In Queue Copy, the queue lists of the destination hold only queues on which you hold Operate, because copying into a queue changes it.</li>
         <li>The page applies the queue limits itself: the gateway checks that you were granted the broker, and the page then narrows each list to the queues you were granted.</li>
         <li>Queue Subscriptions lists only subscriptions on queues you may see, as the Queue Subscriptions chapter says.</li>
+        <li>Queue Monitor reads only the Message VPNs provisioned for you and lists only the queues you may see, as the Queue Monitor chapter says.</li>
         <li>In Queue Copy, a destination queue you may not write to gives <code>You are not entitled to write to queue "orders.archive".</code> A topic destination is not checked against your grants: the broker decides where the connection may publish.</li>
         <li>The sidebar lists only the pages your administrator gave you, as "The sidebar in Provisioned mode" above says.</li>
     </ul>

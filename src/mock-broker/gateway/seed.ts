@@ -17,8 +17,8 @@
 import { QUEUE_STATE, type QueueFixture, type VpnFixture } from '../fixtures';
 import type { GatewaySeed } from './types';
 
-const q = (name: string, seed: number, subscriptions: string[], state: QueueFixture['state'] = QUEUE_STATE.NORMAL): QueueFixture =>
-    ({ name, seed, subscriptions, state });
+const q = (name: string, seed: number, subscriptions: string[], state: QueueFixture['state'] = QUEUE_STATE.NORMAL, consumers?: number): QueueFixture =>
+    ({ name, seed, subscriptions, state, ...(consumers === undefined ? {} : { consumers }) });
 
 /** The queue of fixed payload samples (images, files, maps, streams); reads like any queue the account may browse. */
 const samples = (name: string): QueueFixture => ({ name, seed: 0, subscriptions: [], state: QUEUE_STATE.NORMAL, samples: true });
@@ -29,8 +29,8 @@ export const DEMO_TOPOLOGY: Record<string, VpnFixture[]> = {
         {
             name: 'orders',
             queues: [
-                q('orders.new', 24, ['orders/new/>']),
-                q('orders.process', 12, ['orders/process/*']),
+                q('orders.new', 24, ['orders/new/>'], QUEUE_STATE.NORMAL, 2),
+                q('orders.process', 12, ['orders/process/*'], QUEUE_STATE.NORMAL, 1),
                 q('orders.archive', 0, []),
                 q('audit.orders', 9, ['audit/orders/>'], QUEUE_STATE.READ_ONLY),
                 q('scratch.orders', 3, ['scratch/>']),
@@ -50,7 +50,7 @@ export const DEMO_TOPOLOGY: Record<string, VpnFixture[]> = {
         { name: 'orders-dr', queues: [q('orders.new', 7, ['orders/new/>']), q('orders.replay', 0, [])] },
     ],
     lab: [
-        { name: 'sandbox', queues: [q('sandbox.scratch', 5, ['sandbox/>']), q('sandbox.bulk', 300, ['bulk/>'])] },
+        { name: 'sandbox', queues: [q('sandbox.scratch', 5, ['sandbox/>']), q('sandbox.bulk', 300, ['bulk/>'], QUEUE_STATE.NORMAL, 3)] },
     ],
 };
 
@@ -104,7 +104,7 @@ export function demoSeed(): GatewaySeed {
                 username: 'operator', password: pw('operator'), admin: false,
                 operate: [{ brokers: 'east-prod', msgVpns: 'orders', queues: 'orders.*' }],
                 'read-only': [{ brokers: 'east-prod', msgVpns: '*', queues: '*' }, { brokers: 'lab', msgVpns: '*', queues: '*' }],
-                modules: ['queue-browser', 'queue-copy', 'queue-subscription-explorer'],
+                modules: ['queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor'],
             },
             {
                 username: 'viewer', password: pw('viewer'), admin: false, operate: [],
@@ -130,7 +130,7 @@ export function demoSeed(): GatewaySeed {
                 maxFailures: 5, perClient: true, clientMaxFailures: 10, resetMinutes: 15, backoffSeconds: 30, maxBackoffSeconds: 900,
                 unauthenticatedPerMinute: 60, passwordMinLength: 12, twoFactorMinutes: 10, twoFactor: 'optional',
             },
-            modules: { offered: ['queue-browser', 'queue-copy', 'queue-subscription-explorer'], userDefault: 'all' },
+            modules: { offered: ['queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor'], userDefault: 'all' },
             audit: { stdout: false, access: false, onFailure: 'continue' },
         },
         standardRoots: DEMO_STANDARD_ROOTS,

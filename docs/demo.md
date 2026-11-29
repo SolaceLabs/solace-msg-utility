@@ -57,14 +57,15 @@ every variant in one pass, including `provisioned-demo.html` and the image-only 
 
 ### Connecting
 
-Use host **`broker.solace.com`** with any non-empty credentials, or let **Fill the connection form** in the Demo
-controls type them for you. Any other hostname is refused on both cards, and a hostname containing `untrust.com`
+Use host **`broker.solace.com`** with any port and any non-empty credentials, or let **Fill the connection form** in
+the Demo controls type them for you. Any other hostname is refused on both cards, and a hostname containing `untrust.com`
 simulates an untrusted certificate on the messaging connection, so the error paths are demoable too.
 
 To try a broker with two addresses, press **Fill as an appliance** in the Demo controls. It chooses **Appliance** in
 the **Solace Event Broker Type** card, keeps `broker.solace.com` as the Management Host and types
-`msg.broker.solace.com` as the Messaging Host. The demo's messaging connection accepts any name that contains
-`broker.solace.com`, so you can type another such name yourself.
+`msg.broker.solace.com` as the Messaging Host, with the same ports and credentials as **Fill the connection form**.
+The demo's messaging connection accepts any name that contains `broker.solace.com`, so you can type another such name
+yourself.
 
 `demo.html` is Direct-only. To try the Provisioned sign-in without a gateway, open [`provisioned-demo.html`](#provisioned-demo-provisioned-demohtml).
 
@@ -93,6 +94,26 @@ connected Message VPN, as on a real broker: connected to `vpn-prod`, publishing 
 `Q/ORDER/NEW`, because that queue subscribes to `orders/new/>`; `test-queue-1` in `default` subscribes to it too,
 and stays as it was.
 
+The Queue Monitor reads the demo broker's SEMP v1 queue lists from the same store:
+
+- **Which queues:** the queues of the VPNs asked for whose name fits the pattern, where `*` matches any run of
+  characters. A VPN of another broker, or a pattern that fits nothing, gives an empty list. The broker answers a few
+  queues at a time, so a long list arrives over several requests.
+- **Spool figures:** the queue's real message count and spool usage, and the highest usage it has reached (reported in bytes).
+- **Consumers:** the number of consumers set for the queue in the demo topology; a queue without one has none.
+  **Incoming** is off for a queue set to Publish rejected and **Outgoing** is off for a bind-denied queue.
+- **One queue:** asked for by name, a queue also answers with its settings (the same for every demo queue), its
+  alerts, a quota of 5000 MB, the number of topic subscriptions it holds and one named consumer per bind
+  (`demo-client-1`, `demo-client-2`, ...), each with a fixed connect time and flow ID.
+- **Rates:** counted from the last minute of publishes, deletes and Queue activity presses. The current rates cover
+  the last second and the averages the last minute, per second. They are answered for one queue by name.
+- **The popup:** pressing a queue's name in the table opens a popup built from the two answers about that one queue and the
+  queue's topic subscriptions. While it is open the table is not read; publishing or consuming with the panel shows in the
+  popup's figures and rates at its next read, and in the table once the popup closes.
+
+Press **Publish 120 messages** in the panel and the queue's Messages and Spool usage rise at the next poll, with the
+rise marked.
+
 ### The payload samples queue
 
 `demo/payload-samples` holds fourteen small messages, one of each kind of body Queue Browser can show. Each message's correlation ID and its `sample` user property name it. The queue always holds all fourteen: the volume setting does not change it. Browse it and select each message in turn:
@@ -117,8 +138,9 @@ The map and stream messages are the one place the demo is not exact. A real brok
 
 A **Demo controls** panel sits at the bottom-right. It opens on the first load in a browser tab and stays collapsed after that; click its header to open or close it. Its first line says that nothing leaves the page. It both tells you what the demo accepts and drives the broker live:
 
-- **Connection values** -- the accepted host, every Message VPN, and the host that simulates a certificate error. Click any value to copy it. Usernames, passwords, ports and URL paths are accepted as typed -- only the host is checked -- and the list is generated from the broker's own topology, so it can never disagree with what the pickers show. Pick a VPN and press **Fill the connection form** to type the host, that VPN and a demo username and password (`demo` / `demo`) into the form; then press **Connect** on each card. **Fill as an appliance** does the same for a broker with two hosts: it chooses **Appliance** and gives the Messaging card a host of its own.
+- **Connection values** -- the accepted host, every Message VPN, and the host that simulates a certificate error. Click any value to copy it. Usernames, passwords, ports and URL paths are accepted as typed -- only the host is checked -- and the list is generated from the broker's own topology, so it can never disagree with what the pickers show. Pick a VPN and press **Fill the connection form** to type the host, a port for each card (`943` for SEMP, `443` for messaging), that VPN and a demo username and password (`demo` / `demo`) into the form; then press **Connect** on each card. **Fill as an appliance** does the same for a broker with two hosts: it chooses **Appliance** and gives the Messaging card a host of its own.
 - **Queue state** -- switch any queue between normal, read-only, bind-denied, empty and publish-rejected. Applies on the next bind. **Publish rejected** keeps the queue browsable but refuses every publish to it, including a topic publish that fans out to it, with `REJECTED_MESSAGE_ERROR` on the publishing session and nothing spooled. It stays set until you switch the queue back. Use it to show a Queue Copy or Move stopping at the broker rejection with the source untouched.
+- **Queue activity** -- pick a queue and press **Publish 120 messages** or **Consume 60 messages**. Publishing spools generated messages into the queue, as a publisher would; consuming removes the queue's oldest messages, as a consumer would. Either moves the queue's spool and rates, so the Queue Monitor shows a change at its next poll. Average rates fall back to zero a minute after the last press. A queue set to Publish rejected takes no messages.
 - **Connection faults** -- fail the next connect, simulate SEMP `401` or `500`, or drop a live session to show the
   disconnect path. The connect failure is one-shot; the SEMP faults stay armed until you clear them.
 - **Latency and volume** -- tune the artificial response delay and the seeded message count, then **Reset demo
@@ -137,7 +159,7 @@ exercisable in `demo.html`.
 ## Provisioned demo (`provisioned-demo.html`)
 
 `provisioned-demo.html` is Provisioned mode without a gateway or a broker. It is the real Provisioned sign-in, Connections, Queue
-Browser, Queue Copy, Queue Subscriptions and the five administration pages, running against a fake gateway and the demo broker inside the
+Browser, Queue Copy, Queue Subscriptions, Queue Monitor and the five administration pages, running against a fake gateway and the demo broker inside the
 page. It makes no network request: anything it does not answer itself fails as if the network were down. Like
 `demo.html`, it needs no `solclient.js` (`jszip.min.js` is still needed for the ZIP download).
 
@@ -150,8 +172,8 @@ It is attached to every GitHub Release; open it from disk. It starts on the gate
 | Account | Password | What it shows |
 | --- | --- | --- |
 | `admin` | `demo-admin-0001` | An administrator: every broker, and the administration pages in the sidebar |
-| `operator` | `demo-operator-01` | Operates `orders.*` on `east-prod` / `orders`, reads the rest of `east-prod` and `lab`, never sees `west-dr`; Queue Browser, Queue Copy and Queue Subscriptions |
-| `viewer` | `demo-viewer-0001` | Reads `east-prod` / `orders` only; no Queue Copy. Queue Subscriptions leaves out `east-prod`'s `payments` VPN |
+| `operator` | `demo-operator-01` | Operates `orders.*` on `east-prod` / `orders`, reads the rest of `east-prod` and `lab`, never sees `west-dr`; Queue Browser, Queue Copy, Queue Subscriptions and Queue Monitor |
+| `viewer` | `demo-viewer-0001` | Reads `east-prod` / `orders` only; no Queue Copy and no Queue Monitor. Queue Subscriptions leaves out `east-prod`'s `payments` VPN |
 | `newadmin` | `demo-change-me-01` | An administrator who must change the password before anything else |
 
 The passwords are fake. The **Demo controls** panel lists them too: click one to copy it, or use **Sign in as**. The
@@ -257,5 +279,5 @@ The panel is the one in `demo.html`, with the Direct connection values replaced 
     [Signing in](user-guide.md#signing-in).
   - **TLS files:** *writable* (the start) or *read-only*. Read-only turns both writable flags off, so the Certificates page disables replace, add and delete and says the files are read-only on the gateway host, and the writes answer `409 tls_read_only`, as a read-only mount of `/tls` does.
 
-**Queue state**, **Connection faults** and **Latency and volume** work as in `demo.html`, across every broker. A SEMP
+**Queue state**, **Queue activity**, **Connection faults** and **Latency and volume** work as in `demo.html`, across every broker. A SEMP
 `401` there reaches the app as the relay's `502 upstream_auth`, as a broker refusing the gateway's account does, and a Connect shows "SEMP (management): broker refused the gateway's account".

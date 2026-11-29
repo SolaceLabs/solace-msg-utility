@@ -205,7 +205,7 @@ describe('mock-broker/boot.managed -- the sign-in and the reloads', () => {
 
     it('starts from the seed, clears the snapshot and says so when a same-version snapshot is damaged', () => {
         document.body.innerHTML = '<div id="toast-container"></div>';
-        sessionStorage.setItem(SNAPSHOT_KEY, '{"v":2,"page":"app"}');
+        sessionStorage.setItem(SNAPSHOT_KEY, '{"v":3,"page":"app"}');
 
         const demo = start();
 

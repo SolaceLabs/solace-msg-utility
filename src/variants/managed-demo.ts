@@ -18,6 +18,7 @@ export const ACTIVE_MODULES: Record<string, number> = {
     'queue-browser': 80,
     'queue-copy': 70,
     'queue-subscription-explorer': 45,
+    'queue-monitor': 40,
     'user-management': 20,         // admin-only
     'connection-management': 15,   // admin-only
     'gateway-settings': 10,        // admin-only: config.yaml

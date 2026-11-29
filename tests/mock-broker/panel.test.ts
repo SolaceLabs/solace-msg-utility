@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-    DEMO_CREDENTIALS, DEMO_MESSAGING_HOST, DIRECT_BANNER, DIRECT_PANEL_SEEN_KEY, fillDirectForm, firstVisit, mountControlPanel,
+    DEMO_CREDENTIALS, DEMO_MESSAGING_HOST, DEMO_PORTS, DIRECT_BANNER, DIRECT_PANEL_SEEN_KEY, fillDirectForm, firstVisit, mountControlPanel,
 } from '../../src/mock-broker/controls/panel';
-import { seed, getQueue } from '../../src/mock-broker/broker/store';
+import { seed, getQueue, queueRates } from '../../src/mock-broker/broker/store';
 import {
     FAULT, MOCK_HOST, QUEUE_STATE, VPNS, resetScenario, scenario,
 } from '../../src/mock-broker/fixtures';
@@ -84,7 +84,7 @@ describe('mock-broker/panel -- guidance', () => {
         }
     });
 
-    it('types the demo host, the chosen VPN and the demo credentials into the Direct form, as a visitor would', () => {
+    it('types the demo host, a port for each card, the chosen VPN and the demo credentials into the Direct form, as a visitor would', () => {
         const form = loadModuleDOM('connections');
         document.body.appendChild(form);
         const typed: string[] = [];
@@ -99,10 +99,10 @@ describe('mock-broker/panel -- guidance', () => {
 
         button('Fill the connection form').click();
 
-        const ids = ['conn-host', 'semp-username', 'semp-password', 'solace-vpn', 'solace-username', 'solace-password'];
+        const ids = ['conn-host', 'semp-port', 'semp-username', 'semp-password', 'solace-port', 'solace-vpn', 'solace-username', 'solace-password'];
         const { username, password } = DEMO_CREDENTIALS;
         expect(ids.map(id => form.querySelector<HTMLInputElement>(`#${id}`)!.value))
-            .toEqual([MOCK_HOST.OK, username, password, 'vpn-prod', username, password]);
+            .toEqual([MOCK_HOST.OK, DEMO_PORTS.semp, username, password, DEMO_PORTS.messaging, 'vpn-prod', username, password]);
         expect([typed, changed]).toEqual([ids, ids]);
         expect(pressed).toEqual(['software']);
     });
@@ -201,5 +201,52 @@ describe('mock-broker/panel — levers', () => {
         expect([latency.value, latencyLabel.textContent, faultPick.value, volumePick.value, statePick.value])
             .toEqual(['120', '120 ms', FAULT.NONE, '1', QUEUE_STATE.NORMAL]);
         expect(queue().messages).toHaveLength(seeded);
+    });
+});
+
+describe('mock-broker/panel -- queue activity', () => {
+    /** The picker of the Queue activity section: the second queue list, after Queue state's. */
+    const activityPick = () => selects().filter(s => s.querySelector('option[value="vpn-dev/Q/BULK"]'))[1];
+    const pickQueue = (value: string) => {
+        activityPick().value = value;
+        activityPick().dispatchEvent(new Event('change'));
+    };
+
+    it('publishes to the queue it starts on and consumes from it', () => {
+        const q = getQueue('default', 'test-queue-1')!;
+        const depth = q.messages.length;
+
+        button('Publish 120 messages').click();
+        expect(q.messages).toHaveLength(depth + 120);
+        expect(queueRates(q).rx).toBe(120);
+
+        button('Consume 60 messages').click();
+        expect(q.messages).toHaveLength(depth + 60);
+        expect(queueRates(q).tx).toBe(60);
+    });
+
+    it('acts on the picked queue, whose name holds slashes, and on no other', () => {
+        const bulk = getQueue('vpn-dev', 'Q/BULK')!;
+        const other = getQueue('default', 'test-queue-1')!;
+        const [bulkDepth, otherDepth] = [bulk.messages.length, other.messages.length];
+        pickQueue('vpn-dev/Q/BULK');
+
+        button('Publish 120 messages').click();
+        button('Consume 60 messages').click();
+
+        expect(bulk.messages).toHaveLength(bulkDepth + 60);
+        expect(other.messages).toHaveLength(otherDepth);
+    });
+
+    it('spools nothing into a queue set to Publish rejected, and says so in the hint', () => {
+        scenario.queueState.set('vpn-dev/Q/BULK', QUEUE_STATE.PUBLISH_REJECTED);
+        const bulk = getQueue('vpn-dev', 'Q/BULK')!;
+        const depth = bulk.messages.length;
+        pickQueue('vpn-dev/Q/BULK');
+
+        button('Publish 120 messages').click();
+
+        expect(bulk.messages).toHaveLength(depth);
+        expect(panel().textContent).toContain('A queue set to Publish rejected takes no messages.');
     });
 });

@@ -779,7 +779,7 @@ func TestStore_ProfileAndEntitlement(t *testing.T) {
 	}
 	// Modules: admin has no list of their own (the default: every offered
 	// module), viewer has one.
-	if !reflect.DeepEqual(prof.Modules, []string{"queue-browser", "queue-copy", "queue-subscription-explorer"}) || !reflect.DeepEqual(vp.Modules, []string{"queue-browser"}) {
+	if !reflect.DeepEqual(prof.Modules, []string{"queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"}) || !reflect.DeepEqual(vp.Modules, []string{"queue-browser"}) {
 		t.Errorf("modules: admin %v, viewer %v", prof.Modules, vp.Modules)
 	}
 	narrow := moduleSettings{offered: []string{"queue-copy"}, userDefault: modulesDefaultAll}

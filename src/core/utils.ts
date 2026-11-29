@@ -332,6 +332,25 @@ export function clientUsernameOk(user: string): boolean {
     return clientUsernameError(user) === null;
 }
 
+/** The longest queue-name filter `queueFilterProblem` accepts. */
+const QUEUE_FILTER_MAX = 200;
+
+/**
+ * Why typed queue-name filter text may not go into the `<name>` of a SEMP v1
+ * `show queue` RPC, or `null` when it may: no control characters, none of
+ * `< > & ; ? '` (a queue name holds none of them), up to 200 characters. `*`
+ * is the wildcard and passes. Blank text passes: it means no filter. The text
+ * is checked as typed, untrimmed. This is the one gate for such text; the
+ * caller still writes it into the RPC through `escapeXml`.
+ */
+export function queueFilterProblem(text: string): string | null {
+    if (text.length > QUEUE_FILTER_MAX) return `Queue name filter must not exceed ${QUEUE_FILTER_MAX} characters.`;
+    if (/[\x00-\x1f\x7f]/.test(text)) return 'Queue name filter must not contain control characters.';
+    const bad = text.match(/[<>&;?']/);
+    if (bad) return `Queue name filter must not contain "${bad[0]}". Any character other than < > & ; ? ' is allowed, and * is the wildcard.`;
+    return null;
+}
+
 /**
  * Why a SEMP username/password pair is one a broker refuses, or `null` when it
  * is valid. Username: 1 to 32 characters from A-Z a-z 0-9 _ - (`sempUsernameOk`).

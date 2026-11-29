@@ -167,7 +167,7 @@ src/
                        # it is needed (the URL path of the Direct form's cards and of Conn. Mgmt's address rows)
     utils.ts           # Pure utilities (escapeHtml, escapeXml, formatBytes, generateUuid, matchString,
                        # matchContains, topicsIntersect, topicFilterMatches, normalizeUrlPath, errMessage,
-                       # solaceErrorText, isValidHost, isValidPort)
+                       # solaceErrorText, isValidHost, isValidPort, queueFilterProblem)
     icons.ts           # Shared inline SVG icons (ICONS) + iconButton() -- labelled icon-only buttons
     download.ts        # downloadBlob(): save a Blob as a named file (queue-browser, backup); saveBlob(): the save dialog where the browser has one
     timing.ts          # Shared INPUT_DEBOUNCE_MS for input-driven feedback
@@ -184,6 +184,8 @@ src/
       solace-publisher.ts      # createSolacePublisher(session) -> publish/ACK tracking
       semp-client.ts           # createServiceSemp(hooks) -> SEMP cred validation (or the gateway relay); returns SempContext
       semp-discovery.ts        # createSempDiscovery(sempCtx) -> paginated VPN + queue fetchers
+      semp-v1.ts               # fetchSempV1Pages(sempCtx, body, ...) -> SEMP v1 paging loop; parseSempV1Reply(xml) -> checked reply
+      semp-subscriptions.ts    # subscriptionsRpc(name, vpn), subscriptionRows(doc): the subscriptions request and its rows
       sempContext.ts           # unfilteredPrimarySempContext(ctx) -> SempContext from primary AppState.
                                # Named for what it does NOT do: only two SEMP v2 list shapes are filtered
       queue-source.ts          # QueueSource + typed Access/scope -- the discovery seam components consume
@@ -264,6 +266,14 @@ src/
       service*.ts      # service.ts, service-copy.ts, service-verify.ts: the copy engines
       ui*.ts           # ui.ts, ui-events.ts, ui-modal.ts
     queue-subscription-explorer/  # Priority 45 -- SEMP v1 (vpn, queue, topic) browser
+    queue-monitor/     # Priority 40 -- live queue statistics polled over SEMP v1
+      module.ts        # View state, filters, column chooser; runs only while its view is on screen (app:module-activated)
+      service.ts       # listVpns, pollTarget (the table), readQueue, readTopics (one queue): show queue detail, rates, subscriptions through fetchSempV1Pages
+      poller.ts        # createPoller(): one poll at a time, interval from the end of a poll, idle pause
+      parse.ts         # Reply parsers: detailRows (table rows), parseQueueInfo, parseQueueRates (one queue)
+      table.ts         # Columns, sort, number filters, rose/fell marks, table markup
+      prefs.ts         # The chosen columns in localStorage
+      help.html        # The module's chapter of the manual
     queue-discovery/   # On disk but in no variant manifest, so no bundle ships it and the kernel never installs it
     admin-login/           # /solAdmin entry point -- restores the gateway session, opens no broker connection
     user-management/       # Admin-only (/solAdmin) -- user + entitlement CRUD
@@ -359,6 +369,7 @@ All inter-module coordination goes through typed events:
 | Event | Payload | Flow |
 | --- | --- | --- |
 | `app:state-change` | `{ key, value }` | Kernel -> All modules |
+| `app:module-activated` | `{ id, previous }` | Kernel -> All modules (the view on screen changed; `previous` is `null` for the first view) |
 | `client:connected` | `{ session }` | Connections -> Queue Browser / Queue Copy |
 | `client:disconnected` | void | Connections -> All |
 | `semp:connected` | void | Connections -> All |
@@ -484,6 +495,7 @@ A browser event that arrives before step 3 throws `wire() not called before a br
        'queue-browser':                80,
        'queue-copy':                   70,
        'queue-subscription-explorer':  45,
+       'queue-monitor':                40,
        'your-module':                  20,   // <- new line
    };
    ```

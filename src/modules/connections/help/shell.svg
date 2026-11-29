@@ -17,14 +17,16 @@
     <rect x="30" y="144" width="3" height="22" fill="#00C895" rx="1"/>
     <circle cx="52" cy="155" r="6" fill="none" stroke="#ffffff" stroke-width="1.5"/>
     <text x="70" y="159" fill="#ffffff" font-weight="700">Connections</text>
-    <circle cx="52" cy="191" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
-    <text x="70" y="195" fill="#cbd5e1">Queue Browser</text>
-    <circle cx="52" cy="227" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
-    <text x="70" y="231" fill="#cbd5e1">Queue Copy</text>
-    <circle cx="52" cy="263" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
-    <text x="70" y="267" fill="#cbd5e1">Queue Subscriptions</text>
-    <circle cx="52" cy="299" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
-    <text x="70" y="303" fill="#cbd5e1">About</text>
+    <circle cx="52" cy="186" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="70" y="190" fill="#cbd5e1">Queue Browser</text>
+    <circle cx="52" cy="216" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="70" y="220" fill="#cbd5e1">Queue Copy</text>
+    <circle cx="52" cy="246" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="70" y="250" fill="#cbd5e1">Queue Subscriptions</text>
+    <circle cx="52" cy="276" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="70" y="280" fill="#cbd5e1">Queue Monitor</text>
+    <circle cx="52" cy="306" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="70" y="310" fill="#cbd5e1">About</text>
     <circle cx="250" cy="230" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
     <text x="250" y="234" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
     <line x1="30" y1="324" x2="210" y2="324" stroke="#1e5a85"/>

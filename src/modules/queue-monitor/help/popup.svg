@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 760" width="760" height="760" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#334155" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="0" y="0" width="760" height="760" fill="#f8fafc" rx="8"/>
+    <rect x="20" y="20" width="720" height="720" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
+    <text x="44" y="52" font-size="16" fill="#334155" font-weight="700">orders.incoming</text>
+    <text x="44" y="70" font-size="11" fill="#64748b">Message VPN prod</text>
+    <line x1="692" y1="42" x2="708" y2="58" stroke="#64748b" stroke-width="2"/>
+    <line x1="708" y1="42" x2="692" y2="58" stroke="#64748b" stroke-width="2"/>
+    <rect x="44" y="84" width="100" height="26" fill="#00C895" rx="5"/>
+    <text x="94" y="101" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">Refresh data</text>
+    <text x="160" y="101" font-size="11" fill="#64748b">Updated 10:42:07. Next poll in 18 s.</text>
+    <rect x="44" y="126" width="204" height="240" fill="#ffffff" rx="6" stroke="#e2e8f0"/>
+    <rect x="260" y="126" width="240" height="240" fill="#f8fafc" rx="6" stroke="#e2e8f0"/>
+    <rect x="512" y="126" width="204" height="240" fill="#ffffff" rx="6" stroke="#e2e8f0"/>
+    <text x="56" y="146" font-size="10" fill="#64748b" font-weight="700">INCOMING</text>
+    <rect x="206" y="134" width="30" height="18" fill="#ffffff" rx="4" stroke="#cbd5e1"/>
+    <text x="221" y="147" font-size="11" fill="#334155" font-weight="700" text-anchor="middle">On</text>
+    <text x="272" y="146" font-size="10" fill="#64748b" font-weight="700">IN THE QUEUE</text>
+    <text x="524" y="146" font-size="10" fill="#64748b" font-weight="700">OUTGOING</text>
+    <rect x="674" y="134" width="30" height="18" fill="#ffffff" rx="4" stroke="#cbd5e1"/>
+    <text x="689" y="147" font-size="11" fill="#334155" font-weight="700" text-anchor="middle">On</text>
+    <text x="56" y="168" font-size="11" fill="#64748b">Messages</text>
+    <text x="56" y="185" font-size="14" fill="#334155" font-weight="700">48 msg/s</text>
+    <text x="56" y="200" font-size="11" fill="#64748b">Average 45 msg/s</text>
+    <line x1="56" y1="210" x2="236" y2="210" stroke="#e2e8f0"/>
+    <text x="56" y="228" font-size="11" fill="#64748b">Bytes</text>
+    <text x="56" y="245" font-size="14" fill="#334155" font-weight="700">96 KB/s</text>
+    <text x="56" y="260" font-size="11" fill="#64748b">Average 90 KB/s</text>
+    <text x="272" y="168" font-size="11" fill="#64748b">Messages</text>
+    <text x="272" y="185" font-size="14" fill="#334155" font-weight="700">1,204</text>
+    <line x1="272" y1="196" x2="488" y2="196" stroke="#e2e8f0"/>
+    <text x="272" y="214" font-size="11" fill="#64748b">Spool usage</text>
+    <text x="272" y="231" font-size="14" fill="#334155" font-weight="700">12.4 MB</text>
+    <text x="272" y="246" font-size="11" fill="#64748b">0.2% of the 5,000 MB quota</text>
+    <rect x="272" y="252" width="216" height="4" fill="#e2e8f0" rx="2"/>
+    <rect x="272" y="252" width="3" height="4" fill="#009193" rx="2"/>
+    <line x1="272" y1="266" x2="488" y2="266" stroke="#e2e8f0"/>
+    <text x="272" y="284" font-size="11" fill="#64748b">Highest usage</text>
+    <text x="272" y="301" font-size="14" fill="#334155" font-weight="700">48 MB</text>
+    <line x1="272" y1="312" x2="488" y2="312" stroke="#e2e8f0"/>
+    <text x="272" y="330" font-size="11" fill="#64748b">Not acknowledged</text>
+    <text x="272" y="347" font-size="14" fill="#334155" font-weight="700">8</text>
+    <text x="524" y="168" font-size="11" fill="#64748b">Messages</text>
+    <text x="524" y="185" font-size="14" fill="#334155" font-weight="700">44 msg/s</text>
+    <text x="524" y="200" font-size="11" fill="#64748b">Average 46 msg/s</text>
+    <line x1="524" y1="210" x2="704" y2="210" stroke="#e2e8f0"/>
+    <text x="524" y="228" font-size="11" fill="#64748b">Bytes</text>
+    <text x="524" y="245" font-size="14" fill="#334155" font-weight="700">88 KB/s</text>
+    <text x="524" y="260" font-size="11" fill="#64748b">Average 92 KB/s</text>
+    <line x1="524" y1="270" x2="704" y2="270" stroke="#e2e8f0"/>
+    <text x="524" y="288" font-size="11" fill="#64748b">Consumers</text>
+    <text x="524" y="305" font-size="14" fill="#334155" font-weight="700">3</text>
+    <text x="524" y="320" font-size="11" fill="#64748b">of 1,000 allowed</text>
+    <path d="M326 178 L330 186 H322 Z" fill="#b45309"/>
+    <path d="M592 179 H600 L596 187 Z" fill="#0e7490"/>
+    <text x="44" y="392" font-size="10" fill="#64748b" font-weight="700">CONSUMERS (2)</text>
+    <rect x="44" y="400" width="672" height="78" fill="#ffffff" rx="6" stroke="#e2e8f0"/>
+    <rect x="45" y="401" width="670" height="24" fill="#f1f5f9"/>
+    <text x="56" y="417" font-size="11" fill="#64748b" font-weight="700">Client</text>
+    <text x="300" y="417" font-size="11" fill="#64748b" font-weight="700">State</text>
+    <text x="420" y="417" font-size="11" fill="#64748b" font-weight="700">Connected since</text>
+    <text x="620" y="417" font-size="11" fill="#64748b" font-weight="700" text-anchor="end">Flow ID</text>
+    <text x="704" y="417" font-size="11" fill="#64748b" font-weight="700" text-anchor="end">Window</text>
+    <line x1="45" y1="425" x2="715" y2="425" stroke="#e2e8f0"/>
+    <line x1="45" y1="451" x2="715" y2="451" stroke="#e2e8f0"/>
+    <text x="56" y="442" font-size="12">orders-service-1</text>
+    <text x="300" y="442" font-size="12">Active-Consumer</text>
+    <text x="420" y="442" font-size="12">2026-11-27 21:04</text>
+    <text x="620" y="442" font-size="12" text-anchor="end">19</text>
+    <text x="704" y="442" font-size="12" text-anchor="end">255</text>
+    <text x="56" y="468" font-size="12">orders-service-2</text>
+    <text x="300" y="468" font-size="12">Active-Consumer</text>
+    <text x="420" y="468" font-size="12">2026-11-28 09:00</text>
+    <text x="620" y="468" font-size="12" text-anchor="end">20</text>
+    <text x="704" y="468" font-size="12" text-anchor="end">255</text>
+    <text x="44" y="504" font-size="10" fill="#64748b" font-weight="700">TOPIC SUBSCRIPTIONS (2)</text>
+    <rect x="44" y="512" width="672" height="78" fill="#ffffff" rx="6" stroke="#e2e8f0"/>
+    <rect x="45" y="513" width="670" height="24" fill="#f1f5f9"/>
+    <text x="56" y="529" font-size="11" fill="#64748b" font-weight="700">Topic</text>
+    <line x1="45" y1="537" x2="715" y2="537" stroke="#e2e8f0"/>
+    <line x1="45" y1="563" x2="715" y2="563" stroke="#e2e8f0"/>
+    <text x="56" y="554" font-size="12">orders/new/&gt;</text>
+    <text x="56" y="580" font-size="12">orders/*/created</text>
+    <text x="44" y="608" font-size="11" fill="#64748b">Read at 10:42:07.</text>
+    <text x="44" y="640" font-size="10" fill="#64748b" font-weight="700">SETTINGS</text>
+    <text x="44" y="668" font-size="12" fill="#64748b">Access type</text>
+    <text x="364" y="668" font-size="12" text-anchor="end">exclusive</text>
+    <line x1="44" y1="676" x2="364" y2="676" stroke="#e2e8f0"/>
+    <text x="392" y="668" font-size="12" fill="#64748b">Durable</text>
+    <text x="716" y="668" font-size="12" text-anchor="end">Yes</text>
+    <line x1="392" y1="676" x2="716" y2="676" stroke="#e2e8f0"/>
+    <text x="44" y="696" font-size="12" fill="#64748b">Owner</text>
+    <text x="364" y="696" font-size="12" text-anchor="end">app-orders</text>
+    <line x1="44" y1="704" x2="364" y2="704" stroke="#e2e8f0"/>
+    <text x="392" y="696" font-size="12" fill="#64748b">Permission for other users</text>
+    <text x="716" y="696" font-size="12" text-anchor="end">Consume (1100)</text>
+    <line x1="392" y1="704" x2="716" y2="704" stroke="#e2e8f0"/>
+    <text x="44" y="724" font-size="12" fill="#64748b">Quota</text>
+    <text x="364" y="724" font-size="12" text-anchor="end">5,000 MB</text>
+    <line x1="44" y1="732" x2="364" y2="732" stroke="#e2e8f0"/>
+    <text x="392" y="724" font-size="12" fill="#64748b">Maximum message size</text>
+    <text x="716" y="724" font-size="12" text-anchor="end">10,000,000 bytes</text>
+    <line x1="392" y1="732" x2="716" y2="732" stroke="#e2e8f0"/>
+    <circle cx="262" cy="50" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="262" y="54" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <circle cx="676" cy="50" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="676" y="54" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+    <circle cx="146" cy="88" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="146" y="92" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+    <circle cx="396" cy="97" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="396" y="101" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+    <circle cx="260" cy="126" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="260" y="130" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+    <circle cx="340" cy="178" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="340" y="182" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+    <circle cx="612" cy="179" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="612" y="183" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+    <circle cx="492" cy="254" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="492" y="258" font-weight="700" fill="#ffffff" text-anchor="middle">8</text>
+    <circle cx="44" cy="400" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="44" y="404" font-weight="700" fill="#ffffff" text-anchor="middle">9</text>
+    <circle cx="44" cy="512" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="44" y="516" font-weight="700" fill="#ffffff" text-anchor="middle">10</text>
+    <circle cx="106" cy="636" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="106" y="640" font-weight="700" fill="#ffffff" text-anchor="middle">11</text>
+</svg>

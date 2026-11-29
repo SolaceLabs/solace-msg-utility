@@ -16,5 +16,6 @@ export const ACTIVE_MODULES: Record<string, number> = {
     'queue-browser': 80,
     'queue-copy': 70,
     'queue-subscription-explorer': 45,
+    'queue-monitor': 40,
     'about': 1,                    // what the app is, and the manual
 };

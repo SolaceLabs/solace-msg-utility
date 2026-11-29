@@ -457,6 +457,48 @@ describe('Kernel', () => {
             expect(document.getElementById('module-view-a')?.classList.contains('hidden')).toBe(false);
         });
 
+        describe('app:module-activated', () => {
+            async function startTwo() {
+                const modA = createMockModule({ id: 'a', name: 'A' });
+                const modB = createMockModule({ id: 'b', name: 'B' });
+                setupDOM(['a', 'b']);
+                const kernel = createKernel([reg(modA, 100), reg(modB, 50)]);
+                const activated: Array<{ id: string; previous: string | null }> = [];
+                // The kernel's bus reaches a module through its install context.
+                modA.install = vi.fn(async (ctx: AppContext) => {
+                    ctx.eventBus.on('app:module-activated', (e) => { activated.push(e); });
+                });
+                await kernel.start();
+                return { kernel, activated };
+            }
+
+            it('the first view emits the id with a null previous', async () => {
+                const { activated } = await startTwo();
+                expect(activated).toEqual([{ id: 'a', previous: null }]);
+            });
+
+            it('moving to another module emits the id and the earlier one', async () => {
+                const { kernel, activated } = await startTwo();
+                kernel.navigateTo('b');
+                expect(activated).toEqual([
+                    { id: 'a', previous: null },
+                    { id: 'b', previous: 'a' },
+                ]);
+            });
+
+            it('navigating to the module already shown emits nothing', async () => {
+                const { kernel, activated } = await startTwo();
+                kernel.navigateTo('a');
+                expect(activated).toHaveLength(1);
+            });
+
+            it('an unknown id emits nothing', async () => {
+                const { kernel, activated } = await startTwo();
+                kernel.navigateTo('nonexistent');
+                expect(activated).toHaveLength(1);
+            });
+        });
+
         it('updates sidebar active state', async () => {
             const modA = createMockModule({ id: 'a', name: 'A' });
             const modB = createMockModule({ id: 'b', name: 'B' });

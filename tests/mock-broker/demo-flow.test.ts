@@ -1,10 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { boot, type ManagedDemo } from '../../src/mock-broker/boot.managed';
+import { boot as bootDirect } from '../../src/mock-broker/boot';
+import { fillDirectForm } from '../../src/mock-broker/controls/panel';
+import { allQueues, getQueue } from '../../src/mock-broker/broker/store';
 import { resetScenario, scenario, setBrokers } from '../../src/mock-broker/fixtures';
 import { setSocketGate } from '../../src/mock-broker/sdk/session';
 import { STEP_MS } from '../../src/mock-broker/gateway/authenticator';
 import { createKernel } from '../../src/core/kernel';
 import { ACTIVE_MODULES, MODULE_ENTRIES } from '../../src/variants/managed-demo';
+import { ACTIVE_MODULES as STANDARD_MODULES } from '../../src/variants/standard';
+import { ConnectionsModule as DirectConnectionsModule } from '../../src/modules/connections/module';
+import { QueueMonitorModule, POLL_INTERVAL_MS } from '../../src/modules/queue-monitor/module';
 import { ConnectionsModule } from '../../src/modules/connections/module.managed';
 import { QueueBrowserModule } from '../../src/modules/queue-browser/module';
 import { QueueCopyModule } from '../../src/modules/queue-copy/module';
@@ -34,12 +40,36 @@ const MODULES: Record<string, PwaModule> = {
     'queue-browser': QueueBrowserModule,
     'queue-copy': QueueCopyModule,
     'queue-subscription-explorer': QueueSubscriptionExplorerModule,
+    'queue-monitor': QueueMonitorModule,
     'user-management': UserManagementModule,
     'connection-management': ConnectionManagementModule,
     'gateway-settings': GatewaySettingsModule,
     'tls-certificates': TlsCertificatesModule,
     'backup': BackupModule,
     'about': AboutModule,
+};
+
+/** A variant's mix of modules: what `openDemo` and `openDirectDemo` install, each from its real template. */
+interface Mix {
+    variant: string;
+    modules: Record<string, PwaModule>;
+    active: Record<string, number>;
+    entries: Record<string, string>;
+}
+const MANAGED_DEMO: Mix = { variant: 'managed-demo', modules: MODULES, active: ACTIVE_MODULES, entries: MODULE_ENTRIES };
+/** demo.html: the standard variant's modules, on the Direct connections module. */
+const DIRECT_DEMO: Mix = {
+    variant: 'standard',
+    modules: {
+        'connections': DirectConnectionsModule,
+        'queue-browser': QueueBrowserModule,
+        'queue-copy': QueueCopyModule,
+        'queue-subscription-explorer': QueueSubscriptionExplorerModule,
+        'queue-monitor': QueueMonitorModule,
+        'about': AboutModule,
+    },
+    active: STANDARD_MODULES,
+    entries: {},
 };
 
 /** A module that only keeps the AppContext, so the test can read AppState. */
@@ -93,7 +123,7 @@ const navItems = () => Array.from(document.querySelectorAll<HTMLElement>('#sideb
  * on it (sign in from the demo panel, change a setting), the reload, and the
  * app over the second load.
  */
-async function openDemo(before: (first: ManagedDemo) => void | Promise<void> = () => {}): Promise<ManagedDemo> {
+async function openDemo(before: (first: ManagedDemo) => void | Promise<void> = () => {}, mix: Mix = MANAGED_DEMO): Promise<ManagedDemo> {
     const first = startDemo();
     await before(first);
     first.pages.hide();
@@ -102,6 +132,12 @@ async function openDemo(before: (first: ManagedDemo) => void | Promise<void> = (
 
     document.body.innerHTML = '';
     const demo = startDemo();
+    await installApp(mix);
+    return demo;
+}
+
+/** The shell's markup, each module's template of the variant, and the real Kernel over them. */
+async function installApp(mix: Mix): Promise<void> {
     const shell = document.createElement('div');
     shell.innerHTML = `
         <div id="main-sidebar"><nav id="sidebar-nav"></nav><div id="sidebar-account"></div></div>
@@ -110,19 +146,18 @@ async function openDemo(before: (first: ManagedDemo) => void | Promise<void> = (
         <div id="module-container"><div id="app-loading"></div></div>
         <div id="notification-bell-slot"></div><div id="toast-container"></div>`;
     document.body.appendChild(shell);
-    for (const id of [...Object.keys(MODULES), PROBE]) {
+    for (const id of [...Object.keys(mix.modules), PROBE]) {
         const tpl = document.createElement('template');
         tpl.dataset.moduleId = id;
         if (id !== PROBE) {
-            const c = loadModuleDOM(id, MODULE_ENTRIES[id], { variant: 'managed-demo', demo: true });
+            const c = loadModuleDOM(id, mix.entries[id], { variant: mix.variant, demo: true });
             c.remove();
             tpl.innerHTML = c.innerHTML;
         }
         document.body.appendChild(tpl);
     }
-    const registered = Object.entries(ACTIVE_MODULES).map(([id, priority]) => ({ module: MODULES[id], priority }));
+    const registered = Object.entries(mix.active).map(([id, priority]) => ({ module: mix.modules[id], priority }));
     await createKernel([...registered, { module: probe, priority: 0 }]).start();
-    return demo;
 }
 
 const signInAs = (username: string) => () => panelButton(`Sign in as ${username}`).click();
@@ -168,7 +203,7 @@ describe('managed demo end to end', () => {
         await openDemo(signInAs('operator'));
 
         await vi.waitFor(() => expect(ctx.appState.managed?.username).toBe('operator'));
-        expect(navItems()).toEqual(['connections', 'queue-browser', 'queue-copy', 'queue-subscription-explorer', 'about']);
+        expect(navItems()).toEqual(['connections', 'queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor', 'about']);
         expect(Array.from(q<HTMLSelectElement>('#managed-broker-select').options, o => o.value)).toEqual(['east-prod', 'lab']);
         expect(q('#sidebar-account').textContent).toContain('operator');
 
@@ -331,7 +366,7 @@ describe('managed demo end to end', () => {
     async function openOwnRow(): Promise<HTMLTableRowElement> {
         await openDemo(signInAs('admin'));
         await vi.waitFor(() => expect(ctx.appState.managed?.admin).toBe(true));
-        expect(navItems()).toEqual(['connections', 'queue-browser', 'queue-copy', 'queue-subscription-explorer', 'user-management', 'connection-management', 'gateway-settings', 'tls-certificates', 'backup', 'about']);
+        expect(navItems()).toEqual(['connections', 'queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor', 'user-management', 'connection-management', 'gateway-settings', 'tls-certificates', 'backup', 'about']);
         q('#sidebar-nav .nav-item[data-module-id="user-management"]').click();
         const own = () => Array.from(document.querySelectorAll<HTMLTableRowElement>('#user-mgmt-rows tr'))
             .find(tr => tr.querySelector('td')?.textContent === 'admin');
@@ -489,4 +524,153 @@ describe('managed demo two-factor sign-in', () => {
         demo = reload(demo);
         expect(demo.gateway.session()!.user).toBe('viewer');
     }, 20_000);
+});
+
+describe('Queue Monitor in the demos', () => {
+    const rows = () => Array.from(document.querySelectorAll<HTMLTableRowElement>('#qmon-body tr:not(.qmon-empty)'));
+    const cellsOf = (vpn: string, queue: string) =>
+        rows().find(r => r.cells[0].textContent === vpn && r.cells[1].textContent === queue)?.cells;
+    const columnIndex = (id: string) => Array.from(document.querySelectorAll('#qmon-head th[data-col]')).findIndex(th => th.getAttribute('data-col') === id);
+    const openMonitor = () => q('#sidebar-nav .nav-item[data-module-id="queue-monitor"]').click();
+    /** The Owner row of the open popup's Settings. */
+    const popupOwner = () => Array.from(document.querySelectorAll('#qmon-detail-body .qmon-prop'))
+        .find(p => p.querySelector('dt')!.textContent === 'Owner')!.querySelector('dd')!.textContent;
+
+    describe('demo.html', () => {
+        /** The Direct demo as boot() leaves it, with the standard variant's modules over it. */
+        async function openDirectDemo(): Promise<void> {
+            bootDirect();
+            scenario.latencyMs = 0;
+            await installApp(DIRECT_DEMO);
+        }
+
+        it('covers every module of the standard variant', () => {
+            expect(Object.keys(DIRECT_DEMO.modules).sort()).toEqual(Object.keys(STANDARD_MODULES).sort());
+        });
+
+        it('lists every queue of every VPN with the store\'s numbers, marks what the Publish control raised', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+            await openDirectDemo();
+            fillDirectForm('default');
+            q<HTMLButtonElement>('#btn-semp-connect').click();
+            await vi.waitFor(() => expect(ctx.appState.isSempConnected).toBe(true), { timeout: 10_000 });
+
+            openMonitor();
+            // `*` over every VPN: two pages.
+            await vi.waitFor(() => expect(rows()).toHaveLength(allQueues().length), { timeout: 20_000 });
+            const bulk = getQueue('vpn-dev', 'Q/BULK')!;
+            const at = columnIndex;
+            const bulkCells = () => cellsOf('vpn-dev', 'Q/BULK')!;
+            expect(bulkCells()[at('msgs')].querySelector('span')!.textContent).toBe(String(bulk.messages.length));
+            expect(bulkCells()[at('binds')].querySelector('span')!.textContent).toBe('3');
+            expect(cellsOf('vpn-prod', 'Q/ORDER/NEW')![at('binds')].querySelector('span')!.textContent).toBe('2');
+            expect(cellsOf('vpn-prod', 'Q/DENIED')![at('egress')].textContent).toBe('Off');
+            expect(bulkCells()[at('msgs')].classList.contains('qmon-rose')).toBe(false);
+
+            // The panel's Publish control, then the next poll 30 s after the last one ended.
+            const picks = Array.from(document.querySelectorAll<HTMLSelectElement>('#mock-controls select'))
+                .filter(s => s.querySelector('option[value="vpn-dev/Q/BULK"]'));
+            picks[1].value = 'vpn-dev/Q/BULK';
+            picks[1].dispatchEvent(new Event('change'));
+            panelButton('Publish 120 messages').click();
+            const depth = bulk.messages.length;
+            await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+            await vi.waitFor(() => expect(bulkCells()[at('msgs')].classList.contains('qmon-rose')).toBe(true), { timeout: 20_000 });
+            expect(bulkCells()[at('msgs')].querySelector('span')!.textContent).toBe(String(depth));
+            expect(bulkCells()[at('msgs')].querySelector('.qmon-mark svg')).not.toBeNull();
+            expect(bulkCells()[at('usage')].classList.contains('qmon-rose')).toBe(true);
+        }, 60_000);
+
+        it('opens a queue\'s popup with its figures and consumers, and polls the table again once it closes', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+            await openDirectDemo();
+            fillDirectForm('default');
+            q<HTMLButtonElement>('#btn-semp-connect').click();
+            await vi.waitFor(() => expect(ctx.appState.isSempConnected).toBe(true), { timeout: 10_000 });
+            openMonitor();
+            await vi.waitFor(() => expect(rows()).toHaveLength(allQueues().length), { timeout: 20_000 });
+            const bulk = getQueue('vpn-dev', 'Q/BULK')!;
+            const msgsCell = () => cellsOf('vpn-dev', 'Q/BULK')![columnIndex('msgs')];
+
+            const link = Array.from(document.querySelectorAll<HTMLButtonElement>('#qmon-body .qmon-link'))
+                .find(b => b.dataset.vpn === 'vpn-dev' && b.dataset.queue === 'Q/BULK')!;
+            link.click();
+
+            expect(q<HTMLDialogElement>('#qmon-detail').open).toBe(true);
+            expect(q('#qmon-detail-title').textContent).toBe('Q/BULK');
+            expect(q('#qmon-detail-vpn').textContent).toBe('Message VPN vpn-dev');
+            expect(q('#qmon-status').textContent).toBe('Stopped while a queue is open');
+            await vi.waitFor(() => expect(q('#qmon-detail-body').textContent).toContain('Consumers (3)'), { timeout: 20_000 });
+            const text = q('#qmon-detail-body').textContent as string;
+            expect(text).toContain('demo-client-1');
+            expect(text).toContain('demo-client-3');
+            expect(text).toContain(bulk.messages.length.toLocaleString('en-GB'));
+            expect(popupOwner()).toBe(bulk.owner);
+
+            // Messages that arrive while the popup is open reach the table when it closes.
+            const picks = Array.from(document.querySelectorAll<HTMLSelectElement>('#mock-controls select'))
+                .filter(s => s.querySelector('option[value="vpn-dev/Q/BULK"]'));
+            picks[1].value = 'vpn-dev/Q/BULK';
+            picks[1].dispatchEvent(new Event('change'));
+            panelButton('Publish 120 messages').click();
+            const depth = bulk.messages.length;
+            expect(msgsCell().classList.contains('qmon-rose')).toBe(false);
+
+            q<HTMLButtonElement>('#btn-qmon-detail-close').click();
+
+            expect(q<HTMLDialogElement>('#qmon-detail').open).toBe(false);
+            await vi.waitFor(() => expect(msgsCell().classList.contains('qmon-rose')).toBe(true), { timeout: 20_000 });
+            expect(msgsCell().querySelector('span')!.textContent).toBe(String(depth));
+        }, 60_000);
+    });
+
+    describe('provisioned-demo.html', () => {
+        it('shows the operator the names of the clients bound to a queue and its owner in the popup', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+            await openDemo(signInAs('operator'));
+            await vi.waitFor(() => expect(ctx.appState.managed?.username).toBe('operator'), { timeout: 10_000 });
+            await connect('east-prod', 'orders');
+            openMonitor();
+            await vi.waitFor(() => expect(rows()).toHaveLength(9), { timeout: 20_000 });
+
+            Array.from(document.querySelectorAll<HTMLButtonElement>('#qmon-body .qmon-link'))
+                .find(b => b.dataset.vpn === 'orders' && b.dataset.queue === 'orders.new')!.click();
+
+            await vi.waitFor(() => expect(q('#qmon-detail-body').textContent).toContain('Consumers (2)'), { timeout: 20_000 });
+            const text = q('#qmon-detail-body').textContent as string;
+            expect(text).toContain('demo-client-1');
+            expect(text).toContain('demo-client-2');
+            expect(popupOwner()).toBe(getQueue('orders', 'orders.new')!.owner);
+            q<HTMLButtonElement>('#btn-qmon-detail-close').click();
+        }, 60_000);
+
+        it('shows the operator the queues of the provisioned VPNs only, read through the relay', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+            await openDemo(signInAs('operator'));
+            await vi.waitFor(() => expect(ctx.appState.managed?.username).toBe('operator'), { timeout: 10_000 });
+            await connect('east-prod', 'orders');
+
+            openMonitor();
+            // One request per provisioned VPN, never `*`.
+            await vi.waitFor(() => expect(rows()).toHaveLength(9), { timeout: 20_000 });
+
+            const seen = rows().map(r => `${r.cells[0].textContent}/${r.cells[1].textContent}`).sort();
+            expect(seen).toEqual([
+                'orders/audit.orders', 'orders/orders.archive', 'orders/orders.new', 'orders/orders.process', 'orders/payload-samples', 'orders/scratch.orders',
+                'payments/audit.payments', 'payments/payments.reversal', 'payments/payments.settled',
+            ]);
+            const orders = getQueue('orders', 'orders.new')!;
+            expect(cellsOf('orders', 'orders.new')![columnIndex('msgs')].querySelector('span')!.textContent).toBe(String(orders.messages.length));
+            expect(cellsOf('orders', 'orders.new')![columnIndex('binds')].querySelector('span')!.textContent).toBe('2');
+            expect(q('#qmon-count').textContent).toBe('9 queues');
+        }, 60_000);
+
+        it('does not offer the module to a user whose profile lacks the grant', async () => {
+            await openDemo(signInAs('viewer'));
+            await vi.waitFor(() => expect(ctx.appState.managed?.username).toBe('viewer'));
+
+            expect(navItems()).toEqual(['connections', 'queue-browser', 'queue-subscription-explorer', 'about']);
+            expect(document.querySelector('#sidebar-nav .nav-item[data-module-id="queue-monitor"]')).toBeNull();
+        });
+    });
 });

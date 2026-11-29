@@ -1,0 +1,440 @@
+/* Queue Monitor -- module-prefixed selectors per the CLAUDE.md CSS-split policy.
+ * Shared primitives (.card, .btn, .form-control, .data-table, .badge,
+ * .banner-warning) come from src/css/components.css. */
+.qmon,
+.qmon-detail {
+    /* Direction, not good or bad: the arrow and the tint of a number that moved. */
+    --qmon-rose: #b45309;
+    --qmon-rose-bg: #fdf0d5;
+    --qmon-fell: #0e7490;
+    --qmon-fell-bg: #dff3f4;
+}
+
+.qmon {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.qmon-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+}
+
+.qmon-refresh { min-width: 8.25rem; }
+
+.qmon-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.qmon-toolbar-end {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-left: auto;
+}
+
+.qmon-count {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.qmon-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem 1rem;
+}
+
+.qmon-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.qmon-field > label,
+.qmon-field > .qmon-label {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.qmon-field-vpn { flex: 0 1 16rem; }
+.qmon-field-name { flex: 1 1 18rem; max-width: 34rem; }
+
+.qmon-hint {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.qmon-pop-anchor { position: relative; }
+
+.qmon-select-btn {
+    text-align: left;
+    cursor: pointer;
+    padding-right: 2rem;
+    background-image: var(--icon-chevron-down);
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.qmon-pop {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 30;
+    min-width: 14rem;
+    max-width: min(22rem, calc(100vw - 32px));
+    max-height: 20rem;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+}
+
+.qmon-pop-end { left: auto; right: 0; }
+
+.qmon-pop-title {
+    margin: 0.25rem 0 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+}
+
+.qmon-pop hr {
+    width: 100%;
+    margin: 0;
+    border: none;
+    border-top: 1px solid var(--border-color);
+}
+
+.qmon-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+/* The whole head sticks, so the group, heading and filter rows stay together. */
+.qmon-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.qmon-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.qmon-table th,
+.qmon-table td { white-space: nowrap; }
+
+.qmon-group-row th {
+    padding: 0.4rem 1rem 0;
+    border-bottom: none;
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+.qmon-group-row th + th { border-left: 1px solid var(--border-color); }
+
+.qmon-table th.qmon-heading { padding: 0.35rem 0.4rem 0.6rem; }
+
+.qmon-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.6rem;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.qmon-sort:hover { background: var(--bg-input); color: var(--text-primary); }
+
+.qmon-sort:focus-visible {
+    outline: 2px solid var(--accent-secondary);
+    outline-offset: 1px;
+}
+
+.qmon-sort svg {
+    opacity: 0.25;
+    transition: transform 0.15s;
+}
+
+th[aria-sort='ascending'] .qmon-sort,
+th[aria-sort='descending'] .qmon-sort { color: var(--text-primary); }
+
+th[aria-sort='ascending'] .qmon-sort svg { opacity: 1; transform: rotate(180deg); }
+th[aria-sort='descending'] .qmon-sort svg { opacity: 1; }
+
+.qmon-table th.qmon-num { text-align: right; }
+
+.qmon-filter-row th {
+    padding: 0 0.4rem 0.5rem;
+    text-transform: none;
+}
+
+.qmon-filter-row .form-control {
+    min-width: 5.75rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+.qmon-filter-row input.form-control { text-align: right; }
+.qmon-filter-row select.form-control { padding-right: 1.6rem; background-position: right 0.3rem center; }
+
+.qmon-table td.qmon-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Every number cell keeps a slot for the mark, so digits line up with or without one. */
+.qmon-mark {
+    display: inline-block;
+    width: 0.9rem;
+    text-align: right;
+    vertical-align: baseline;
+}
+
+.qmon-rose .qmon-mark { color: var(--qmon-rose); }
+.qmon-fell .qmon-mark { color: var(--qmon-fell); }
+
+.qmon-flag-off {
+    color: var(--status-error);
+    font-weight: 600;
+}
+
+.qmon .qmon-warning { margin-bottom: 0; }
+
+.qmon-empty td,
+.qmon-more td {
+    padding: 1.5rem 1rem;
+    text-align: center;
+    color: var(--text-secondary);
+    white-space: normal;
+}
+
+/* A queue's name in the table: a button that reads as a link. */
+.qmon-link {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--accent-secondary);
+    text-align: left;
+    cursor: pointer;
+}
+
+.qmon-link:hover { text-decoration: underline; }
+
+.qmon-link:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+.qmon-error { color: var(--status-error); }
+
+/* The queue popup. The frame (width, padding, backdrop, scrolling) is the shared dialog.modal-lg. */
+.qmon-detail-title { min-width: 0; }
+
+.qmon-detail-title h3 { overflow-wrap: anywhere; }
+
+.qmon-detail-vpn {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+}
+
+.qmon-detail-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+    margin-top: 1rem;
+}
+
+.qmon-detail-message {
+    margin: 0;
+    padding: 1.5rem 0;
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+}
+
+.qmon-detail-section { min-width: 0; }
+
+.qmon-detail-section h4 {
+    margin: 0 0 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+}
+
+.qmon-detail-note {
+    margin: 0.35rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+}
+
+.qmon-detail-body .data-table-frame { max-height: 13rem; }
+
+.qmon-detail-table th,
+.qmon-detail-table td { white-space: nowrap; }
+
+.qmon-detail-table td.qmon-wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.qmon-detail-table th.qmon-num,
+.qmon-detail-table td.qmon-num { text-align: right; }
+
+/* The path of a message, left to right: in, the spool, out. */
+.qmon-flow {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1fr;
+    gap: 0.75rem;
+}
+
+.qmon-box {
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+}
+
+.qmon-box-main { background: var(--bg-app); }
+
+.qmon-box-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+}
+
+.qmon-state {
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--bg-card);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-primary);
+}
+
+.qmon-state-off {
+    border-color: var(--status-error);
+    color: var(--status-error);
+}
+
+.qmon-stat { padding: 0.3rem 0; }
+.qmon-stat + .qmon-stat { border-top: 1px solid var(--border-color); }
+
+.qmon-stat-label {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+}
+
+.qmon-stat-value {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.qmon-stat-sub {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.qmon-meter {
+    height: 4px;
+    margin-top: 0.3rem;
+    border-radius: 2px;
+    background: var(--bg-input);
+    overflow: hidden;
+}
+
+.qmon-box-main .qmon-meter { background: var(--border-color); }
+
+.qmon-meter > span {
+    display: block;
+    height: 100%;
+    background: var(--accent-secondary);
+}
+
+.qmon-props {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1.5rem;
+    margin: 0;
+}
+
+.qmon-prop {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.9rem;
+}
+
+.qmon-prop dt { color: var(--text-secondary); }
+
+.qmon-prop dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+    .qmon-flow,
+    .qmon-props { grid-template-columns: minmax(0, 1fr); }
+}

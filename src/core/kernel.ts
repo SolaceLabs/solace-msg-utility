@@ -256,6 +256,7 @@ export function createKernel(registered: RegisteredModule[]): Kernel {
         const entry = loadedModules.get(id);
         if (!entry) return;
 
+        const previous = state.activeModuleId;
         state.activeModuleId = id;
 
         // Update sidebar active state
@@ -273,6 +274,8 @@ export function createKernel(registered: RegisteredModule[]): Kernel {
             container.classList.toggle('hidden', container !== entry.container);
         }
         document.getElementById('app-loading')?.remove();
+
+        if (id !== previous) eventBus.emit('app:module-activated', { id, previous });
     }
 
     /**

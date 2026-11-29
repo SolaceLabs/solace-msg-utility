@@ -1,6 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installMockServer, sempHost } from '../../src/mock-broker/server';
-import { handleSempV1 } from '../../src/mock-broker/server/semp-v1';
+import { handleSempV1, MOCK_PAGE_MAX } from '../../src/mock-broker/server/semp-v1';
+import { isShowRpc } from '../../src/mock-broker/gateway/relay';
+import { allQueues, consume, fill, queueRates, spoolUsage } from '../../src/mock-broker/broker/store';
+import { detailRows, parseQueueInfo, parseQueueRates } from '../../src/modules/queue-monitor/parse';
+import { subscriptionRows } from '../../src/core/services/semp-subscriptions';
 import { handleSempV2 } from '../../src/mock-broker/server/semp-v2';
 import { seed, getQueue, listQueues } from '../../src/mock-broker/broker/store';
 import { createSempDiscovery } from '../../src/core/services/semp-discovery';
@@ -323,5 +327,257 @@ describe('mock-broker/server — per broker', () => {
             '<rpc><show><queue><name>*</name><vpn-name>*</vpn-name><subscriptions/></queue></show></rpc>', 'east');
         expect(subs).toContain('<name>orders.new</name>');
         expect(subs).not.toContain('test-queue-1');
+    });
+});
+
+describe('mock-broker/server -- SEMP v1 queue lists', () => {
+    const rpc = (name: string, vpn: string, view: 'detail' | 'rates' | 'detail-probe', num = '<num-elements>100</num-elements>') =>
+        `<rpc><show><queue><name>${name}</name><vpn-name>${vpn}</vpn-name>`
+        + `${view === 'rates' ? '<rates/>' : '<detail/>'}${view === 'detail-probe' ? '' : '<count/>'}${num}</queue></show></rpc>`;
+    const parse = (xml: string) => new DOMParser().parseFromString(xml, 'application/xml');
+    const cookieOf = (xml: string) => /<more-cookie>(.*)<\/more-cookie>/.exec(xml)?.[1] ?? null;
+
+    /** Every page of a list, following `<more-cookie>` as the product does: the cookie's RPC goes back as the next request. */
+    function pagesOf(first: string, broker?: string): string[] {
+        const pages = [handleSempV1(first, broker)];
+        for (let cookie = cookieOf(pages[0]); cookie; cookie = cookieOf(pages[pages.length - 1])) {
+            expect(isShowRpc(cookie)).toBe(true);
+            pages.push(handleSempV1(cookie, broker));
+        }
+        return pages;
+    }
+    const detailOf = (pages: string[]) => pages.flatMap(p => detailRows(parse(p)));
+    const keyOf = (r: { vpn: string; queue: string }) => `${r.vpn}/${r.queue}`;
+    /** Every queue the store holds, keyed like a listed row. */
+    const storeKeys = () => allQueues().map(q => `${q.vpn}/${q.name}`);
+
+    it('lists every queue of the broker over two pages for a * request, with the store\'s figures', () => {
+        fill('vpn-dev', 'Q/BULK', 7);
+        const pages = pagesOf(rpc('*', '*', 'detail'));
+
+        expect(pages).toHaveLength(2);
+        expect(pages.map(p => parse(p).querySelectorAll('queues > queue').length)).toEqual([MOCK_PAGE_MAX, allQueues().length - MOCK_PAGE_MAX]);
+        expect(cookieOf(pages[1])).toBeNull();
+
+        const rows = detailOf(pages);
+        expect(rows.map(keyOf)).toEqual(storeKeys());
+        const bulk = getQueue('vpn-dev', 'Q/BULK')!;
+        expect(rows.find(r => r.queue === 'Q/BULK')).toEqual({
+            vpn: 'vpn-dev', queue: 'Q/BULK', msgs: bulk.messages.length, usage: spoolUsage(bulk),
+            highWater: bulk.highWaterBytes, binds: 3, ingress: true, egress: true,
+        });
+        expect(rows.find(r => r.queue === 'Q/ORDER/NEW')).toMatchObject({ binds: 2 });
+        expect(rows.find(r => r.queue === 'test-queue-2')).toMatchObject({ binds: 0 });
+    });
+
+    it('lists the queues whose name and VPN fit the globs, matching the rest of a name literally', () => {
+        const pick = (name: string, vpn: string) => detailOf(pagesOf(rpc(name, vpn, 'detail'))).map(keyOf);
+
+        expect(pick('Q/ORDER/*', '*')).toEqual(['vpn-prod/Q/ORDER/NEW', 'vpn-prod/Q/ORDER/PROCESS', 'vpn-prod/Q/ORDER/ARCHIVE']);
+        expect(pick('*-queue-*', 'default')).toEqual(['default/test-queue-1', 'default/test-queue-2']);
+        expect(pick('*', 'vpn-fin*')).toEqual(['vpn-finance/payments-Q', 'vpn-finance/reports-daily']);
+        expect(pick('payments-Q', 'vpn-finance')).toEqual(['vpn-finance/payments-Q']);
+        // `.` and `/` are not wildcards, and the match is anchored at both ends.
+        expect(pick('test-queue-.', '*')).toEqual([]);
+        expect(pick('test-queue', '*')).toEqual([]);
+        expect(pick('Q/BULK', 'vpn-dev')).toEqual(['vpn-dev/Q/BULK']);
+    });
+
+    it('lists everything when the request names no queue and no VPN', () => {
+        const xml = handleSempV1('<rpc><show><queue><detail/><count/></queue></show></rpc>');
+
+        expect(xml).toContain('<execute-result code="ok"/>');
+        expect(parse(xml).querySelectorAll('queues > queue')).toHaveLength(MOCK_PAGE_MAX);
+    });
+
+    it('answers a match of nothing, and a VPN that is not on the broker, with an empty list and no error', () => {
+        for (const xml of [handleSempV1(rpc('nothing*', '*', 'detail')), handleSempV1(rpc('*', 'no-such-vpn', 'detail')), handleSempV1(rpc('*', 'orders', 'rates'))]) {
+            expect(xml).toContain('<execute-result code="ok"/>');
+            expect(xml).not.toContain('code="fail"');
+            expect(xml).not.toContain('<more-cookie>');
+            expect(parse(xml).querySelectorAll('queues > queue')).toHaveLength(0);
+        }
+    });
+
+    it('lists only the queues of the broker it is asked on', () => {
+        setBrokers({ east: [{ name: 'orders', queues: [{ name: 'orders.new', seed: 2, subscriptions: [], state: QUEUE_STATE.NORMAL }] }] });
+        seed();
+
+        expect(detailOf(pagesOf(rpc('*', '*', 'detail'), 'east')).map(keyOf)).toEqual(['orders/orders.new']);
+        expect(detailOf(pagesOf(rpc('*', 'orders', 'detail'), 'east')).map(keyOf)).toEqual(['orders/orders.new']);
+        expect(detailOf(pagesOf(rpc('*', 'orders', 'detail'))).map(keyOf)).toEqual([]);
+        expect(detailOf(pagesOf(rpc('*', 'vpn-prod', 'detail'), 'east')).map(keyOf)).toEqual([]);
+        expect(detailOf(pagesOf(rpc('*', '*', 'detail'))).map(keyOf)).not.toContain('orders/orders.new');
+    });
+
+    it('pages by num-elements through the cookie, which carries the request and the offset', () => {
+        const first = handleSempV1(rpc('Q/*', 'vpn-*', 'detail', '<num-elements>3</num-elements>'));
+        const cookie = cookieOf(first)!;
+
+        expect(cookie).toBe('<rpc><show><queue><name>Q/*</name><vpn-name>vpn-*</vpn-name><detail/><count/>'
+            + '<num-elements>3</num-elements><mock-offset>3</mock-offset></queue></show></rpc>');
+        const pages = pagesOf(rpc('Q/*', 'vpn-*', 'detail', '<num-elements>3</num-elements>'));
+        expect(pages.map(p => detailRows(parse(p)).length)).toEqual([3, 3]);
+        expect(detailOf(pages).map(keyOf)).toEqual(['vpn-prod/Q/ORDER/NEW', 'vpn-prod/Q/ORDER/PROCESS', 'vpn-prod/Q/ORDER/ARCHIVE',
+            'vpn-prod/Q/LOGS/AUDIT', 'vpn-prod/Q/DENIED', 'vpn-dev/Q/BULK']);
+    });
+
+    it.each([
+        ['missing', ''],
+        ['zero', '<num-elements>0</num-elements>'],
+        ['negative', '<num-elements>-4</num-elements>'],
+        ['fractional', '<num-elements>2.5</num-elements>'],
+        ['not a number', '<num-elements>many</num-elements>'],
+        ['larger than a page may hold', '<num-elements>500</num-elements>'],
+    ])('answers a page of the mock maximum when num-elements is %s', (_what, num) => {
+        const xml = handleSempV1(rpc('*', '*', 'detail', num));
+
+        expect(parse(xml).querySelectorAll('queues > queue')).toHaveLength(MOCK_PAGE_MAX);
+        expect(cookieOf(xml)).toContain(`<num-elements>${MOCK_PAGE_MAX}</num-elements>`);
+    });
+
+    it('keeps a name that needs XML escaping whole through the cookie', () => {
+        const queues = Array.from({ length: 10 }, (_, i) => ({ name: `r&d<${i}>`, seed: 1, subscriptions: [], state: QUEUE_STATE.NORMAL }));
+        setBrokers({ east: [{ name: 'lab', queues }] });
+        seed();
+
+        const pages = pagesOf(rpc('r&amp;d&lt;*', '*', 'detail'), 'east');
+
+        expect(pages).toHaveLength(2);
+        expect(cookieOf(pages[0])).toContain('<name>r&amp;d&lt;*</name>');
+        expect(detailOf(pages).map(r => r.queue)).toEqual(queues.map(q => q.name));
+    });
+
+    it('maps a queue set to Publish rejected to a Down incoming flag, and a bind-denied one to a Down outgoing flag', () => {
+        scenario.queueState.set('vpn-dev/dev-scratch', QUEUE_STATE.PUBLISH_REJECTED);
+        const rows = detailOf(pagesOf(rpc('*', '*', 'detail')));
+        const flags = (queue: string) => rows.filter(r => r.queue === queue).map(r => [r.ingress, r.egress]);
+
+        expect(flags('dev-scratch')).toEqual([[false, true]]);
+        expect(flags('Q/DENIED')).toEqual([[true, false]]);
+        expect(flags('Q/BULK')).toEqual([[true, true]]);
+    });
+
+    it('lists the rates the store holds, in whole numbers, for the same queues the detail list names', () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-01T00:00:00Z') });
+        try {
+            fill('vpn-dev', 'Q/BULK', 120);
+            consume('vpn-dev', 'Q/BULK', 60);
+            const pages = pagesOf(rpc('*', '*', 'rates'));
+            const keys = pages.flatMap(p => [...parse(p).querySelectorAll('queues > queue')]
+                .map(n => `${n.querySelector('info > message-vpn')!.textContent}/${n.querySelector('name')!.textContent}`));
+            const ratesOf = (vpn: string, queue: string) => pages.map(p => parseQueueRates(parse(p), vpn, queue)).find(r => r !== null);
+
+            expect(pages).toHaveLength(2);
+            expect(keys).toEqual(storeKeys());
+            expect(ratesOf('vpn-dev', 'Q/BULK')).toEqual(queueRates(getQueue('vpn-dev', 'Q/BULK')!));
+            expect(ratesOf('vpn-dev', 'Q/BULK')).toMatchObject({ rx: 120, tx: 60, avgRx: 2, avgTx: 1 });
+            expect(ratesOf('default', 'test-queue-1')).toMatchObject({ rx: 0, tx: 0, avgRx: 0, avgTx: 0 });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    describe('one queue, for the Queue Monitor popup', () => {
+        const infoOf = (vpn: string, queue: string) => parseQueueInfo(parse(handleSempV1(rpc(queue, vpn, 'detail'))), vpn, queue);
+        const subsRpc = (name: string, vpn: string) =>
+            `<rpc><show><queue><name>${name}</name><vpn-name>${vpn}</vpn-name><subscriptions/><count/><num-elements>100</num-elements></queue></show></rpc>`;
+
+        it('answers the detail request of a queue with the figures, the settings and the alerts', () => {
+            fill('vpn-dev', 'Q/BULK', 7);
+            const bulk = getQueue('vpn-dev', 'Q/BULK')!;
+
+            expect(infoOf('vpn-dev', 'Q/BULK')).toEqual({
+                vpn: 'vpn-dev', queue: 'Q/BULK',
+                msgs: bulk.messages.length, usage: spoolUsage(bulk), highWater: bulk.highWaterBytes,
+                binds: 3, ingress: true, egress: true,
+                quotaMb: 5000, unacked: Math.min(bulk.messages.length, 30), maxBinds: 1000, topicCount: 1,
+                consumers: [0, 1, 2].map(i => ({
+                    name: `demo-client-${i + 1}`, state: 'Active-Consumer', connectTime: expect.stringMatching(/^2023-11-14 22:1\d:\d\d UTC$/),
+                    connectSeconds: 1_700_000_000 + i * 60, flowId: 100 + i, windowSize: 255,
+                })),
+                settings: {
+                    access: 'non-exclusive', durable: true, owner: 'demo', permission: 'Consume',
+                    maxMsgSize: 10_000_000, maxUnacked: 10000, deadMessageQueue: '#DEAD_MSG_QUEUE',
+                    respectTtl: false, maxTtl: 0, redelivery: true, maxRedelivery: 0, deliveryDelay: 0, rejectOnDiscard: true,
+                    spoolAlert: { set: 25, clear: 18 }, bindAlert: { set: 80, clear: 60 },
+                },
+            });
+        });
+
+        it('lists no consumer and no unacknowledged message for a queue with no bind', () => {
+            expect(infoOf('default', 'test-queue-2')).toMatchObject({ binds: 0, consumers: [], unacked: 0 });
+        });
+
+        it('counts as many consumers as the bind count, and as many topics as the subscriptions reply lists', () => {
+            for (const q of allQueues()) {
+                const info = infoOf(q.vpn, q.name)!;
+                const topics = subscriptionRows(parse(handleSempV1(subsRpc(q.name, q.vpn)))).filter(r => r.queue === q.name && r.vpn === q.vpn);
+                expect(info.consumers).toHaveLength(info.binds!);
+                expect(info.topicCount).toBe(topics.length);
+            }
+        });
+
+        it('answers the same detail to the request without a count, the verify probe', () => {
+            const probe = parseQueueInfo(parse(handleSempV1(rpc('Q/BULK', 'vpn-dev', 'detail-probe'))), 'vpn-dev', 'Q/BULK');
+            expect(probe).toEqual(infoOf('vpn-dev', 'Q/BULK'));
+        });
+
+        it('answers an empty list for a queue that is not there', () => {
+            expect(infoOf('vpn-dev', 'no-such-queue')).toBeNull();
+        });
+
+        it('answers the rates request of a queue with that queue only', () => {
+            const xml = handleSempV1(rpc('Q/BULK', 'vpn-dev', 'rates'));
+
+            expect(parse(xml).querySelectorAll('queues > queue')).toHaveLength(1);
+            expect(parseQueueRates(parse(xml), 'vpn-dev', 'Q/BULK')).toEqual(queueRates(getQueue('vpn-dev', 'Q/BULK')!));
+            expect(parseQueueRates(parse(handleSempV1(rpc('no-such-queue', 'vpn-dev', 'rates'))), 'vpn-dev', 'no-such-queue')).toBeNull();
+        });
+
+        it('answers the subscriptions request of a queue with that queue\'s topics in one page', () => {
+            const xml = handleSempV1(subsRpc('Q/ORDER/NEW', 'vpn-prod'));
+
+            expect(subscriptionRows(parse(xml))).toEqual([{ vpn: 'vpn-prod', queue: 'Q/ORDER/NEW', topic: 'orders/new/>' }]);
+            expect(xml).not.toContain('<more-cookie>');
+        });
+
+        it('answers an empty list for a subscriptions request of a queue with none, or that is not there', () => {
+            for (const xml of [handleSempV1(subsRpc('Q/ORDER/ARCHIVE', 'vpn-prod')), handleSempV1(subsRpc('no-such-queue', 'vpn-prod'))]) {
+                expect(subscriptionRows(parse(xml))).toEqual([]);
+                expect(xml).toContain('<execute-result code="ok"/>');
+                expect(xml).not.toContain('<more-cookie>');
+            }
+        });
+
+        it('keeps a name that needs XML escaping whole in the subscriptions request', () => {
+            setBrokers({ east: [{ name: 'lab', queues: [{ name: 'r&d<1>', seed: 1, subscriptions: ['lab/>'], state: QUEUE_STATE.NORMAL }] }] });
+            seed();
+
+            const xml = handleSempV1(subsRpc('r&amp;d&lt;1&gt;', 'lab'), 'east');
+
+            expect(subscriptionRows(parse(xml))).toEqual([{ vpn: 'lab', queue: 'r&d<1>', topic: 'lab/>' }]);
+        });
+
+        it('still pages the subscriptions of every queue over two pages for a * request', () => {
+            const first = handleSempV1(subsRpc('*', '*'));
+            const cookie = cookieOf(first)!;
+
+            expect(cookie).toContain('<name>*</name><vpn-name>*</vpn-name><subscriptions/><mock-page>2</mock-page>');
+            const rows = [...subscriptionRows(parse(first)), ...subscriptionRows(parse(handleSempV1(cookie)))];
+            expect(new Set(rows.map(r => `${r.vpn}/${r.queue}`))).toEqual(new Set(allQueues().filter(q => q.subscriptions.length > 0).map(q => `${q.vpn}/${q.name}`)));
+        });
+    });
+
+    it('still answers the verify probe with one queue, the same figures and an execute error for an unknown one', () => {
+        const probe = handleSempV1(rpc('Q/BULK', 'vpn-dev', 'detail-probe'));
+        const listed = detailOf(pagesOf(rpc('Q/BULK', 'vpn-dev', 'detail')));
+
+        expect(parse(probe).querySelectorAll('queues > queue')).toHaveLength(1);
+        expect(probe).not.toContain('<more-cookie>');
+        expect(probe).toContain('<others-permission>Consume</others-permission>');
+        expect(detailRows(parse(probe))).toEqual(listed);
+        expect(handleSempV1(rpc('no-such-queue', 'vpn-dev', 'detail-probe'))).toContain('code="fail"');
+        expect(handleSempV1(rpc('Q/*', 'vpn-dev', 'detail-probe'))).toContain('code="fail"');
     });
 });

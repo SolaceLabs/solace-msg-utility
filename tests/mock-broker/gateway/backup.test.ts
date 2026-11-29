@@ -157,7 +157,7 @@ describe('mock-broker/gateway/backup -- the file format', () => {
         expect(settingsFromBackup({ tls: null }).tls).toEqual({ insecureSkipVerify: false, standardRoots: true });
         expect(settingsFromBackup(null).session).toEqual({ idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20 });
         expect(settingsFromBackup({ session: { idleMinutes: 5 } }).session).toEqual({ idleMinutes: 5, absoluteMinutes: 30, connectsPerMinute: 20 });
-        expect(settingsFromBackup(null).modules).toEqual({ offered: ['queue-browser', 'queue-copy', 'queue-subscription-explorer'], userDefault: 'all' });
+        expect(settingsFromBackup(null).modules).toEqual({ offered: ['queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor'], userDefault: 'all' });
         expect(() => settingsFromBackup({ hosted: 'yes' })).toThrow();
     });
 

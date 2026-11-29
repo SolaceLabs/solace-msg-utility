@@ -37,6 +37,8 @@ import { filterSempFetch } from '../managed-semp-filter';
  *                                              modal's source gate has already validated
  *   - `queue-subscription-explorer`          -- v1 RPC; in a managed session it filters
  *                                              its own rows (`visibleQueueRows`)
+ *   - `queue-monitor`                        -- v1 RPC; in a managed session it filters
+ *                                              its own rows (`visibleQueueRows`)
  *   - `queue-discovery`                      -- vestigial; gated out of managed sessions
  *                                              by `MODULE_REQUIREMENTS` in `core/rbac.ts`
  *

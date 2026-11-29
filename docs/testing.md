@@ -166,6 +166,8 @@ When a change is deliberate, rewrite the answers in `cases.json` and the list in
 cd go-web-proxy && go test -run Contract -update .
 ```
 
+The command writes only the answers that changed, each response on one line, and leaves every other byte of `cases.json` as it is, so the diff holds those answers alone. It refuses, and writes nothing, when a changed answer has no key in the step to hold it.
+
 Each case runs on a fresh gateway over the seed. A case's sessions are opened before its first step, so a step after a revocation still uses the cookie the user held. To write a step, put `as` (a username) on it to send it signed in, `mustChange: true` for a session held at the password page, `body` for JSON and `raw` for an XML body. Store paths in a settings body read `<path>`.
 
 The cases cover the JSON API, `/managed/*`:
@@ -442,8 +444,8 @@ The numbered checks run in this order. Checks and groups described under a numbe
    The browser checks run here, before the sweep of check 13 and the restart of check 15. They use the app as a person does, in Chromium, at `https://gateway:9443` on the stack's network:
 
    - `B1` signs in through the gateway's own pages (one wrong password first) and lands in the app. The session cookie passes the rules of check 1, the browser holds it `HttpOnly`, and `document.cookie` is empty.
-   - `B2` checks that the Provisioned panel offers only the entitled broker and VPN, and that the sidebar shows Connections, Queue Browser, Queue Copy, Queue Subscriptions and About (a fresh `config.yaml` offers all three grantable modules).
-   - `B3` changes `modules.userDefault` to `none` as the administrator; **Refresh** in the Provisioned panel re-reads `/managed/me` and the sidebar keeps only Connections and About. Restoring `all` and Refresh bring the three modules back. The app re-reads `/managed/me` only on load, on sign-in and on Refresh.
+   - `B2` checks that the Provisioned panel offers only the entitled broker and VPN, and that the sidebar shows Connections, Queue Browser, Queue Copy, Queue Subscriptions, Queue Monitor and About (a fresh `config.yaml` offers all four grantable modules).
+   - `B3` changes `modules.userDefault` to `none` as the administrator; **Refresh** in the Provisioned panel re-reads `/managed/me` and the sidebar keeps only Connections and About. Restoring `all` and Refresh bring the four modules back. The app re-reads `/managed/me` only on load, on sign-in and on Refresh.
    - `B4` connects. The browser opens its own WebSocket to `/managed/smf/<broker>/<vpn>`, sending the cookie, `Origin` and `Sec-Fetch-Site` itself, and the page shows no broker address.
    - `B5` binds the queue in Queue Browser. The queue is `Read-Only`, with no Delete.
    - `B6` checks that browser storage holds no password, store key or session cookie.

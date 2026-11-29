@@ -391,12 +391,12 @@ func TestDecodeConfigFile_OnFailureDefaultsAndIsWritten(t *testing.T) {
 // empty list offers nothing.
 func TestToConfig_ModulesInCatalogOrder(t *testing.T) {
 	fc := defaultFileConfig()
-	fc.Modules.Offered = []string{"queue-subscription-explorer", "queue-copy", "queue-browser"}
+	fc.Modules.Offered = []string{"queue-subscription-explorer", "queue-monitor", "queue-copy", "queue-browser"}
 	cfg, err := fc.toConfig(secretPaths{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(cfg.modules.offered, []string{"queue-browser", "queue-copy", "queue-subscription-explorer"}) {
+	if !reflect.DeepEqual(cfg.modules.offered, []string{"queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"}) {
 		t.Errorf("want catalog order, got %v", cfg.modules.offered)
 	}
 	fc.Modules.Offered = []string{}

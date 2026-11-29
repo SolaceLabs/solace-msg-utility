@@ -9,5 +9,6 @@ export const ACTIVE_MODULES: Record<string, number> = {
     'connections': 100,
     'queue-browser': 80,
     'queue-subscription-explorer': 45,
+    'queue-monitor': 40,
     'about': 1,
 };

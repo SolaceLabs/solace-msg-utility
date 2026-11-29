@@ -79,6 +79,9 @@ describe('core/rbac — isModuleVisible', () => {
         expect(isModuleVisible(s, 'queue-copy')).toBe(false);
         // The explorer filters its own rows (visibleQueueRows), so it is granted like any module.
         expect(isModuleVisible(session({ modules: ['queue-subscription-explorer'] }), 'queue-subscription-explorer')).toBe(true);
+        // So does the monitor (visibleQueueRows): shown when granted, hidden otherwise, admin or not.
+        expect(isModuleVisible(session({ modules: ['queue-monitor'] }), 'queue-monitor')).toBe(true);
+        expect(isModuleVisible(session({ admin: true, modules: ['queue-browser'] }), 'queue-monitor')).toBe(false);
         // The admin flag does not widen module control.
         expect(isModuleVisible(session({ admin: true }), 'queue-browser')).toBe(false);
     });

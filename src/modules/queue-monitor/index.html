@@ -1,0 +1,65 @@
+<!-- The SEMP-connection gate is created at install by createGate() (see module.ts). -->
+
+<section id="qmon-card" class="card qmon hidden" aria-label="Queue Monitor">
+    <div class="qmon-toolbar">
+        <button id="btn-qmon-refresh" type="button" class="btn btn-primary btn-compact qmon-refresh">Refresh data</button>
+        <div id="qmon-status" class="qmon-status"></div>
+        <div class="qmon-toolbar-end">
+            <span id="qmon-count" class="qmon-count"></span>
+            <div class="qmon-pop-anchor">
+                <button id="btn-qmon-columns" type="button" class="btn btn-secondary btn-compact"
+                    aria-expanded="false" aria-controls="qmon-pop-columns">Columns</button>
+                <div id="qmon-pop-columns" class="qmon-pop qmon-pop-end hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="qmon-filters">
+        <div class="qmon-field qmon-field-vpn">
+            <span id="qmon-vpn-label" class="qmon-label">VPNs</span>
+            <div class="qmon-pop-anchor">
+                <button id="btn-qmon-vpns" type="button" class="form-control qmon-select-btn"
+                    aria-expanded="false" aria-controls="qmon-pop-vpns"
+                    aria-labelledby="qmon-vpn-label btn-qmon-vpns">All VPNs</button>
+                <div id="qmon-pop-vpns" class="qmon-pop hidden"></div>
+            </div>
+        </div>
+        <div class="qmon-field qmon-field-name">
+            <label for="qmon-name">Queue name</label>
+            <input id="qmon-name" type="text" class="form-control" autocomplete="off" spellcheck="false"
+                placeholder="orders* or part of a name">
+            <div id="qmon-name-problem" class="invalid-feedback"></div>
+            <span class="qmon-hint">The VPN choice and this name are sent to the broker, so each poll fetches only what matches.</span>
+        </div>
+    </div>
+
+    <div id="qmon-warning" class="banner-warning qmon-warning hidden"></div>
+
+    <div class="data-table-frame">
+        <table id="qmon-table" class="data-table qmon-table">
+            <thead id="qmon-head"></thead>
+            <tbody id="qmon-body"></tbody>
+        </table>
+    </div>
+</section>
+
+<!-- One queue's popup (native <dialog> on the shared popup frame). See detail.ts. -->
+<dialog id="qmon-detail" class="modal-lg qmon-detail" aria-labelledby="qmon-detail-title">
+    <div class="flex-row justify-between items-center mb-4">
+        <div class="qmon-detail-title">
+            <h3 id="qmon-detail-title" class="m-0"></h3>
+            <p id="qmon-detail-vpn" class="qmon-detail-vpn"></p>
+        </div>
+        <button id="btn-qmon-detail-close" type="button" class="btn-icon" title="Close" aria-label="Close">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+    <div class="qmon-toolbar">
+        <button id="btn-qmon-detail-refresh" type="button" class="btn btn-primary btn-compact qmon-refresh">Refresh data</button>
+        <div id="qmon-detail-status" class="qmon-status"></div>
+    </div>
+    <div id="qmon-detail-body" class="qmon-detail-body"></div>
+</dialog>

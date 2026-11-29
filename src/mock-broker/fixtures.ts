@@ -85,6 +85,8 @@ export interface QueueFixture {
     state: QueueState;
     /** Holds the fixed payload samples (`broker/samples.ts`) instead of `seed` generated messages; volume does not scale it. */
     samples?: boolean;
+    /** Flows bound to the queue, as the SEMP v1 detail RPC reports bind-count; 0 when left out. */
+    consumers?: number;
 }
 
 export interface VpnFixture {
@@ -102,7 +104,7 @@ export const VPNS: VpnFixture[] = [
     {
         name: 'default',
         queues: [
-            { name: 'test-queue-1', seed: 24, subscriptions: ['orders/new/>', 'orders/amend/*'], state: QUEUE_STATE.NORMAL },
+            { name: 'test-queue-1', seed: 24, subscriptions: ['orders/new/>', 'orders/amend/*'], state: QUEUE_STATE.NORMAL, consumers: 1 },
             { name: 'test-queue-2', seed: 8, subscriptions: ['telemetry/>'], state: QUEUE_STATE.NORMAL },
             { name: 'Q/EMPTY', seed: 0, subscriptions: [], state: QUEUE_STATE.EMPTY },
             { name: 'demo/payload-samples', seed: 0, subscriptions: [], state: QUEUE_STATE.NORMAL, samples: true },
@@ -111,7 +113,7 @@ export const VPNS: VpnFixture[] = [
     {
         name: 'vpn-prod',
         queues: [
-            { name: 'Q/ORDER/NEW', seed: 42, subscriptions: ['orders/new/>'], state: QUEUE_STATE.NORMAL },
+            { name: 'Q/ORDER/NEW', seed: 42, subscriptions: ['orders/new/>'], state: QUEUE_STATE.NORMAL, consumers: 2 },
             { name: 'Q/ORDER/PROCESS', seed: 15, subscriptions: ['orders/process/*'], state: QUEUE_STATE.NORMAL },
             { name: 'Q/ORDER/ARCHIVE', seed: 0, subscriptions: [], state: QUEUE_STATE.NORMAL },
             { name: 'Q/LOGS/AUDIT', seed: 30, subscriptions: ['audit/>', 'audit/security/*'], state: QUEUE_STATE.READ_ONLY },
@@ -122,13 +124,13 @@ export const VPNS: VpnFixture[] = [
         name: 'vpn-dev',
         queues: [
             { name: 'dev-scratch', seed: 12, subscriptions: ['dev/>'], state: QUEUE_STATE.NORMAL },
-            { name: 'Q/BULK', seed: 400, subscriptions: ['bulk/>'], state: QUEUE_STATE.NORMAL },
+            { name: 'Q/BULK', seed: 400, subscriptions: ['bulk/>'], state: QUEUE_STATE.NORMAL, consumers: 3 },
         ],
     },
     {
         name: 'vpn-finance',
         queues: [
-            { name: 'payments-Q', seed: 18, subscriptions: ['payments/*/settled', 'payments/reversal/>'], state: QUEUE_STATE.NORMAL },
+            { name: 'payments-Q', seed: 18, subscriptions: ['payments/*/settled', 'payments/reversal/>'], state: QUEUE_STATE.NORMAL, consumers: 1 },
             { name: 'reports-daily', seed: 6, subscriptions: ['reports/daily/>'], state: QUEUE_STATE.NORMAL },
         ],
     },

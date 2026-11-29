@@ -30,6 +30,12 @@ export interface SpooledMessage {
     sizeBytes: number;
 }
 
+/** One message in or out of a queue: when it happened (`Date.now()`) and its size. */
+export interface TrafficEvent {
+    at: number;
+    bytes: number;
+}
+
 export interface MockQueue {
     vpn: string;
     name: string;
@@ -39,7 +45,18 @@ export interface MockQueue {
     maxMessageSize: number;
     subscriptions: string[];
     owner: string;
+    /** Flows bound to the queue. */
+    bindCount: number;
+    /** Highest spool usage seen, in bytes. */
+    highWaterBytes: number;
+    /** Messages spooled in the last minute. */
+    ingress: TrafficEvent[];
+    /** Messages removed in the last minute. */
+    egress: TrafficEvent[];
 }
+
+/** How long a traffic event is kept: the window of the average rates. */
+const RATE_WINDOW_MS = 60_000;
 
 const PAYLOAD_TEMPLATES = [
     (n: number) => JSON.stringify({ orderId: `ORD-${1000 + n}`, status: 'NEW', amount: 40 + n * 3, currency: 'GBP' }),
@@ -66,6 +83,26 @@ const queues = new Map<string, MockQueue>();
 
 function key(vpn: string, queue: string): string {
     return `${vpn}/${queue}`;
+}
+
+/** Drop the events older than the rate window. */
+function prune(events: TrafficEvent[], now: number): void {
+    const keep = events.findIndex(e => now - e.at < RATE_WINDOW_MS);
+    events.splice(0, keep < 0 ? events.length : keep);
+}
+
+/** Note one message in or out of a queue. */
+function record(events: TrafficEvent[], bytes: number): void {
+    const now = Date.now();
+    events.push({ at: now, bytes });
+    prune(events, now);
+}
+
+/** Spool one message and note it as ingress; the high-water mark follows the usage. */
+function spool(q: MockQueue, m: SpooledMessage): void {
+    q.messages.push(m);
+    record(q.ingress, m.sizeBytes);
+    q.highWaterBytes = Math.max(q.highWaterBytes, spoolUsage(q));
 }
 
 /** A message of the payload samples queue: the sample's body, named by its correlation id and `sample` property. */
@@ -131,7 +168,7 @@ export function seed(): void {
             const count = state === QUEUE_STATE.EMPTY ? 0 : q.samples ? PAYLOAD_SAMPLES.length : Math.round(q.seed * scenario.volume);
             const messages: SpooledMessage[] = [];
             for (let n = 0; n < count; n++) messages.push(q.samples ? buildSample(vpn.name, q.name, n) : buildMessage(vpn.name, q.name, n));
-            queues.set(key(vpn.name, q.name), {
+            const seeded: MockQueue = {
                 vpn: vpn.name,
                 name: q.name,
                 messages,
@@ -139,7 +176,13 @@ export function seed(): void {
                 maxMessageSize: 10_000_000,
                 subscriptions: q.subscriptions.slice(),
                 owner: 'demo',
-            });
+                bindCount: q.consumers ?? 0,
+                highWaterBytes: 0,
+                ingress: [],
+                egress: [],
+            };
+            seeded.highWaterBytes = spoolUsage(seeded);
+            queues.set(key(vpn.name, q.name), seeded);
         }
     }
 }
@@ -184,8 +227,52 @@ export function removeMessage(vpn: string, queue: string, id: string): boolean {
     if (!q) return false;
     const i = q.messages.findIndex(m => String(m.id) === String(id));
     if (i < 0) return false;
-    q.messages.splice(i, 1);
+    const [gone] = q.messages.splice(i, 1);
+    record(q.egress, gone.sizeBytes);
     return true;
+}
+
+/**
+ * Spool `count` generated messages into a queue, as a publisher would. Returns
+ * how many were spooled: none for an unknown queue or one set to PUBLISH_REJECTED.
+ */
+export function fill(vpn: string, queue: string, count: number): number {
+    const q = queues.get(key(vpn, queue));
+    if (!q || queueStateOf(vpn, queue) === QUEUE_STATE.PUBLISH_REJECTED) return 0;
+    for (let i = 0; i < count; i++) spool(q, buildMessage(vpn, queue, q.messages.length));
+    return count;
+}
+
+/** Remove up to `count` of a queue's oldest messages, as a consumer would. Returns how many went. */
+export function consume(vpn: string, queue: string, count: number): number {
+    const q = queues.get(key(vpn, queue));
+    if (!q) return 0;
+    const taken = q.messages.splice(0, count);
+    for (const m of taken) record(q.egress, m.sizeBytes);
+    return taken.length;
+}
+
+/** Messages and bytes in a window of the events. */
+function within(events: TrafficEvent[], now: number, ms: number): { count: number; bytes: number } {
+    prune(events, now);
+    const recent = events.filter(e => now - e.at < ms);
+    return { count: recent.length, bytes: recent.reduce((sum, e) => sum + e.bytes, 0) };
+}
+
+/** A queue's throughput as whole numbers: the last second, and the last minute averaged per second. */
+export function queueRates(q: MockQueue, now: number = Date.now()): {
+    rx: number; tx: number; avgRx: number; avgTx: number;
+    rxBytes: number; txBytes: number; avgRxBytes: number; avgTxBytes: number;
+} {
+    const inNow = within(q.ingress, now, 1000);
+    const outNow = within(q.egress, now, 1000);
+    const inAvg = within(q.ingress, now, RATE_WINDOW_MS);
+    const outAvg = within(q.egress, now, RATE_WINDOW_MS);
+    const perSecond = (n: number) => Math.round(n / 60);
+    return {
+        rx: inNow.count, tx: outNow.count, avgRx: perSecond(inAvg.count), avgTx: perSecond(outAvg.count),
+        rxBytes: inNow.bytes, txBytes: outNow.bytes, avgRxBytes: perSecond(inAvg.bytes), avgTxBytes: perSecond(outAvg.bytes),
+    };
 }
 
 /**
@@ -225,7 +312,7 @@ export function publish(destName: string, destType: number, msg: MockMessage, vp
         // owns spool ids, not the publisher, and a topic reaches many queues.
         const stored = createMessage(msg._fields);
         stored.setGuaranteedMessageId(String(id));
-        q.messages.push({ id, msg: stored, sizeBytes: payloadByteLength(stored._fields) + 120 });
+        spool(q, { id, msg: stored, sizeBytes: payloadByteLength(stored._fields) + 120 });
     }
     return targets.length;
 }
@@ -244,6 +331,8 @@ export function dumpStore(): StoreSnapshot {
         queues: Array.from(queues.values(), q => ({
             ...q,
             subscriptions: [...q.subscriptions],
+            ingress: q.ingress.map(e => ({ ...e })),
+            egress: q.egress.map(e => ({ ...e })),
             messages: q.messages.map(m => {
                 const fields: Record<string, unknown> = { ...m.msg._fields };
                 for (const k of DESTINATION_FIELDS) {
@@ -264,6 +353,8 @@ export function loadStore(s: StoreSnapshot): void {
         queues.set(key(q.vpn, q.name), {
             ...q,
             subscriptions: [...q.subscriptions],
+            ingress: q.ingress.map(e => ({ ...e })),
+            egress: q.egress.map(e => ({ ...e })),
             messages: q.messages.map(m => {
                 const fields = { ...m.fields } as MessageFields;
                 for (const k of DESTINATION_FIELDS) {

@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-    allQueues, dumpStore, findQueueAnyVpn, getQueue, listQueues, listVpns, loadStore, publish, publishRejection, removeMessage, seed, vpnOn,
+    allQueues, consume, dumpStore, fill, findQueueAnyVpn, getQueue, listQueues, listVpns, loadStore, publish, publishRejection, queueRates,
+    removeMessage, seed, spoolUsage, vpnOn,
 } from '../../../src/mock-broker/broker/store';
 import {
     BROKERS, DIRECT_BROKER, QUEUE_STATE, VPNS, queueStateOf, resetScenario, scenario, setBrokers,
@@ -185,5 +186,158 @@ describe('mock-broker/broker/store -- payload bytes and refused publishes', () =
         // A queue the destination does not reach is not asked.
         expect(publishRejection('Q/ORDER/PROCESS', DestinationType.QUEUE, 'vpn-prod')).toBeNull();
         expect(publishRejection('nowhere/>', DestinationType.TOPIC, 'vpn-prod')).toBeNull();
+    });
+});
+
+describe('mock-broker/broker/store -- queue activity', () => {
+    const T0 = new Date('2026-01-01T00:00:00Z');
+    const bulk = () => getQueue('vpn-dev', 'Q/BULK')!;
+
+    beforeEach(() => {
+        resetScenario();
+        seed();
+        vi.useFakeTimers({ toFake: ['Date'], now: T0 });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('seeds the consumers from the topology, the high-water mark from the spool and no traffic', () => {
+        const orders = getQueue('vpn-prod', 'Q/ORDER/NEW')!;
+
+        expect([orders.bindCount, bulk().bindCount, getQueue('default', 'test-queue-2')!.bindCount]).toEqual([2, 3, 0]);
+        expect(orders.highWaterBytes).toBe(spoolUsage(orders));
+        expect(orders.highWaterBytes).toBeGreaterThan(0);
+        expect([orders.ingress, orders.egress]).toEqual([[], []]);
+    });
+
+    it('notes a publish as ingress on every queue it reaches and lifts the high-water mark with the spool', () => {
+        // Q/ORDER/NEW and default/test-queue-1 both subscribe to orders/new/>; the session's VPN decides.
+        const orders = getQueue('vpn-prod', 'Q/ORDER/NEW')!;
+        const before = orders.highWaterBytes;
+
+        publish('orders/new/eu', DestinationType.TOPIC, createMessage({ payload: 'p' }), 'vpn-prod');
+
+        expect(orders.ingress).toEqual([{ at: T0.getTime(), bytes: orders.messages.at(-1)!.sizeBytes }]);
+        expect(orders.highWaterBytes).toBe(before + orders.messages.at(-1)!.sizeBytes);
+        expect(getQueue('default', 'test-queue-1')!.ingress).toEqual([]);
+    });
+
+    it('notes a removed message as egress and keeps the high-water mark where it was', () => {
+        const q = getQueue('vpn-prod', 'Q/ORDER/NEW')!;
+        const first = q.messages[0];
+        const mark = q.highWaterBytes;
+
+        expect(removeMessage('vpn-prod', 'Q/ORDER/NEW', String(first.id))).toBe(true);
+        expect(removeMessage('vpn-prod', 'Q/ORDER/NEW', String(first.id))).toBe(false);
+
+        expect(q.egress).toEqual([{ at: T0.getTime(), bytes: first.sizeBytes }]);
+        expect(q.highWaterBytes).toBe(mark);
+    });
+
+    it('fills a queue with generated messages that carry on from its length, as ingress', () => {
+        const q = bulk();
+        const depth = q.messages.length;
+        const lastId = q.messages.at(-1)!.id;
+
+        expect(fill('vpn-dev', 'Q/BULK', 120)).toBe(120);
+
+        expect(q.messages).toHaveLength(depth + 120);
+        expect(q.messages[depth].id).toBeGreaterThan(lastId);
+        expect(q.messages[depth].msg._fields.sequenceNumber).toBe(depth + 1);
+        expect(q.ingress).toHaveLength(120);
+        expect(q.highWaterBytes).toBe(spoolUsage(q));
+    });
+
+    it('spools nothing for an unknown queue or one set to Publish rejected', () => {
+        scenario.queueState.set('vpn-dev/Q/BULK', QUEUE_STATE.PUBLISH_REJECTED);
+        const depth = bulk().messages.length;
+
+        expect(fill('vpn-dev', 'Q/BULK', 120)).toBe(0);
+        expect(fill('vpn-dev', 'no-such-queue', 120)).toBe(0);
+
+        expect(bulk().messages).toHaveLength(depth);
+        expect(bulk().ingress).toEqual([]);
+    });
+
+    it('consumes the oldest messages first, up to what the queue holds, as egress', () => {
+        const q = getQueue('default', 'test-queue-2')!;
+        const oldest = q.messages.slice(0, 3).map(m => m.id);
+        const mark = q.highWaterBytes;
+
+        expect(consume('default', 'test-queue-2', 3)).toBe(3);
+        expect(q.messages[0].id).toBeGreaterThan(oldest[2]);
+        expect(q.egress).toHaveLength(3);
+        expect(q.highWaterBytes).toBe(mark);
+
+        expect(consume('default', 'test-queue-2', 60)).toBe(5);
+        expect(q.messages).toHaveLength(0);
+        expect(q.egress).toHaveLength(8);
+        expect(consume('default', 'no-such-queue', 1)).toBe(0);
+    });
+
+    it('reports the last second and the last minute averaged per second, as whole numbers', () => {
+        const q = bulk();
+        fill('vpn-dev', 'Q/BULK', 120);
+        consume('vpn-dev', 'Q/BULK', 30);
+        const inBytes = q.ingress.reduce((sum, e) => sum + e.bytes, 0);
+        const outBytes = q.egress.reduce((sum, e) => sum + e.bytes, 0);
+
+        expect(queueRates(q)).toEqual({
+            rx: 120, tx: 30, avgRx: 2, avgTx: 1,
+            rxBytes: inBytes, txBytes: outBytes, avgRxBytes: Math.round(inBytes / 60), avgTxBytes: Math.round(outBytes / 60),
+        });
+
+        // A second on, the current rates are zero and the averages stay.
+        vi.setSystemTime(T0.getTime() + 1000);
+        expect(queueRates(q)).toMatchObject({ rx: 0, tx: 0, avgRx: 2, avgTx: 1, rxBytes: 0, txBytes: 0 });
+        // At the window's end the averages are zero too.
+        vi.setSystemTime(T0.getTime() + 60_000);
+        expect(queueRates(q)).toMatchObject({ avgRx: 0, avgTx: 0, avgRxBytes: 0, avgTxBytes: 0 });
+    });
+
+    it('drops events older than a minute when it is read, keeping the younger ones', () => {
+        const q = bulk();
+        fill('vpn-dev', 'Q/BULK', 1);
+        vi.setSystemTime(T0.getTime() + 30_000);
+        fill('vpn-dev', 'Q/BULK', 1);
+
+        vi.setSystemTime(T0.getTime() + 70_000);
+        queueRates(q);
+        expect(q.ingress).toEqual([{ at: T0.getTime() + 30_000, bytes: q.messages.at(-1)!.sizeBytes }]);
+
+        vi.setSystemTime(T0.getTime() + 100_000);
+        queueRates(q);
+        expect(q.ingress).toEqual([]);
+    });
+
+    it('drops events older than a minute when it is written', () => {
+        const q = bulk();
+        fill('vpn-dev', 'Q/BULK', 2);
+        vi.setSystemTime(T0.getTime() + 61_000);
+
+        fill('vpn-dev', 'Q/BULK', 1);
+
+        expect(q.ingress).toEqual([{ at: T0.getTime() + 61_000, bytes: q.messages.at(-1)!.sizeBytes }]);
+    });
+
+    it('carries consumers, the high-water mark and the traffic through a snapshot, as copies', () => {
+        const q = bulk();
+        fill('vpn-dev', 'Q/BULK', 5);
+        consume('vpn-dev', 'Q/BULK', 2);
+        const { bindCount, highWaterBytes, ingress, egress } = q;
+        const snap = JSON.parse(JSON.stringify(dumpStore()));
+
+        seed();
+        loadStore(snap);
+
+        expect(bulk()).toMatchObject({ bindCount, highWaterBytes, ingress, egress });
+        // The snapshot and the store do not share their lists.
+        const live = dumpStore();
+        live.queues.find(d => d.name === 'Q/BULK')!.ingress.length = 0;
+        expect(bulk().ingress).toHaveLength(5);
+        live.queues.find(d => d.name === 'Q/BULK')!.egress.push({ at: 1, bytes: 1 });
+        expect(bulk().egress).toHaveLength(2);
     });
 });

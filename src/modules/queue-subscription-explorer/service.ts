@@ -1,9 +1,8 @@
 import { unfilteredPrimarySempContext } from '../../core/services/sempContext';
 import { visibleQueueRows } from '../../core/managed-semp-filter';
-import { PAGE_DELAY_MS } from '../../core/services/semp-discovery';
-import { sempErrorText, sempFailureText } from '../../core/services/semp-errors';
+import { fetchSempV1Pages } from '../../core/services/semp-v1';
 import type { AppContext } from '../../core/types';
-import { parseSubscriptionsResponse, type SubscriptionRow } from './parse';
+import { subscriptionRows, subscriptionsRpc, type SubscriptionRow } from '../../core/services/semp-subscriptions';
 
 export type { SubscriptionRow };
 
@@ -12,25 +11,19 @@ export type SubFetchPage =
     | { ok: true; data: SubscriptionRow[] }
     | { ok: false; error: string };
 
-/** Page size used for the initial RPC. The broker keeps echoing `<more-cookie>`
- *  pages with the same chunking, so this only governs the first request. */
-export const PAGE_SIZE = 100;
-
 /** What a failed page says before its detail (HTTP status, gateway code, timeout). */
 const FETCH_ERROR = 'Error fetching subscriptions';
 
-const INITIAL_BODY =
-    `<rpc><show><queue><name>*</name><vpn-name>*</vpn-name>` +
-    `<subscriptions/><count/><num-elements>${PAGE_SIZE}</num-elements></queue></show></rpc>`;
+const INITIAL_BODY = subscriptionsRpc('*', '*');
 
 /**
  * Queue-subscription-explorer SEMP v1 service.
  *
- * `fetchAllSubscriptions()` is an async generator that POSTs the SEMP v1 RPC
- * to the broker, yields parsed `SubscriptionRow[]` per page, follows the
- * `<more-cookie>` continuation until the broker stops returning one, and
- * sleeps `PAGE_DELAY_MS` between subsequent page requests so we don't hammer
- * the broker.
+ * `fetchAllSubscriptions()` is an async generator that yields parsed
+ * `SubscriptionRow[]` per page. The paging loop -- the POST, the reply checks,
+ * the `<more-cookie>` continuation and the `PAGE_DELAY_MS` pause between pages
+ * -- is `fetchSempV1Pages` in `src/core/services/semp-v1.ts`; this service
+ * supplies the RPC and reads the rows of each page.
  *
  * In a Provisioned session each page keeps only the rows the user may see
  * (`visibleQueueRows`: a provisioned VPN and a visible queue). The RPC itself
@@ -51,35 +44,12 @@ export function createService(ctx: AppContext) {
             return;
         }
 
-        let body: string | null = INITIAL_BODY;
-        let pageNum = 0;
-        while (body) {
-            if (pageNum > 0) {
-                await new Promise(r => setTimeout(r, PAGE_DELAY_MS));
-            }
-            try {
-                const res = await sempCtx.fetch('/SEMP', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/xml' },
-                    body,
-                });
-                if (!res.ok) {
-                    yield { ok: false, error: await sempErrorText(res, FETCH_ERROR) };
-                    return;
-                }
-                const text = await res.text();
-                const parsed = parseSubscriptionsResponse(text);
-                if (!parsed.ok) {
-                    yield { ok: false, error: parsed.error };
-                    return;
-                }
-                yield { ok: true, data: visibleQueueRows(ctx.appState.managed, parsed.page.rows) };
-                body = parsed.page.nextPageBody;
-            } catch (e: unknown) {
-                yield { ok: false, error: sempFailureText(e, FETCH_ERROR) };
+        for await (const page of fetchSempV1Pages(sempCtx, INITIAL_BODY, FETCH_ERROR)) {
+            if (!page.ok) {
+                yield { ok: false, error: page.error };
                 return;
             }
-            pageNum++;
+            yield { ok: true, data: visibleQueueRows(ctx.appState.managed, subscriptionRows(page.doc)) };
         }
     }
 

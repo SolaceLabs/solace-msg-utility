@@ -432,7 +432,7 @@ describe('gateway-settings -- versions', () => {
 
 describe('gateway-settings -- modules on offer', () => {
     it('shows one toggle tile per catalog module, with its name, its description and whether it is offered', async () => {
-        const { container } = await setup(ADMIN, view({ catalog: ['queue-browser', 'queue-copy', 'queue-subscription-explorer', 'future-thing'] }));
+        const { container } = await setup(ADMIN, view({ catalog: ['queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor', 'future-thing'] }));
         const rows = tiles(container).map(t => [
             t.tagName, t.type, t.dataset.module, t.getAttribute('aria-pressed'),
             t.querySelector('.gw-set-tile-name')?.textContent, t.querySelector('.gw-set-tile-desc')?.textContent ?? null,
@@ -441,6 +441,7 @@ describe('gateway-settings -- modules on offer', () => {
             ['BUTTON', 'button', 'queue-browser', 'true', 'Queue Browser', 'Browse, inspect and delete queued messages.'],
             ['BUTTON', 'button', 'queue-copy', 'false', 'Queue Copy', 'Copy or move messages between queues.'],
             ['BUTTON', 'button', 'queue-subscription-explorer', 'false', 'Queue Subscriptions', 'See which topics each queue subscribes to.'],
+            ['BUTTON', 'button', 'queue-monitor', 'false', 'Queue Monitor', 'Watch the spool, consumers and rates of the queues, refreshed every 30 seconds.'],
             ['BUTTON', 'button', 'future-thing', 'false', 'Future Thing', null],
         ]);
         expect(el(container, '#gw-set-modules-offered').getAttribute('role')).toBe('group');

@@ -1,0 +1,104 @@
+<article class="manual-chapter">
+    <h2>Queue Monitor</h2>
+    <p class="manual-lead">Watch every queue on the broker in one table, and open any queue to see its message rates, consumers, topic subscriptions and settings. The page reads the broker again by itself.</p>
+    <p>Queue Monitor needs the <strong>SEMP connection</strong> from the Connections page. Until SEMP is connected, the page shows <strong>Connection Required</strong> in place of everything below.</p>
+    <p>The table holds one row for each queue. Its columns are the spool (<strong>Messages</strong>, <strong>Spool usage</strong> and <strong>Highest usage</strong>) and the consumers (<strong>Consumers</strong>, <strong>Incoming</strong> and <strong>Outgoing</strong>). If you signed in to a gateway, the page reads only the Message VPNs provisioned for you, and shows only the queues your access covers.</p>
+
+    <h3>The page at a glance</h3>
+    <figure class="manual-figure">
+        <img src="help/page.svg" width="760" height="358" alt="The Queue Monitor page: a toolbar with a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings, a filter row and four queues whose names are links, one number marked as risen on an amber tint and one as fallen on a teal tint.">
+        <figcaption>Queue Monitor, reading the queues of the <code>prod</code> and <code>test</code> VPNs whose names start with <code>orders</code> or <code>billing</code>.</figcaption>
+    </figure>
+    <ol class="manual-callouts">
+        <li><strong>Refresh data</strong> reads the broker at once.</li>
+        <li>The status: when the table was last read, and how long until the next read. While a read is under way it shows the progress, and when the page is paused it says <strong>Paused</strong>.</li>
+        <li><strong>Columns</strong> chooses which columns the table shows. The counter beside it says how many queues the table holds.</li>
+        <li><strong>VPNs</strong> chooses which Message VPNs are read.</li>
+        <li><strong>Queue name</strong> narrows the read to the queues whose names match.</li>
+        <li>The headings. Click one to sort the table by it.</li>
+        <li>The filter row: one box under each number column, and a choice under each On or Off column.</li>
+        <li>A number that rose since the previous read: an up arrow on an amber tint.</li>
+        <li>A number that fell since the previous read: a down arrow on a teal tint.</li>
+        <li>A queue's name. Press it to open the queue's popup.</li>
+    </ol>
+
+    <h3>Reading the broker</h3>
+    <p>The page reads the broker by itself every 30 seconds, for as long as the page is open and the SEMP connection is up. The wait is counted from the end of one read to the start of the next, so a slow broker is never asked for a second read while the first is still running.</p>
+    <p>Press <strong>Refresh data</strong> to read at once. Pressing it while a read is under way does nothing.</p>
+    <p>After 5 minutes with no key press, click or scroll on the page, the page stops reading and shows <strong>Paused</strong>. Use the page, or press <strong>Refresh data</strong>, to carry on.</p>
+    <p>While a queue's popup is open, the table is not read. Its status says <strong>Stopped while a queue is open</strong>. When the popup closes, the table is read at once.</p>
+
+    <h3>Choosing what is read</h3>
+    <p>Two controls narrow what the page asks of the broker, so each read fetches only what matches.</p>
+    <ul>
+        <li><strong>VPNs</strong>: the drop-down chooses which Message VPNs are read. All of them are read to begin with.</li>
+        <li><strong>Queue name</strong>: part of a name, or a pattern with <code>*</code>, which stands for any run of characters. <code>orders*</code> finds the queues whose names start with <code>orders</code>. The characters <code>&lt; &gt; &amp; ; ? '</code> are refused.</li>
+    </ul>
+    <p>If a VPN cannot be read, a warning names it, and its queues are left out of the table until a read of it succeeds.</p>
+
+    <h3>Filtering the rows</h3>
+    <p>The row under the headings filters the rows the page has already read. Changing it does not contact the broker.</p>
+    <table>
+        <thead>
+            <tr><th>Column</th><th>What you can type</th></tr>
+        </thead>
+        <tbody>
+            <tr><td>A number column</td><td>A comparison and a number: <code>&gt;1000</code>, <code>&gt;=5</code>, <code>&lt;10</code> or <code>=0</code>.</td></tr>
+            <tr><td>A bytes column</td><td>The same, with a unit: <code>&gt;10MB</code>.</td></tr>
+            <tr><td><strong>Incoming</strong> and <strong>Outgoing</strong></td><td>Choose <strong>Any</strong>, <strong>On</strong> or <strong>Off</strong>.</td></tr>
+        </tbody>
+    </table>
+    <p>A row is shown only when it passes every box you filled in.</p>
+
+    <h3>Sorting</h3>
+    <p>Click a heading to sort the table by that column. Click it again to reverse the order.</p>
+
+    <h3>Choosing the columns</h3>
+    <p>Press <strong>Columns</strong> and tick the columns you want. The browser remembers your choice.</p>
+    <table>
+        <thead>
+            <tr><th>Column</th><th>What it holds</th></tr>
+        </thead>
+        <tbody>
+            <tr><td><strong>Messages</strong></td><td>The messages spooled on the queue.</td></tr>
+            <tr><td><strong>Spool usage</strong></td><td>The spool the queue uses now.</td></tr>
+            <tr><td><strong>Highest usage</strong></td><td>The most spool the queue has used.</td></tr>
+            <tr><td><strong>Consumers</strong></td><td>The consumers bound to the queue.</td></tr>
+            <tr><td><strong>Incoming</strong></td><td>Whether the queue accepts messages: On or Off.</td></tr>
+            <tr><td><strong>Outgoing</strong></td><td>Whether the queue delivers messages: On or Off.</td></tr>
+        </tbody>
+    </table>
+
+    <h3>Change marks</h3>
+    <p>After each read, the page compares every number with the one from the read before. A number that rose has an up arrow on an amber tint. A number that fell has a down arrow on a teal tint. The tints show direction only: a rise is not good or bad in itself. Hover over a marked number to see by how much it changed. The popup marks its numbers the same way.</p>
+
+    <h3>Opening a queue</h3>
+    <p>Press a queue's name to open its popup. The popup shows what the table has no room for: how fast messages move, who is bound to the queue, which topics it subscribes to and how it is set up.</p>
+    <figure class="manual-figure">
+        <img src="help/popup.svg" width="760" height="760" alt="The popup of the queue orders.incoming: its name and Message VPN with a close button; a Refresh data button and the time of the last read; three boxes, Incoming, In the queue and Outgoing, holding message and byte rates, spool figures with a meter, and the consumer count; a table of two consumers; a table of two topic subscriptions with the time they were read; and the queue's settings in two columns.">
+        <figcaption>The popup of <code>orders.incoming</code> in the <code>prod</code> VPN.</figcaption>
+    </figure>
+    <ol class="manual-callouts">
+        <li>The queue's name, and the Message VPN it belongs to.</li>
+        <li>The close button. <kbd>Esc</kbd>, or a click outside the popup, closes it too.</li>
+        <li><strong>Refresh data</strong> reads the queue at once, and reads its topic subscriptions again.</li>
+        <li>The status, worded as the table's is: when the queue was last read, and how long until the next read.</li>
+        <li>The values that change, in three boxes. <strong>Incoming</strong> and <strong>Outgoing</strong> show whether the queue accepts and delivers messages, the messages and bytes each second now, and the average over the last minute. <strong>In the queue</strong> shows the messages spooled, the spool used, the most spool it has used and the messages delivered but not yet acknowledged.</li>
+        <li>A number that rose since the previous read: an up arrow on an amber tint.</li>
+        <li>A number that fell since the previous read: a down arrow on a teal tint.</li>
+        <li>The meter: how much of the queue's spool quota is in use.</li>
+        <li><strong>Consumers</strong>: the clients bound to the queue, with their state, the time they bound, their flow ID and their window size.</li>
+        <li><strong>Topic subscriptions</strong>: the topics the queue subscribes to, with the time they were read.</li>
+        <li><strong>Settings</strong>: how the queue is set up, such as its owner, quota and limits.</li>
+    </ol>
+    <p>A figure the broker does not report shows as a dash (<strong>-</strong>).</p>
+
+    <h4>How the popup reads the broker</h4>
+    <p>While the popup is open, the page reads only that queue. It reads it when the popup opens and then every 30 seconds, counted from the end of one read to the start of the next. <strong>Refresh data</strong> reads at once, and does nothing while a read is under way. After 5 minutes with no key press, click or scroll, the popup shows <strong>Paused</strong>. Use the popup, or press <strong>Refresh data</strong>, to carry on.</p>
+    <p>The topic subscriptions are read when the popup opens, again when a read shows that the queue has a different number of them, and again when you press <strong>Refresh data</strong>. If that read fails, the section says why and keeps the list it had. A list longer than 500 rows shows its first 500 and says how many there are.</p>
+    <p>If a read fails, the status says why, the popup keeps the values it had, and the next read tries again. If the queue is no longer on the broker, or your access does not cover it, the popup says so and stops reading. It stays open until you close it.</p>
+    <p>The popup closes by itself, and nothing is read, when you leave the page, when SEMP disconnects or when your permissions change. The popup shows the names of the clients bound to the queue and the queue's owner.</p>
+
+    <h3>Long lists</h3>
+    <p>The table draws at most 500 rows. When more queues match, a last row says how many there are in all. Narrow the VPNs, the queue name or the filters to see the rest.</p>
+</article>

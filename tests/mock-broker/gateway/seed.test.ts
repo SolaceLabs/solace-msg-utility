@@ -37,6 +37,12 @@ describe('mock-broker/gateway/seed', () => {
         expect(provisioned).toEqual(topology);
     });
 
+    it('reports consumers on some queues, within what a bind count can be, for the Queue Monitor', () => {
+        const counts = Object.values(DEMO_TOPOLOGY).flat().flatMap(v => v.queues.map(q => [`${v.name}/${q.name}`, q.consumers] as const))
+            .filter(([, n]) => n !== undefined);
+        expect(counts).toEqual([['orders/orders.new', 2], ['orders/orders.process', 1], ['sandbox/sandbox.bulk', 3]]);
+    });
+
     it('lists every account with the password that signs it in', () => {
         expect(DEMO_ACCOUNTS.map(a => a.username)).toEqual(seed['msg-utility-users'].map(u => u.username));
         for (const a of DEMO_ACCOUNTS) expect(gw.signIn(a.username, a.password).ok).toBe(true);
@@ -76,7 +82,7 @@ describe('mock-broker/gateway/seed', () => {
 
         // west-dr is not the operator's at all.
         expect(brokers('operator')).toEqual(['east-prod:orders,payments', 'lab:sandbox']);
-        expect(me('operator')!.modules).toEqual(['queue-browser', 'queue-copy', 'queue-subscription-explorer']);
+        expect(me('operator')!.modules).toEqual(['queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor']);
 
         expect(brokers('viewer')).toEqual(['east-prod:orders']);
         expect(me('viewer')!.modules).toEqual(['queue-browser', 'queue-subscription-explorer']);

@@ -172,6 +172,12 @@ export interface BusEvents {
      * `browser:browse-queue`, `'queue-copy'` emits `copy:vpn-switched`.
      */
     'connection:check-connection': { vpn: string; queue: string; returnTo?: 'queue-browser' | 'queue-copy' };
+    /**
+     * The view on screen changed to module `id`. Emitted by the kernel; `previous`
+     * is the module that was on screen, or `null` for the first view. Not emitted
+     * when the module already on screen is navigated to again.
+     */
+    'app:module-activated':        { id: string; previous: string | null };
     /** Navigate to the connections form. Emitted by "Edit in Connections" buttons. */
     'connection:edit-requested':   void;
     /**

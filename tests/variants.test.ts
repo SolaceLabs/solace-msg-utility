@@ -7,6 +7,7 @@ import { isModuleVisible } from '../src/core/rbac';
 import { moduleLabel } from '../src/core/utils';
 import { QueueBrowserModule } from '../src/modules/queue-browser/module';
 import { QueueCopyModule } from '../src/modules/queue-copy/module';
+import { QueueMonitorModule } from '../src/modules/queue-monitor/module';
 import { QueueSubscriptionExplorerModule } from '../src/modules/queue-subscription-explorer/module';
 import { ACTIVE_MODULES as STANDARD_VARIANT } from '../src/variants/standard';
 import { ACTIVE_MODULES as MIN_VARIANT } from '../src/variants/min';
@@ -69,7 +70,7 @@ describe('variants', () => {
     });
 
     it('admin variant ships no messaging modules: admin-login opens no broker connection for them to attach to', () => {
-        for (const id of ['connections', 'queue-browser', 'queue-copy', 'queue-subscription-explorer']) {
+        for (const id of ['connections', 'queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor']) {
             expect(ADMIN_VARIANT).not.toHaveProperty(id);
         }
     });
@@ -93,10 +94,11 @@ describe('variants', () => {
         const controlled = Object.keys(MANAGED_VARIANT).filter(id =>
             isModuleVisible({ ...base, modules: [id] }, id) && !isModuleVisible({ ...base, modules: [] }, id));
         expect(catalog).toEqual(controlled);
-        // It filters its own rows in the browser, so an administrator can grant it.
+        // They filter their own rows in the browser, so an administrator can grant them.
         expect(catalog).toContain('queue-subscription-explorer');
+        expect(catalog).toContain('queue-monitor');
         // The admin pages (moduleLabel) name each one as the sidebar does.
-        const names = Object.fromEntries([QueueBrowserModule, QueueCopyModule, QueueSubscriptionExplorerModule].map(m => [m.id, m.name]));
+        const names = Object.fromEntries([QueueBrowserModule, QueueCopyModule, QueueSubscriptionExplorerModule, QueueMonitorModule].map(m => [m.id, m.name]));
         expect(catalog.map(moduleLabel)).toEqual(catalog.map(id => names[id]));
     });
 

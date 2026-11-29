@@ -10,7 +10,7 @@ import { clientUsernameOk, sempUsernameOk } from '../../core/utils';
 import type { ConnRec } from './types';
 
 /** moduleCatalog() in configfile.go. */
-export const CATALOG = ['queue-browser', 'queue-copy', 'queue-subscription-explorer'];
+export const CATALOG = ['queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor'];
 
 const USERNAME = /^[A-Za-z0-9._@-]{1,64}$/;
 const BROKER = /^[A-Za-z0-9._-]{1,64}$/;

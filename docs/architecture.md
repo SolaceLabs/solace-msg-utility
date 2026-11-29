@@ -20,8 +20,9 @@ This document is for developers who work on the code, in the web app (`src/`) or
   - [Service contract](#service-contract)
   - [Consumers: the `QueueSource` seam](#consumers-the-queuesource-seam)
   - [Demo mode](#demo-mode)
-- [SEMP v1 Pagination (Queue Subscription Explorer)](#semp-v1-pagination-queue-subscription-explorer)
+- [SEMP v1 Pagination](#semp-v1-pagination)
   - [Topic intersection filter](#topic-intersection-filter)
+- [Queue Monitor: polling and what narrows a poll](#queue-monitor-polling-and-what-narrows-a-poll)
 - [Queue Copy: Verify Flow & Broker Bug Workaround](#queue-copy-verify-flow--broker-bug-workaround)
   - [Two-call SEMP v1 workaround](#two-call-semp-v1-workaround)
   - [Access-type capture (gate for Copy and Move)](#access-type-capture-gate-for-copy-and-move)
@@ -69,12 +70,13 @@ flowchart TB
         qb["<b>Queue Browser</b><br/>P=80"]
         qc["<b>Queue Copy</b><br/>P=70"]
         qse["<b>Queue Subscription<br/>Explorer</b><br/>P=45"]
+        qm["<b>Queue Monitor</b><br/>P=40"]
 
         core["<b>src/core/</b> -- libraries . imported, not navigated<br/><br/><b>services/</b><br/>solace-client . solace-publisher . semp-client . semp-discovery . semp-errors . sempContext . queue-source . managed-*<br/><br/><b>connections/</b> -- types . defaults . conn-modes<br/><b>components/</b> -- queue-picker . row-list . provisioned-connection . confirm-dialog . notification-center . module-gate . account-control"]
 
         kernel --> bus
-        bus --> conn & qb & qc & qse
-        conn & qb & qc & qse --> core
+        bus --> conn & qb & qc & qse & qm
+        conn & qb & qc & qse & qm --> core
     end
 
     core --> broker["<b>Solace Broker</b><br/>WS / WSS"]
@@ -153,7 +155,7 @@ src/core/                          Shared infrastructure
   dom.ts                           `required()` helper -- fail-fast required-element assertion
   utils.ts                         Pure utilities (escapeHtml, escapeXml, formatBytes, generateUuid, matchString,
                                    matchContains, topicsIntersect, topicFilterMatches, normalizeUrlPath, errMessage,
-                                   isValidHost, isValidPort)
+                                   solaceErrorText, isValidHost, isValidPort, queueFilterProblem)
   icons.ts                         Shared inline SVG icons (ICONS) + iconButton() for labelled icon-only buttons
   download.ts                      downloadBlob(): save a Blob as a named file (queue-browser's downloads, backup's export)
 
@@ -161,6 +163,7 @@ src/modules/connections/                  Module -- primary connection setup: mo
 src/modules/queue-browser/                Module -- queue-browser session + message table
 src/modules/queue-copy/                   Module -- cross-broker queue copy
 src/modules/queue-subscription-explorer/  Module -- flat (vpn, queue, topic) table (SEMP v1)
+src/modules/queue-monitor/                Module -- live queue statistics, polled over SEMP v1
 src/modules/queue-discovery/              Module -- carried in the tree; no variant activates it
 src/modules/admin-login/                  Module -- /solAdmin entry point (admin variant)
 src/modules/user-management/              Module -- admin-only user + entitlement CRUD
@@ -443,11 +446,11 @@ There is no discovery mock: the real `semp-discovery` runs in the demo against t
 
 ---
 
-## SEMP v1 Pagination (Queue Subscription Explorer)
+## SEMP v1 Pagination
 
 Subscription listing uses SEMP **v1** -- the `<rpc><show><queue><subscriptions/>` endpoint -- not the v2 monitor REST API. The two pagination protocols differ:
 
-| | SEMP v2 (core paged discovery) | SEMP v1 (queue-subscription-explorer) |
+| | SEMP v2 (core paged discovery) | SEMP v1 (`fetchSempV1Pages`) |
 | --- | --- | --- |
 | Transport | `GET /SEMP/v2/...?count=100` | `POST /SEMP` with raw `<rpc>` XML body |
 | Continuation | `meta.paging.nextPageUri` (full URL) | `<more-cookie>` block with the next-page `<rpc>` body |
@@ -456,27 +459,65 @@ Subscription listing uses SEMP **v1** -- the `<rpc><show><queue><subscriptions/>
 
 Callers pass the literal path `'/SEMP'` to `sempCtx.fetch`; the kernel's `sempFetch` assembles the wire URL from `appState.sempCredentials` (via `normalizeUrlPath` + `buildBrokerUrl`) on every call, so the v1 RPC inherits hosted-mode routing exactly like a v2 request.
 
-The subscription service (`src/modules/queue-subscription-explorer/service.ts`) follows the same async-generator shape as `createSempDiscovery` -- same `{ ok, data | error }` envelope, same `PAGE_DELAY_MS = 370ms` throttle between pages -- so the consumer code in `module.ts` looks structurally identical:
+The SEMP v1 paging loop and the reply checks live in **core**, in `src/core/services/semp-v1.ts`, so any module that pages a SEMP v1 RPC uses the one loop. `fetchSempV1Pages(sempCtx, body, defaultError, signal?)` is an async generator over a `SempContext`: it POSTs the `<rpc>` body to `/SEMP`, yields one checked reply document per page, follows `<more-cookie>` and waits `PAGE_DELAY_MS = 370ms` before every page after the first. Like `createSempDiscovery`, the first error (an HTTP failure, a failed reply, a thrown fetch) is yielded as the last page. `parseSempV1Reply(xml)` makes the checks -- malformed XML, a non-`ok` `<execute-result>` -- and returns the reply's `<more-cookie>` inner `<rpc>` as the next request body, serialised with `XMLSerializer` (`.innerHTML` on XML nodes is not portable across engines).
+
+The subscription service (`src/modules/queue-subscription-explorer/service.ts`) drives that loop and keeps the same `{ ok, data | error }` envelope as `createSempDiscovery`, so the consumer code in `module.ts` looks structurally identical:
 
 ```ts
-let body: string | null = INITIAL_BODY;       // <rpc>...<num-elements>100</num-elements>...</rpc>
-while (body) {
-    if (pageNum > 0) await sleep(PAGE_DELAY_MS);
-    res = await sempCtx.fetch(url, { method: 'POST', headers, body });
-    text = await res.text();
-    parsed = parseSubscriptionsResponse(text);   // SubscriptionRow[] + nextPageBody
-    yield { ok: true, data: parsed.page.rows };
-    body = parsed.page.nextPageBody;             // null when broker has no more pages
+for await (const page of fetchSempV1Pages(sempCtx, INITIAL_BODY, FETCH_ERROR)) {
+    if (!page.ok) { yield { ok: false, error: page.error }; return; }
+    yield { ok: true, data: visibleQueueRows(managed, subscriptionRows(page.doc)) };
 }
 ```
 
-The XML->`SubscriptionRow[]` parser is split into its own `parse.ts` module so the pure logic (queue/topic extraction, more-cookie inner-`<rpc>` serialization via `XMLSerializer`) is unit-testable without mocking `fetch`. Queues with zero topic subscriptions are intentionally omitted from the dataset -- the user opted to drop them rather than render blank-subscription rows.
+The Queue Monitor (`src/modules/queue-monitor/service.ts`, see [Queue Monitor](#queue-monitor-polling-and-what-narrows-a-poll)) is the second user of the loop: its `readPages` runs it over a `<show><queue>` RPC with `<detail/>` for the table and, for one queue's detail, with `<detail/>`, `<rates/>` and `<subscriptions/>`, and reads each page with its own `parse.ts` (the subscriptions request and rows come from `src/core/services/semp-subscriptions.ts`).
+
+`INITIAL_BODY` is `<rpc>...<num-elements>100</num-elements>...</rpc>`. The XML->`SubscriptionRow[]` extraction (`subscriptionRows(doc)`) lives in `src/core/services/semp-subscriptions.ts` beside the request builder (`subscriptionsRpc`), because the Queue Monitor reads the same reply for one queue; the pure logic is unit-testable without mocking `fetch`. Queues with zero topic subscriptions are intentionally omitted from the dataset -- the user opted to drop them rather than render blank-subscription rows.
 
 ### Topic intersection filter
 
 The Subscription column filter uses **`topicFilterMatches(filter, topic)`** -- an intentionally *asymmetric* wrapper (the user's pattern is matched loosely; the broker-stored topic follows Solace's stricter wildcard rule), which normalizes onto the symmetric intersection primitive: both the user-typed pattern and the stored subscription may carry `*` (single-level) or `>` (multi-level trailing) wildcards, and the filter matches when the topic-sets overlap. The pure helper lives in core at `src/core/utils.ts` as `topicsIntersect(a, b)` so both sides are split on `/` and matched level-by-level -- this is symmetric in `a` and `b` by design.
 
 VPN and Queue column filters use a different rule (per user spec): plain substring match by default, escalating to anchored wildcard via `matchString()` when the input contains `*`. The shared `matchString` helper lives in `src/core/utils.ts`.
+
+---
+
+## Queue Monitor: polling and what narrows a poll
+
+The Queue Monitor (`src/modules/queue-monitor/`, priority 40) shows one live table of queue statistics, one row for each queue, and a popup for one queue at a time. It has no connection of its own: it reads the primary connection's SEMP. The files split as the other modules' do: `service.ts` (the SEMP calls), `parse.ts` (pure reply parsers), `poller.ts` (the pure scheduler), `table.ts` (columns, sort, number filters, rose/fell marks, rendering), `prefs.ts` (the column choice), `detail.ts` (the popup's factory: its `<dialog>`, its poller, open and close), `detail-view.ts` (the popup's pure markup and change marks) and `module.ts` (wiring and view state).
+
+**When it polls.** The module learns that its view is on screen from the kernel's `app:module-activated` event (`{ id, previous }`, emitted by `navigateTo`) and that SEMP is connected from `app:state-change` for `isSempConnected`. The poller runs only while both hold; leaving the view or losing SEMP stops it and aborts the poll in flight, and losing SEMP also clears every row the broker answered. An `rbac:changed` event forgets the VPN list and restarts the poll.
+
+**The poller** (`createPoller`, no DOM) is in one of four states and runs one poll at a time:
+
+| State | Meaning |
+| --- | --- |
+| `stopped` | View off screen or SEMP not connected. `start()` counts as input and polls at once. |
+| `polling` | A poll is in flight. **Refresh data** is ignored here (the button is disabled). |
+| `waiting` | The next automatic poll is due at `nextAt`: `POLL_INTERVAL_MS` (30 s) **after the end of the previous poll**, however long that took and whether or not it failed. **Refresh data** polls at once. |
+| `paused` | The timer fired with no input for `IDLE_PAUSE_MS` (5 minutes) in the view: no poll runs. Input or **Refresh data** polls at once. |
+
+Input is a `keydown`, `pointerdown` or `wheel` in the module's container. A change of the VPN choice or the name filter restarts the poll after the input debounce (`restart()` aborts the one in flight).
+
+**What narrows at the broker.** Each poll sends `POST /SEMP` with `<show><queue>` through `fetchSempV1Pages`, 100 rows a page. The request carries the VPN (`<vpn-name>`) and the queue name pattern (`nameGlob`: blank is `*`, text without `*` is a substring, text with `*` as typed). The name is checked with `queueFilterProblem` ([src/core/utils.ts](../src/core/utils.ts)) before it is written into the RPC, and a refused name makes no request. The table's rows come from the `<detail/>` RPC alone.
+
+**One queue's detail.** `readQueue(vpn, queue, signal)` sends a `<detail/>` and, after `PAGE_DELAY_MS`, a `<rates/>` RPC for that one queue, and answers `{ kind: 'found', detail }`, `{ kind: 'missing' }` (the broker lists no such queue, or a Provisioned session may not see it) or `{ kind: 'error', error }`. The broker takes the name for a pattern, so `parseQueueInfo` and `parseQueueRates` pick the entry whose name and message VPN equal the asked ones. `readTopics(vpn, queue, signal)` reads the queue's topic subscriptions, every page, sorted; the detail's `topicCount` tells the caller when to read them again. Both check the two names with `queueFilterProblem` and honour the signal.
+
+**The popup.** A queue's name in the table is a button (`.qmon-link`, with the VPN and name in `data-` attributes); pressing it calls `detail.open(vpn, queue)`. The popup is the `<dialog id="qmon-detail">` of the module's template, on the shared `dialog.modal-lg` frame, closed by its X, Escape or `attachBackdropClose` (see [developer-guide.md](developer-guide.md#modals)). It has its own `createPoller` with the same `POLL_INTERVAL_MS` and `IDLE_PAUSE_MS` (the module passes them in), reading the one queue with `readQueue`. Its input events are the dialog's own `keydown`, `pointerdown` and `wheel`.
+
+While the popup is open the table's poller is stopped (`poller.stop()` aborts a poll in flight) and the table's status reads "Stopped while a queue is open". `detail.ts` calls the `onClose` hook once each time the popup has closed, however it closed, and the module's hook runs `syncPolling()`, so the table polls at once and then every 30 s. The module closes the popup, and so polls nothing, when `app:module-activated` names another module, when SEMP disconnects and on `rbac:changed`.
+
+The popup draws the changing values (`QueueDetail`, with the rose/fell marks of `diffDetail` against the previous poll of the same popup), the consumers, the topic subscriptions and the settings. A `found` result renders; `missing` shows one message in the body and stops the popup's poller, and the popup stays open; `error` shows its text in the status line, keeps the last values and polling goes on. Every `await` of a poll checks the poll's signal before it touches the page, and closing stops the poller, which aborts that signal: a result that arrives after the popup closed, or for a queue that is no longer the open one, is dropped. The topic subscriptions are read with `readTopics`, after `PAGE_DELAY_MS`, inside the poll that follows a first read, a different `topicCount` or a press of **Refresh data**; a failed read keeps the list on screen, shows its error in that section, and is tried again at the next poll. A list longer than `MAX_RENDERED_ROWS` shows its first rows and a "first N of M" note. The popup shows client names and the queue's owner in Provisioned sessions too.
+
+**What narrows in the browser.** The number and On/Off column filters, the sort, the column choice, and the rose/fell marks (`diffRows` compares each poll with the last). The column choice is the one thing kept: `localStorage`, key `smu.queue-monitor.columns.v1` (`prefs.ts`), read with a fallback to the defaults when storage is missing or unreadable. At most `MAX_RENDERED_ROWS` rows are drawn.
+
+**Which VPNs are asked.** `pollTargets` decides. In a Direct session the VPN list is discovered through the queue source; with every listed VPN ticked, one request with VPN `*` covers them all, otherwise there is one request per ticked VPN. In a Provisioned session the list is the provisioned set and `*` is never sent: there is one request per ticked VPN, through the gateway's SEMP relay, and the rows are narrowed by `visibleQueueRows(appState.managed, rows)` ([managed-semp-filter.ts](../src/core/managed-semp-filter.ts)). The relay filters neither VPNs nor queues, so this is a guardrail in the app and not a gateway boundary ([Enforcement points](#enforcement-points)).
+
+**A failed VPN.** A request that fails (a refused reply, an HTTP error) leaves out that VPN's rows for this poll and puts a warning above the table that names the VPN and the reason; the other VPNs' rows are shown and the poller schedules the next poll as usual, so the VPN returns when a poll succeeds. When the VPN list itself cannot be read, the poll shows that warning and no rows.
+
+**Sanctioned consumer.** The module reads through `unfilteredPrimarySempContext`, which rewrites no v1 RPC. It is listed among that function's sanctioned consumers beside `queue-subscription-explorer`: a v1 lister that filters its own rows.
+
+**Provisioned sessions.** The module is under module control (`queue-monitor` is in `moduleCatalog()`), and its requests go to `/managed/relay/...`. Every `/managed/*` request resets the gateway's idle timer, relay requests included, so an open Queue Monitor keeps a session from idling out while its user is at work in the view; the poller pauses 5 minutes after the last input, and the gateway's absolute limit still applies ([provisioned-mode.md](provisioned-mode.md#sessions-and-sign-in)).
 
 ---
 
@@ -597,6 +638,7 @@ export const ACTIVE_MODULES: Record<string, number> = {
     'queue-browser':                80,
     'queue-copy':                   70,
     'queue-subscription-explorer':  45,
+    'queue-monitor':                40,
 };
 
 // src/variants/min.ts -- minimal: connections + queue-browser only
@@ -607,7 +649,7 @@ export const ACTIVE_MODULES: Record<string, number> = {
 
 // src/variants/managed.ts -- the bundle served in Provisioned mode (dist/provisioned.html):
 // standard's modules, with connections on its managed entry
-export const ACTIVE_MODULES = { 'connections': 100, 'queue-browser': 80, 'queue-copy': 70, 'queue-subscription-explorer': 45 };
+export const ACTIVE_MODULES = { 'connections': 100, 'queue-browser': 80, 'queue-copy': 70, 'queue-subscription-explorer': 45, 'queue-monitor': 40 };
 export const MODULE_ENTRIES = { 'connections': 'managed' };
 
 // src/variants/admin.ts -- the standalone /solAdmin app (no messaging modules)
@@ -666,6 +708,8 @@ Enforcement is **proxy connection-gating + client guardrails**: the proxy return
    queue-browser -- entitlement-filtered queue picker; read-only rows downgrade Delete
    queue-copy -- source filtered the same way; with a Provisioned primary the destination is
                  the shared provisioned connection card (no typed destination)
+   queue-monitor -- polls the same SEMP relay, one request
+                 per provisioned VPN; rows narrowed the same way
    administration is a separate app at /solAdmin (admin-login, user-management,
    connection-management, gateway-settings, tls-certificates, backup), served only to an
    administrator's session; it opens no broker connection
@@ -815,9 +859,9 @@ Module visibility is a **requirement map**, `MODULE_REQUIREMENTS: Record<string,
 | `admin` | `user-management`, `connection-management`, `gateway-settings`, `backup` | visible only when `session.admin` |
 | `unfiltered-semp` | `queue-discovery` | visible when there is **no** Provisioned session; hidden in **every** Provisioned session, admin included |
 
-`unfiltered-semp` exists for a module that reads over **SEMP v1 RPC**, which the discovery filter deliberately never rewrites (below), with nothing else filtering its rows -- its listing would be entirely unfiltered under RBAC, so it is hidden. `queue-subscription-explorer` also reads over v1 RPC (one broker-wide `<show><queue>...<subscriptions/>` paged by `<more-cookie>`), but in a Provisioned session its service passes each page through `visibleQueueRows(managed, rows)` ([managed-semp-filter.ts](../src/core/managed-semp-filter.ts)): a row stays when its VPN is one of the provisioned VPNs (`isListedVpn`, the rule the VPN-list filter uses) and its queue passes `isQueueVisible`. So it is under module control like Queue Browser and Queue Copy. The broker's whole subscription list still reaches the browser; like the queue lists, this is an app-side guardrail, not a gateway boundary.
+`unfiltered-semp` exists for a module that reads over **SEMP v1 RPC**, which the discovery filter deliberately never rewrites (below), with nothing else filtering its rows -- its listing would be entirely unfiltered under RBAC, so it is hidden. `queue-subscription-explorer` and `queue-monitor` also read over v1 RPC (`<show><queue>` paged by `<more-cookie>`), but in a Provisioned session their services pass each page through `visibleQueueRows(managed, rows)` ([managed-semp-filter.ts](../src/core/managed-semp-filter.ts)): a row stays when its VPN is one of the provisioned VPNs (`isListedVpn`, the rule the VPN-list filter uses) and its queue passes `isQueueVisible`. So they are under module control like Queue Browser and Queue Copy. The queue list of every VPN a module asks for still reaches the browser; like the queue lists, this is an app-side guardrail, not a gateway boundary.
 
-A module absent from the map is under **module control**: in a Provisioned session it is visible only if it is in `session.modules`, except the `connections` and `about` modules, which are always visible (`ALWAYS_VISIBLE`); `admin-login` is shown only while no one is signed in (`SIGNED_OUT_ONLY` in [rbac.ts](../src/core/rbac.ts)). `session.modules` comes from `/managed/me`: the user's own `modules` list in `users.yaml`, or `config.yaml`'s `modules.userDefault`, always cut down to `modules.offered`. The gateway grants only ids in `moduleCatalog()` ([configfile.go](../go-web-proxy/configfile.go)) -- `queue-browser`, `queue-copy`, `queue-subscription-explorer` -- which leaves the `unfiltered-semp` modules out, so they stay hidden twice over. A `config.yaml` keeps the `modules.offered` it holds until an administrator adds a module to it. [tests/variants.test.ts](../tests/variants.test.ts) checks that the catalog equals the managed variant's module-controlled modules: a module added to the `managed` variant must be added to `moduleCatalog()` too, or no signed-in user can ever see it.
+A module absent from the map is under **module control**: in a Provisioned session it is visible only if it is in `session.modules`, except the `connections` and `about` modules, which are always visible (`ALWAYS_VISIBLE`); `admin-login` is shown only while no one is signed in (`SIGNED_OUT_ONLY` in [rbac.ts](../src/core/rbac.ts)). `session.modules` comes from `/managed/me`: the user's own `modules` list in `users.yaml`, or `config.yaml`'s `modules.userDefault`, always cut down to `modules.offered`. The gateway grants only ids in `moduleCatalog()` ([configfile.go](../go-web-proxy/configfile.go)) -- `queue-browser`, `queue-copy`, `queue-subscription-explorer`, `queue-monitor` -- which leaves the `unfiltered-semp` modules out, so they stay hidden twice over. A `config.yaml` keeps the `modules.offered` it holds until an administrator adds a module to it; a first start offers the whole catalog. [tests/variants.test.ts](../tests/variants.test.ts) checks that the catalog equals the union of the module-controlled modules of the `managed` variant: a module added to it must be added to `moduleCatalog()` too, or no signed-in user can ever see it.
 
 ### Kernel gating
 
@@ -883,7 +927,7 @@ The source's `key` -- the picker's cache identity -- folds in scope, broker and 
 
 **2. Fetch-layer backstop.** `unfilteredPrimarySempContext(ctx)` ([src/core/services/sempContext.ts](../src/core/services/sempContext.ts)) wraps `ctx.sempFetch` with `filterSempFetch` ([src/core/managed-semp-filter.ts](../src/core/managed-semp-filter.ts)) whenever `appState.managed` is set: it bounds the `.../monitor/msgVpns` list to the provisioned set (falling back to the `isVpnVisible` glob before a set is published), drops non-entitled queues from `.../msgVpns/{vpn}/queues`, and preserves `meta` so pagination still works.
 
-The name is a warning, not a description: **only those two SEMP v2 monitor list shapes are rewritten.** Single-object GETs, non-200s, non-JSON, and **every SEMP v1 RPC (`POST /SEMP`)** pass through untouched; the one v1 lister, `queue-subscription-explorer`, filters its parsed rows itself with `visibleQueueRows`. Treat a context obtained this way as unfiltered unless the call is one of those two shapes. Its docstring lists the sanctioned consumers; a new one needs design sign-off.
+The name is a warning, not a description: **only those two SEMP v2 monitor list shapes are rewritten.** Single-object GETs, non-200s, non-JSON, and **every SEMP v1 RPC (`POST /SEMP`)** pass through untouched; the v1 listers, `queue-subscription-explorer` and `queue-monitor`, filter their parsed rows themselves with `visibleQueueRows`. Treat a context obtained this way as unfiltered unless the call is one of those two shapes. Its docstring lists the sanctioned consumers; a new one needs design sign-off.
 
 **3. Bind + read-only gating.** On connect, the connections module's managed panel monkey-patches the SDK session's `createQueueBrowser`: binding a non-entitled queue **throws** (queue-browser's existing `createBrowser` try/catch surfaces it via `showBindError`). Read-only rows are applied by queue-browser itself: `ui-table.ts` reads `appState.managed` and applies `canOperate`, which only ever downgrades what the broker's own `_messageConsumer._permissions` allows, so the badge + Delete-hide logic gates by entitlement. Read-only blocks **Delete** only; Forward stays allowed (broker-consistent). The bind wrapper couples to the SDK session's shape and is validated by a real-broker E2E.
 
@@ -979,9 +1023,9 @@ installs three things before any module installs:
    ([network.ts](../src/mock-broker/network.ts)), so the server module never references the original `fetch` and
    neither demo works with a real broker. A `routes` option answers ahead of the broker. demo.html is a Release
    bundle, so it has no Provisioned tab and no `/managed/*` surface.
-3. **The demo control panel**, which drives queue state, connection faults, and latency/volume. It opens on the tab's
+3. **The demo control panel**, which drives queue state, queue activity (publish and consume bursts), connection faults, and latency/volume. It opens on the tab's
    first load (a sessionStorage flag per demo), says at its top that nothing leaves the page, and in demo.html
-   offers **Fill the connection form**, which types the demo host, a chosen VPN and demo credentials into the Direct
+   offers **Fill the connection form**, which types the demo host, a port for each card, a chosen VPN and demo credentials into the Direct
    form with the events typing raises, and **Fill as an appliance**, which also presses Appliance and types a
    messaging host of its own.
 

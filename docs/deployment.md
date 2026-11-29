@@ -298,8 +298,8 @@ Every [GitHub Release](https://github.com/SolaceLabs/solace-msg-utility/releases
 
 | File | Variant | Use |
 | --- | --- | --- |
-| `index.html` | Standard (default) | Production: every module (Connections, Queue Browser, Queue Copy, Queue Subscriptions). |
-| `min.html` | Minimal | Connections and Queue Browser only. A smaller bundle where copy, move and the subscription browser are not needed. |
+| `index.html` | Standard (default) | Production: every module (Connections, Queue Browser, Queue Copy, Queue Subscriptions, Queue Monitor). |
+| `min.html` | Minimal | Connections and Queue Browser only. A smaller bundle where copy, move, the subscription browser and the queue monitor are not needed. |
 | `no-payload.html` | No-payload | Standard, except the Queue Browser never shows or exports a message body: Content Preview, Show Raw Content, Copy Content, Download Content, Download Full and the Body-Content filter are removed. Forward, Delete, all metadata and the other filters remain. For deployments where operators must not see message bodies. |
 | `no-queue-copy.html` | No Queue Copy | Standard, minus Queue Copy. For deployments where operators may browse and forward but never bulk-copy between queues. |
 | `demo.html` | Standard plus demo broker | Interactive demo ([demo.md](demo.md#direct-demo-demohtml)). |

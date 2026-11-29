@@ -18,7 +18,7 @@ import {
     BROKERS, DIRECT_BROKER, FAULT, MOCK_HOST, QUEUE_STATE, VPNS, resetScenario, scenario,
     type Fault, type QueueState,
 } from '../fixtures';
-import { seed } from '../broker/store';
+import { consume, fill, seed } from '../broker/store';
 import { dropAllSessions } from '../sdk';
 import { required } from '../../core/dom';
 
@@ -98,14 +98,18 @@ export function kv(label: string, values: string[]): HTMLElement {
 /** The credentials "Fill the connection form" types; the emulator accepts any. */
 export const DEMO_CREDENTIALS = { username: 'demo', password: 'demo' };
 
+/** The ports "Fill the connection form" types, for SEMP over https and messaging over wss; the emulator accepts any. */
+export const DEMO_PORTS = { semp: '943', messaging: '443' };
+
 /** The messaging host "Fill as an appliance" types: the emulator connects to any name that holds the demo host. */
 export const DEMO_MESSAGING_HOST = `msg.${MOCK_HOST.OK}`;
 
 /**
  * Type the demo's values into the Direct form, as a visitor would: the host,
- * both cards' credentials and `vpn`. Each field gets the input and change
- * events typing raises, so the form reacts as it does to the keyboard. Ports,
- * protocols and URL paths keep what they hold; the emulator ignores them.
+ * both cards' ports and credentials, and `vpn`, so that Connect works on a
+ * form nobody has touched. Each field gets the input and change events typing
+ * raises, so the form reacts as it does to the keyboard. Protocols and URL
+ * paths keep what they hold; the emulator ignores them.
  *
  * The broker type is pressed as well: Software / Cloud, or with `appliance`
  * the Appliance button, after which the messaging card gets a host of its own.
@@ -120,8 +124,10 @@ export function fillDirectForm(vpn: string, root: ParentNode = document, applian
     type('#conn-host', MOCK_HOST.OK);
     required<HTMLButtonElement>(root, `#conn-broker-type [data-broker-type="${appliance ? 'appliance' : 'software'}"]`).click();
     if (appliance) type('#solace-host', DEMO_MESSAGING_HOST);
+    type('#semp-port', DEMO_PORTS.semp);
     type('#semp-username', DEMO_CREDENTIALS.username);
     type('#semp-password', DEMO_CREDENTIALS.password);
+    type('#solace-port', DEMO_PORTS.messaging);
     type('#solace-vpn', vpn);
     type('#solace-username', DEMO_CREDENTIALS.username);
     type('#solace-password', DEMO_CREDENTIALS.password);
@@ -143,7 +149,7 @@ function connectionReference(): HTMLElement {
         button('Fill the connection form', () => fillDirectForm(fillVpn)),
         button('Fill as an appliance', () => fillDirectForm(fillVpn, document, true)));
     wrap.appendChild(el('p', 'mockctl-hint',
-        'Fill writes the host, that VPN and a demo username and password into the form; '
+        'Fill writes the host, a port for each card, that VPN and a demo username and password into the form; '
         + 'then press Connect on each card. Fill as an appliance does the same for a broker '
         + 'with two hosts: it chooses Appliance and gives the Messaging card a host of its own.'));
     wrap.appendChild(el('p', 'mockctl-hint',
@@ -213,6 +219,22 @@ export function mountControlPanel(opts: PanelOptions = {}): void {
     queueSection.appendChild(el('p', 'mockctl-hint',
         'Applies on the next bind. Empty takes effect after Reset. Publish rejected refuses every publish to the queue until set back.'));
 
+    /* ---- queue activity ---- */
+    const activitySection = section('Queue activity');
+    let activeQueue = queueOptions()[0].value;
+    const activityPick = select(queueOptions(), v => { activeQueue = v; });
+    const moveQueue = (move: typeof fill, count: number) => {
+        const at = activeQueue.indexOf('/');
+        move(activeQueue.slice(0, at), activeQueue.slice(at + 1), count);
+    };
+    activitySection.append(activityPick,
+        button('Publish 120 messages', () => moveQueue(fill, 120)),
+        button('Consume 60 messages', () => moveQueue(consume, 60)));
+    activitySection.appendChild(el('p', 'mockctl-hint',
+        'Moves the queue\'s spool and rates, so the Queue Monitor shows a change at its next poll. '
+        + 'Average rates fall back to zero a minute after the last press. '
+        + 'A queue set to Publish rejected takes no messages.'));
+
     /* ---- connection faults ---- */
     const faultSection = section('Connection faults');
     const faultPick = select([
@@ -262,7 +284,7 @@ export function mountControlPanel(opts: PanelOptions = {}): void {
         }));
 
     body.append(el('p', 'mockctl-banner', opts.banner ?? DIRECT_BANNER),
-        ...(opts.sections ?? [connectionReference()]), queueSection, faultSection, tuneSection);
+        ...(opts.sections ?? [connectionReference()]), queueSection, activitySection, faultSection, tuneSection);
     root.append(header, body);
     if (firstVisit(opts.visitKey ?? DIRECT_PANEL_SEEN_KEY)) root.classList.add('mockctl-open');
     document.body.appendChild(root);

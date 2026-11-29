@@ -39,7 +39,9 @@ import (
 //	go test -run Contract -update .
 //
 // rewrites the answers in cases.json from the real gateway; the fake must then
-// be brought in line.
+// be brought in line. It writes only the answers that changed, each on one
+// line, and keeps every other byte of the file: the layout a person gave it
+// and the rev tokens in the request bodies.
 
 var updateContract = flag.Bool("update", false, "rewrite testdata/contract/cases.json and error-codes.json from the real gateway")
 
@@ -435,13 +437,270 @@ func TestContract_Cases(t *testing.T) {
 		})
 	}
 	if *updateContract {
-		out, err := json.MarshalIndent(cases, "", "  ")
+		file := readContract(t, "cases.json")
+		var before contractCases
+		if err := json.Unmarshal(file, &before); err != nil {
+			t.Fatal(err)
+		}
+		out, err := contractRewrite(file, before, cases)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(contractDir, "cases.json"), append(out, '\n'), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(contractDir, "cases.json"), out, 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// contractSpan is where one JSON value sits in cases.json: file[from:to].
+type contractSpan struct{ from, to int }
+
+// contractStepSpans is where a step's answer sits: the values of "status",
+// "response" and "headers", and of the upstream's "url". A key the step does
+// not write has an empty span.
+type contractStepSpans struct{ status, response, headers, upstreamURL contractSpan }
+
+// contractAnswerSpans finds the answer of every step in file, in file order.
+func contractAnswerSpans(file []byte) ([]contractStepSpans, error) {
+	const step = "/cases/#/steps/#"
+	dec := json.NewDecoder(bytes.NewReader(file))
+	var steps []contractStepSpans
+	var value func(path string) (contractSpan, error)
+	value = func(path string) (contractSpan, error) {
+		// Between two tokens a document holds only white space, a comma or a colon.
+		from := int(dec.InputOffset())
+		for from < len(file) && strings.IndexByte(" \t\r\n,:", file[from]) >= 0 {
+			from++
+		}
+		tok, err := dec.Token()
+		if err != nil {
+			return contractSpan{}, err
+		}
+		switch tok {
+		case json.Delim('{'):
+			if path == step {
+				steps = append(steps, contractStepSpans{})
+			}
+			for dec.More() {
+				key, err := dec.Token()
+				if err != nil {
+					return contractSpan{}, err
+				}
+				member := path + "/" + key.(string)
+				at, err := value(member)
+				if err != nil {
+					return contractSpan{}, err
+				}
+				switch member {
+				case step + "/status":
+					steps[len(steps)-1].status = at
+				case step + "/response":
+					steps[len(steps)-1].response = at
+				case step + "/headers":
+					steps[len(steps)-1].headers = at
+				case step + "/upstream/url":
+					steps[len(steps)-1].upstreamURL = at
+				}
+			}
+		case json.Delim('['):
+			for dec.More() {
+				if _, err := value(path + "/#"); err != nil {
+					return contractSpan{}, err
+				}
+			}
+		default:
+			return contractSpan{from, int(dec.InputOffset())}, nil
+		}
+		if _, err := dec.Token(); err != nil { // the closing brace or bracket
+			return contractSpan{}, err
+		}
+		return contractSpan{from, int(dec.InputOffset())}, nil
+	}
+	if _, err := value(""); err != nil {
+		return nil, err
+	}
+	return steps, nil
+}
+
+// contractSpaced is v as one line of JSON in the layout cases.json is written
+// in by hand ({ "a": 1, "b": [true, null] }), with <, > and & as they are:
+// json.Marshal writes them as \u003c escapes, which the rev tokens of a
+// request body are not matched through.
+func contractSpaced(v any) string {
+	switch x := v.(type) {
+	case map[string]any:
+		if len(x) == 0 {
+			return "{}"
+		}
+		parts := make([]string, 0, len(x))
+		for _, k := range slices.Sorted(maps.Keys(x)) {
+			parts = append(parts, contractSpaced(k)+": "+contractSpaced(x[k]))
+		}
+		return "{ " + strings.Join(parts, ", ") + " }"
+	case []any:
+		parts := make([]string, len(x))
+		for i, item := range x {
+			parts[i] = contractSpaced(item)
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v) // a string, a number, a bool or nil always encodes
+	return strings.TrimSuffix(buf.String(), "\n")
+}
+
+// contractRewrite is file with the answer of every step that differs between
+// before (what the file holds) and after (what the gateway answered) written
+// in place, a response on one line. Every other byte is kept. It refuses, and
+// returns no file, when a changed answer has no key in the file to hold it or
+// when the result does not read back as after.
+func contractRewrite(file []byte, before, after contractCases) ([]byte, error) {
+	spans, err := contractAnswerSpans(file)
+	if err != nil {
+		return nil, err
+	}
+	decoded := func(raw json.RawMessage) any {
+		var v any
+		_ = json.Unmarshal(raw, &v) // nil for a step that writes no response
+		return v
+	}
+	type edit struct {
+		at   contractSpan
+		text string
+	}
+	var edits []edit
+	n := 0
+	for ci, cs := range before.Cases {
+		for si, was := range cs.Steps {
+			if n >= len(spans) {
+				return nil, errors.New("cases.json holds fewer steps than its cases list")
+			}
+			now, at := after.Cases[ci].Steps[si], spans[n]
+			n++
+			put := func(span contractSpan, key, text string) error {
+				if span.from == span.to {
+					return errors.New("case " + strconv.Quote(cs.Name) + ", step " + strconv.Itoa(si+1) +
+						": the answer changed and the step has no \"" + key + "\" key to hold it; add the key by hand")
+				}
+				edits = append(edits, edit{span, text})
+				return nil
+			}
+			if was.Status != now.Status {
+				if err := put(at.status, "status", strconv.Itoa(now.Status)); err != nil {
+					return nil, err
+				}
+			}
+			if got := decoded(now.Response); !reflect.DeepEqual(decoded(was.Response), got) {
+				if err := put(at.response, "response", contractSpaced(got)); err != nil {
+					return nil, err
+				}
+			}
+			if !maps.Equal(was.Headers, now.Headers) {
+				headers := map[string]any{}
+				for k, v := range now.Headers {
+					headers[k] = v
+				}
+				if err := put(at.headers, "headers", contractSpaced(headers)); err != nil {
+					return nil, err
+				}
+			}
+			if was.Upstream != nil && now.Upstream != nil && was.Upstream.URL != now.Upstream.URL {
+				if err := put(at.upstreamURL, "url", contractSpaced(now.Upstream.URL)); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+
+	// From the end of the file backwards, so an edit never moves a span still to be written.
+	slices.SortFunc(edits, func(a, b edit) int { return b.at.from - a.at.from })
+	out := slices.Clone(file)
+	for _, e := range edits {
+		out = slices.Concat(out[:e.at.from], []byte(e.text), out[e.at.to:])
+	}
+
+	var check contractCases
+	if err := json.Unmarshal(out, &check); err != nil {
+		return nil, err
+	}
+	for ci, cs := range after.Cases {
+		for si, now := range cs.Steps {
+			got, was := check.Cases[ci].Steps[si], before.Cases[ci].Steps[si]
+			sameURL := (got.Upstream == nil) == (now.Upstream == nil) && (got.Upstream == nil || got.Upstream.URL == now.Upstream.URL)
+			if got.Status != now.Status || !maps.Equal(got.Headers, now.Headers) || !sameURL ||
+				!reflect.DeepEqual(decoded(got.Response), decoded(now.Response)) || !bytes.Equal(got.Body, was.Body) {
+				return nil, errors.New("case " + strconv.Quote(cs.Name) + ", step " + strconv.Itoa(si+1) + ": the rewritten file does not read back as the new answer")
+			}
+		}
+	}
+	return out, nil
+}
+
+// -update rewrites the answers that changed and nothing else: the layout of
+// the file and the rev tokens of the request bodies stay as they are.
+func TestContract_UpdateRewritesOnlyChangedAnswers(t *testing.T) {
+	file := []byte(`{
+  "cases": [
+    {
+      "name": "one",
+      "steps": [
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "status": 1 }, "status": 200, "response": { "rev": "<rev>" } },
+        {
+          "method": "GET", "path": "/proxy/x", "status": 502,
+          "upstream": { "url": "https://old.example/x", "status": 500 },
+          "headers": { "Content-Type": "text/plain" },
+          "response": {
+            "error": "upstream",
+            "status": 500
+          }
+        },
+        { "method": "POST", "path": "/managed/logout", "status": 204, "response": null },
+        { "method": "GET", "path": "/managed/nothing", "status": 204 }
+      ]
+    }
+  ]
+}
+`)
+	read := func() contractCases {
+		var c contractCases
+		if err := json.Unmarshal(file, &c); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	before := read()
+
+	same, err := contractRewrite(file, before, read())
+	if err != nil || !bytes.Equal(same, file) {
+		t.Fatalf("no answer changed: want the file as it is, got %v\n%s", err, same)
+	}
+
+	after := read()
+	s := &after.Cases[0].Steps[1]
+	s.Status = 404
+	s.Response, _ = json.Marshal(map[string]any{"none": map[string]any{}, "items": []any{"<a>", 1, true, nil}, "error": "not_found"})
+	s.Headers["Content-Type"] = "application/json"
+	s.Upstream.URL = "https://new.example/x?a=1&b=2"
+	got, err := contractRewrite(file, before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.NewReplacer(
+		`"status": 502`, `"status": 404`,
+		`https://old.example/x`, `https://new.example/x?a=1&b=2`,
+		`"text/plain"`, `"application/json"`,
+		"{\n            \"error\": \"upstream\",\n            \"status\": 500\n          }", `{ "error": "not_found", "items": ["<a>", 1, true, null], "none": {} }`,
+	).Replace(string(file))
+	if string(got) != want {
+		t.Errorf("want\n%s\ngot\n%s", want, got)
+	}
+
+	keyless := read()
+	keyless.Cases[0].Steps[3].Response = json.RawMessage(`{"error":"not_found"}`)
+	if out, err := contractRewrite(file, before, keyless); err == nil || out != nil || !strings.Contains(err.Error(), `no "response" key`) {
+		t.Errorf("a changed answer with no key to hold it: want a refusal and no file, got %v\n%s", err, out)
 	}
 }
 
