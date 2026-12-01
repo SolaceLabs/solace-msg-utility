@@ -51,7 +51,7 @@ jobs:
           aws-region: us-east-1
 
       - name: Update solace-cloud-manifest
-        uses: SolaceDev/solace-public-workflows/.github/actions/cicd-helper@909976cbbc3a66a8d0215914e84df1ea12ffc499 # main
+        uses: SolaceDev/solace-public-workflows/.github/actions/cicd-helper@86109e4776dd72fc5ad74610deccc481ec752111 # main
         with:
           rc_step: add_item_from_json_to_dynamodb_table
           ddb_table_name: solace-cloud-manifest
