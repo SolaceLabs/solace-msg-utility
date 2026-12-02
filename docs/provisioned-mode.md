@@ -100,7 +100,7 @@ Then open the admin console at `https://<host>:9443/solAdmin` to add brokers and
 
 **Without the password file**, or with a password outside 12 to 128 characters, the gateway generates a password for `admin` and prints it **once** in its log (`docker compose logs gateway`); a rejected password is named by its variable in a warning, never shown. A generated password must be changed at the first sign-in, and nothing else works until it is. Lost it before signing in? Delete `users.yaml` and restart.
 
-**Using `docker run` instead:** set `SMU_CONN_MODES=provisioned`, and mount a host directory at `/backup` (prepared as in step 2) so scheduled backups outlive the container. Without that mount they are written inside the container and the Backup & Restore page still looks healthy, but recreating the container (an upgrade) deletes them. The users and connections stay with the container too: before replacing it, export a backup and import it into the new one. The compose file keeps both across upgrades.
+**Using `docker run` instead:** set `SMU_CONN_MODES=provisioned`, and mount a host directory at `/backup` (prepared as in step 2) so scheduled backups outlive the container. Without that mount they are written inside the container and the Backup & Restore page still looks healthy, but recreating the container (an upgrade) deletes them. Mount a named volume at `/data` too, as below: it keeps the users, the connections, the settings, the store key and the audit trail across a restart, an upgrade and a new container. Without it they go with the container, and the next one starts with a new `admin` and nothing else. The compose file keeps both.
 
 ```bash
 docker run -d -p 9443:9443 \
@@ -108,9 +108,12 @@ docker run -d -p 9443:9443 \
   -e SMU_ADMIN_PASSWORD_FILE=/run/secrets/admin-password \
   -v "$PWD/admin-password:/run/secrets/admin-password:ro" \
   -v "$PWD/backup:/backup" \
+  -v solace-data:/data \
   -v solace-tls:/tls \
   ghcr.io/solacelabs/solace-msg-utility:4.0.0
 ```
+
+**On Kubernetes:** run one pod with three PersistentVolumeClaims, for `/data`, `/tls` and `/backup`, and the first administrator's password in a Secret mounted at `/run/secrets`. The manifest is in [Kubernetes](deployment.md#kubernetes).
 
 ---
 

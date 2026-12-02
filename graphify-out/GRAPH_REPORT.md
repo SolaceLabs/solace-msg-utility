@@ -1,7 +1,7 @@
 # Graph Report - smu-dirty  (2026-12-02)
 
 ## Corpus Check
-- 437 files · ~826,043 words
+- 437 files · ~826,928 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 7, .dockerignore 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `97fd09d5`
+- Built from commit: `3505f187`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -259,16 +259,16 @@
 10. `required()` - 65 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `A lost phone` --references--> `key()`  [INFERRED]
+  docs/provisioned-mode.md → src/mock-broker/broker/store.ts
 - `What applies at once` --references--> `standardRoots`  [INFERRED]
   docs/provisioned-mode.md → go-web-proxy/tls.go
 - `Stored files and recovery` --references--> `txn`  [INFERRED]
   docs/provisioned-mode.md → go-web-proxy/writer.go
-- `A chapter` --references--> `chapterMarkdown()`  [INFERRED]
-  docs/developer-guide.md → scripts/manual-to-md.mjs
-- `Defensive-guard tests` --references--> `required()`  [INFERRED]
-  docs/testing.md → src/core/dom.ts
-- `v8 ignore policy` --references--> `required()`  [INFERRED]
-  docs/testing.md → src/core/dom.ts
+- `AppContext (Dependency Injection)` --references--> `AppContext`  [INFERRED]
+  docs/developer-guide.md → src/core/types.ts
+- `File Organization` --references--> `AppContext`  [INFERRED]
+  docs/developer-guide.md → src/core/types.ts
 
 ## Import Cycles
 - None detected.
@@ -1052,23 +1052,23 @@ Nodes (3): Security model, What it does not enforce, What the gateway enforces
   tests/core/dom.test.ts · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **102 isolated node(s):** `github.com/solace/go-web-proxy`, `RFC-2606`, `NO_COLOR`, `APP_VERSION`, `RFC-5280` (+97 more)
+- **102 isolated node(s):** `github.com/solace/go-web-proxy`, `moduleFiles`, `code:ts (for await (const page of createSempDiscovery(sempCtx).fetchV)`, `RFC-3339`, `DEBUG` (+97 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1912 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **41 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `session.ts`, `createManagedPanel`, `state.js`, `panel.ts`, `queue-monitor/module.ts`, `prefs.ts`, `managed-panel.ts`, `vite.config.ts`, `gateway/index.ts`, `devDependencies`, `queue-source.ts`, `queue-copy/ui-events.ts`, `backup.ts`, `backup/module.test.ts`, `file-kind.ts`, `createGateway`, `utils.ts`, `boot.managed.ts`, `user-management/module.test.ts`, `backup/service.ts`, `queue-monitor/service.ts`, `connections/module.ts`, `router.ts`, `required`, `poller.test.ts`, `tls-certificates/module.test.ts`, `gateway-settings/module.test.ts`, `tls.ts`, `message.ts`, `detail.test.ts`, `service-verify.ts`, `user-management/service.ts`, `tls-certificates/service.ts`, `detail.ts`, `broker-hosts.test.ts`, `connection-management/service.ts`, `createQueuePicker`, `gateway-settings/service.ts`, `queue-copy/module.ts`, `contract.test.ts`, `seed.ts`, `throttle.ts`, `package.json`, `required`, `dest-provisioned.test.ts`, `managed-semp-filter.ts`, `notification-center/index.ts`, `managed-panel.test.ts`, `showToast`, `demo-flow.test.ts`, `routes.test.ts`, `mock-broker/fixtures.ts`, `queue-monitor/service.test.ts`?**
-  _High betweenness centrality (0.117) - this node is a cross-community bridge._
+- **Why does `writer` connect `backup.go` to `fileutil.go`, `log/slog.Logger`, `net/http.ResponseWriter`, `writer_test.go`, `developer-guide.md`, `checksums`, `access.go`, `context.Context`, `settingsFile`, `store`, `fileutil_test.go`, `testing.T`?**
+  _High betweenness centrality (0.081) - this node is a cross-community bridge._
 - **Are the 122 inferred relationships involving `newManagedEnv()` (e.g. with `Writing to the store` and `TestBackupAPI_ActionsAreAudited()`) actually correct?**
   _`newManagedEnv()` has 122 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `github.com/solace/go-web-proxy`, `RFC-2606`, `NO_COLOR` to the rest of the system?**
+- **What connects `github.com/solace/go-web-proxy`, `moduleFiles`, `code:ts (for await (const page of createSempDiscovery(sempCtx).fetchV)` to the rest of the system?**
   _102 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `session.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.06560283687943262 - nodes in this community are weakly interconnected._
-- **Why does `writer` connect `backup.go` to `fileutil.go`, `log/slog.Logger`, `net/http.ResponseWriter`, `developer-guide.md`, `context.Context`, `writer_test.go`, `checksums`, `access.go`, `settingsFile`, `store`, `fileutil_test.go`, `testing.T`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+- **Why does `User Guide` connect `developer-guide.md` to `Queue Browser`, `Provisioned connections`, `User Guide`, `Connections`, `Gateway Settings`, `Administration`, `Backup & Restore`, `Queue Copy`, `User Guide`, `Certificates`, `User Mgmt.`?**
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
 - **Are the 114 inferred relationships involving `expect()` (e.g. with `expectRev()` and `expectStale()`) actually correct?**
   _`expect()` has 114 INFERRED edges - model-reasoned connections that need verification._
 

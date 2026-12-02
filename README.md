@@ -53,7 +53,7 @@ Take `index.html` from the latest [GitHub Release](https://github.com/SolaceLabs
 The image includes the Solace JavaScript API and JSZip, so you need no other files. To try the newest release:
 
 ```bash
-docker run --rm -p 9443:9443 -v solace-tls:/tls \
+docker run --rm -p 9443:9443 -v solace-data:/data -v solace-tls:/tls \
   ghcr.io/solacelabs/solace-msg-utility:latest
 ```
 

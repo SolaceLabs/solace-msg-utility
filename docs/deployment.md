@@ -17,6 +17,7 @@ For operators who run the prebuilt app: on a web server, on GitHub Pages, or fro
   - [Quick start](#quick-start)
   - [Image and tags](#image-and-tags)
   - [Mounts](#mounts)
+  - [Kubernetes](#kubernetes)
   - [TLS and trusted CAs](#tls-and-trusted-cas)
   - [Trusting the host's CA store](#trusting-the-hosts-ca-store)
   - [Settings](#settings)
@@ -135,6 +136,7 @@ Or with `docker run`:
 
 ```bash
 docker run --rm -p 9443:9443 \
+  -v solace-data:/data \
   -v solace-tls:/tls \
   ghcr.io/solacelabs/solace-msg-utility:4.0.0
 ```
@@ -153,7 +155,7 @@ The image is built `FROM scratch` and runs as UID `65532`. It holds:
 | --- | --- |
 | `/gateway` | The version-stamped gateway binary, the entrypoint, listening on `:9443`. |
 | `/tls` | The certificate, key and trusted CAs; see [Mounts](#mounts). |
-| `/data` | `config.yaml` in every mode. In Provisioned mode also the encrypted `users.yaml`, `connections.yaml` and `backup.yaml`, `store.key`, and the audit trail `audit.log` with its rotated `audit.log.1` to `.50`. The compose files mount a named volume here; a `docker run` without one keeps it inside the container, and the next container seeds `config.yaml` from the environment again. |
+| `/data` | `config.yaml` in every mode. In Provisioned mode also the encrypted `users.yaml`, `connections.yaml` and `backup.yaml`, `store.key`, and the audit trail `audit.log` with its rotated `audit.log.1` to `.50`. Mount a volume here; see [Mounts](#mounts). |
 | `/backup` | Provisioned mode: the scheduled backups. |
 | `/etc/ssl/certs/ca-certificates.crt` | The standard root CAs, read-only; see [TLS and trusted CAs](#tls-and-trusted-cas). |
 | `/SolaceMsgUtility` | The bundles the gateway serves (`index.html`, `provisioned.html`, `solAdmin.html`), `solclient.js`, `jszip.min.js` and the licences under `licenses/`. |
@@ -164,11 +166,151 @@ Which bundle is served at `/`: `index.html` in Gateway mode, `provisioned.html` 
 
 | Path | What |
 | --- | --- |
+| `/data` | The gateway's settings, `config.yaml`, and in Provisioned mode the users, the connections, the backup schedule, the store key that opens them, and the audit trail. Mount a named volume here, as the compose files do (`-v solace-data:/data` with `docker run`), so they survive a restart, an upgrade and a new container. Without one they live in the container: removing it (`docker run --rm`, an upgrade, a pod moved to another node) deletes them, and Provisioned mode starts again with no users or connections and a new `admin`. Give each gateway its own volume: two gateways must never share one. 1 GiB is enough; the audit trail takes up to about 510 MB of it. |
 | `/tls` | `tls.crt` and `tls.key`, the gateway's own certificate, and `trust/`, the CAs it trusts for broker connections. Mount it writable and an administrator can replace the certificate and add or delete CA files from the admin console (Provisioned mode); mount it read-only and the console only shows them. See [TLS and trusted CAs](#tls-and-trusted-cas). |
 | `/etc/ssl/certs/ca-certificates.crt` | Optional, read-only: the host's CA bundle, in place of the standard root CAs the image carries. See [Trusting the host's CA store](#trusting-the-hosts-ca-store). |
 | `/backup` | Provisioned mode only: the scheduled backups, each encrypted with its own passphrase. Mount a host directory owned by UID `65532` to keep them; see [Back up and restore](provisioned-mode.md#back-up-and-restore). |
 
 Use named volumes: they take the image's UID `65532` ownership. A bind-mounted directory must already be owned by UID `65532`, or hold its files ready so the gateway never needs to write.
+
+### Kubernetes
+
+Run the gateway as one pod with its volumes on PersistentVolumeClaims, so its data survives a restart, a redeploy and a move to another node. The example below runs Provisioned mode; for Gateway mode, leave out the lines marked Provisioned mode only.
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: solace-msg-utility-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: solace-msg-utility-tls
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Provisioned mode only: the scheduled backups. Where you can, give this claim
+# another storage class or snapshot policy than the data claim.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: solace-msg-utility-backup
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: solace-msg-utility
+spec:
+  replicas: 1                # one gateway per data volume
+  strategy:
+    type: Recreate           # the old pod lets go of the volumes before the new one starts
+  selector:
+    matchLabels:
+      app: solace-msg-utility
+  template:
+    metadata:
+      labels:
+        app: solace-msg-utility
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532       # makes the volumes writable for the gateway's user
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: ghcr.io/solacelabs/solace-msg-utility:4.0.0
+          ports:
+            - containerPort: 9443
+          env:
+            - name: LOG_LEVEL
+              value: warn
+            # Provisioned mode only: the next two.
+            - name: SMU_CONN_MODES
+              value: provisioned
+            - name: SMU_ADMIN_PASSWORD_FILE
+              value: /run/secrets/admin-password
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /hosted
+              port: 9443
+              scheme: HTTPS
+          livenessProbe:
+            httpGet:
+              path: /hosted
+              port: 9443
+              scheme: HTTPS
+            periodSeconds: 30
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tls
+              mountPath: /tls
+            # Provisioned mode only: the next two.
+            - name: backup
+              mountPath: /backup
+            - name: admin-password
+              mountPath: /run/secrets
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: solace-msg-utility-data
+        - name: tls
+          persistentVolumeClaim:
+            claimName: solace-msg-utility-tls
+        # Provisioned mode only: the next two.
+        - name: backup
+          persistentVolumeClaim:
+            claimName: solace-msg-utility-backup
+        - name: admin-password
+          secret:
+            secretName: solace-msg-utility-admin
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: solace-msg-utility
+spec:
+  selector:
+    app: solace-msg-utility
+  ports:
+    - port: 9443
+      targetPort: 9443
+```
+
+- **The first administrator's password** (Provisioned mode): put it in a file as in [Start it](provisioned-mode.md#start-it), then make the Secret from it before you apply the manifest: `kubectl create secret generic solace-msg-utility-admin --from-file=admin-password=./admin-password`.
+- **One pod per volume.** Keep `replicas: 1` and `strategy: Recreate`: nothing stops two gateways writing one `/data`, and a rolling update would run two for a while. Where your storage offers `ReadWriteOncePod`, use it in place of `ReadWriteOnce` and the cluster refuses a second pod too.
+- **The probes** read `/hosted`, which answers `200` while the gateway serves the app. The kubelet does not check the certificate. In Provisioned mode, if you set a client access list, allow the nodes' addresses, as for any prober.
+- **Your own certificate:** the `tls` claim starts empty, and the gateway makes its 7-day bootstrap certificate there (see [TLS and trusted CAs](#tls-and-trusted-cas)); in Provisioned mode an administrator replaces it on the Certificates page. To manage it in Kubernetes instead, mount a `kubernetes.io/tls` Secret at `/tls`, read-only, in place of the claim: its keys are `tls.crt` and `tls.key`, the names the gateway reads, and the Certificates page then shows it with its actions off. For broker CAs from a private CA, mount a ConfigMap of PEM files (each key ending in `.crt` or `.pem`) at another path and point `SMU_SSL_TRUSTDIR` at it. The gateway reads them at start, so a renewed Secret takes a pod restart.
+- **Exposing it:** the gateway serves HTTPS itself. An ingress in front must connect to it over HTTPS (or pass TLS through) and allow WebSocket upgrades; see **Behind a reverse proxy** in [In production](#in-production). To keep browsers' addresses for the access list and the sign-in limits, see [Client addresses behind Docker and proxies](#client-addresses-behind-docker-and-proxies).
+- **Upgrading:** change the image tag and apply. The pod is replaced and the claims carry the data over.
 
 ### TLS and trusted CAs
 
@@ -199,6 +341,7 @@ With `docker run`, use `--mount`: it stops with an error when the host file does
 
 ```bash
 docker run --rm -p 9443:9443 \
+  -v solace-data:/data \
   -v solace-tls:/tls \
   --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/etc/ssl/certs/ca-certificates.crt,readonly \
   ghcr.io/solacelabs/solace-msg-utility:4.0.0
@@ -269,6 +412,7 @@ The gateway passes that address on to the brokers. Every SEMP request and messag
 - **A reverse proxy** (nginx, Traefik, a load balancer): list its address, or its network, under Trusted reverse proxies on Gateway Settings (`access.trustedProxies`), and have it set `X-Forwarded-For`. Never list a range browsers can connect from: a listed address can claim to be any client.
 - **Docker's port forwarding:** depending on how the port is published, the container may see one address for every client. Docker Desktop (Mac, Windows), rootless Docker with its builtin port driver, and Docker's userland proxy (`docker-proxy`, which carries connections to `localhost` on the host, and every connection when Docker does not manage the host's firewall rules) hand the gateway each connection from their own address, such as the bridge gateway `172.17.0.1`. A Linux host where Docker forwards the port through its firewall rules keeps the browsers' addresses, and so does `--network host`. Do not list that address in `access.trustedProxies` to work around it: no `X-Forwarded-For` comes through these, so nothing changes, and anything else on that network could then claim to be any client.
 - **Podman:** how it publishes a port decides it, as with Docker. Rootful Podman forwards through netavark's firewall rules and keeps the browsers' addresses. Rootless Podman on a bridge network, which is what the compose files create, shows one address for every client: its `rootlessport` forwarder relays each connection, so the gateway sees the forwarder's address. Rootless Podman with `--network pasta` keeps the addresses of connections that come from other machines, and `--network host` keeps them too. As with Docker, listing the forwarder's address in `access.trustedProxies` changes nothing, because no `X-Forwarded-For` comes through it. For a deployment that cannot keep the addresses, turn off `login.perClient` (see [Sessions and sign-in](provisioned-mode.md#sessions-and-sign-in)), so one user's failed sign-ins do not slow everyone down.
+- **Kubernetes:** a Service with the default `externalTrafficPolicy: Cluster` may hand the gateway a node's address in place of the browser's. Set `externalTrafficPolicy: Local` on a `LoadBalancer` or `NodePort` Service to keep the browsers' addresses. Behind an ingress controller, list its pods' addresses or network under Trusted reverse proxies, and have it set `X-Forwarded-For`.
 - **How to check:** in Provisioned mode the admin console's Gateway Settings page, under Access, shows one line: "Your address as the gateway sees it: <ip>" (the page reads it from `GET /managed/client`). It ends in one of three ways. `(the TCP peer)`: the gateway took the connection's own address. `(from X-Forwarded-For, sent by the trusted proxy <peer>)`: a proxy listed in `access.trustedProxies` decided it. `unknown`: the connection came from <peer> and its X-Forwarded-For header could not be read. If the line shows a proxy's or Docker's address (for example the bridge gateway 172.17.0.1) instead of your own, every user looks like that address. Behind a reverse proxy: list the proxy in `access.trustedProxies` (Gateway Settings, Trusted reverse proxies) and have it pass `X-Forwarded-For`, then reload the page; the line should now show your address and the proxy as the sender. Behind Docker's port forwarding no header comes through, so listing the address does not help: publish the port so Docker or Podman keeps the client address (see above). With `LOG_LEVEL=info` each request line names the client, and when the last 50 sign-ins all came from one private address the gateway logs a warning that says so.
 
 ### Logs
@@ -392,5 +536,5 @@ Connection profiles are stored in the browser's `localStorage`. They persist acr
   SMU_VERSION=4.0.1 docker compose -f docker/compose.gateway.yaml up -d
   ```
 
-  Pin a full version (`:4.0.0`) in production rather than `:4.0`, `:4` or `:latest`. Provisioned mode uses the same tags. A restart signs every Provisioned user out. Before you update a deployment that carries older variable or key names, check [Variables and keys the gateway refuses or ignores](#variables-and-keys-the-gateway-refuses-or-ignores). A container with no `SMU_HOSTED` connects to brokers for the browsers, so put your brokers' CAs in `/tls/trust/` first, or set `SMU_HOSTED=false` to serve the files only.
+  The volumes carry `/data` and `/tls` into the new container; with `docker run`, start the new one with the same `-v` options. On Kubernetes, change the image tag (see [Kubernetes](#kubernetes)). Pin a full version (`:4.0.0`) in production rather than `:4.0`, `:4` or `:latest`. Provisioned mode uses the same tags. A restart signs every Provisioned user out. Before you update a deployment that carries older variable or key names, check [Variables and keys the gateway refuses or ignores](#variables-and-keys-the-gateway-refuses-or-ignores). A container with no `SMU_HOSTED` connects to brokers for the browsers, so put your brokers' CAs in `/tls/trust/` first, or set `SMU_HOSTED=false` to serve the files only.
 - **Self-host:** download the new `index.html` from the latest [GitHub Release](https://github.com/SolaceLabs/solace-msg-utility/releases) and replace the file on your server; `SHA256SUMS.txt` on the same Release verifies it. `solclient.js` and `jszip.min.js` come from the `dist` branch and need updating only if you want a newer version of those libraries.
