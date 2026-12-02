@@ -138,11 +138,19 @@
     cursor: pointer;
 }
 
-/* The whole head sticks, so the group, heading and filter rows stay together. */
+/* The whole head sticks, so the group, heading and filter rows stay together. A column's width comes from
+ * its <col>, never from what its cells hold, so a long name wraps and its row grows taller. */
 .qmon-table {
+    table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
 }
+
+/* Queue has no width: it takes what the others leave. The table's least width, set in code from the
+ * columns shown (tableMinWidthRem in table.ts holds the same figures), keeps it readable. */
+.qmon-col-vpn { width: 7.5rem; }
+.qmon-col-num { width: 7.25rem; }
+.qmon-col-flag { width: 6.5rem; }
 
 .qmon-table thead {
     position: sticky;
@@ -151,10 +159,18 @@
 }
 
 .qmon-table th,
-.qmon-table td { white-space: nowrap; }
+.qmon-table td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.qmon-table td {
+    padding: 0.35rem 0.6rem;
+    vertical-align: top;
+}
 
 .qmon-group-row th {
-    padding: 0.4rem 1rem 0;
+    padding: 0.4rem 0.6rem 0;
     border-bottom: none;
     font-size: 0.68rem;
     letter-spacing: 0.06em;
@@ -163,13 +179,19 @@
 
 .qmon-group-row th + th { border-left: 1px solid var(--border-color); }
 
-.qmon-table th.qmon-heading { padding: 0.35rem 0.4rem 0.6rem; }
+.qmon-table th.qmon-heading {
+    padding: 0.35rem 0.3rem 0.6rem;
+    vertical-align: bottom;
+}
 
 .qmon-sort {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.25rem 0.6rem;
+    gap: 0.2rem;
+    padding: 0.25rem 0.3rem;
+    max-width: 100%;
+    text-align: inherit;
+    white-space: normal;
     border: none;
     border-radius: 4px;
     background: transparent;
@@ -187,6 +209,9 @@
 }
 
 .qmon-sort svg {
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
     opacity: 0.25;
     transition: transform 0.15s;
 }
@@ -200,12 +225,13 @@ th[aria-sort='descending'] .qmon-sort svg { opacity: 1; }
 .qmon-table th.qmon-num { text-align: right; }
 
 .qmon-filter-row th {
-    padding: 0 0.4rem 0.5rem;
+    padding: 0 0.3rem 0.5rem;
     text-transform: none;
 }
 
 .qmon-filter-row .form-control {
-    min-width: 5.75rem;
+    width: 100%;
+    min-width: 0;
     padding: 0.25rem 0.5rem;
     font-size: 0.8rem;
     font-weight: 400;
@@ -242,7 +268,6 @@ th[aria-sort='descending'] .qmon-sort svg { opacity: 1; }
     padding: 1.5rem 1rem;
     text-align: center;
     color: var(--text-secondary);
-    white-space: normal;
 }
 
 /* A queue's name in the table: a button that reads as a link. */
@@ -254,6 +279,9 @@ th[aria-sort='descending'] .qmon-sort svg { opacity: 1; }
     font-weight: 600;
     color: var(--accent-secondary);
     text-align: left;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
     cursor: pointer;
 }
 

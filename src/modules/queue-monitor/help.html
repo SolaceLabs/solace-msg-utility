@@ -3,10 +3,11 @@
     <p class="manual-lead">Watch every queue on the broker in one table, and open any queue to see its message rates, consumers, topic subscriptions and settings. The page reads the broker again by itself.</p>
     <p>Queue Monitor needs the <strong>SEMP connection</strong> from the Connections page. Until SEMP is connected, the page shows <strong>Connection Required</strong> in place of everything below.</p>
     <p>The table holds one row for each queue. Its columns are the spool (<strong>Messages</strong>, <strong>Spool usage</strong> and <strong>Highest usage</strong>) and the consumers (<strong>Consumers</strong>, <strong>Incoming</strong> and <strong>Outgoing</strong>). If you signed in to a gateway, the page reads only the Message VPNs provisioned for you, and shows only the queues your access covers.</p>
+    <p>Each column keeps its width. A long VPN or queue name wraps onto further lines and its row grows taller. If the window is too narrow for the columns you chose, the table scrolls sideways.</p>
 
     <h3>The page at a glance</h3>
     <figure class="manual-figure">
-        <img src="help/page.svg" width="760" height="358" alt="The Queue Monitor page: a toolbar with a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings, a filter row and four queues whose names are links, one number marked as risen on an amber tint and one as fallen on a teal tint.">
+        <img src="help/page.svg" width="760" height="372" alt="The Queue Monitor page: a toolbar with a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings, a filter row and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.">
         <figcaption>Queue Monitor, reading the queues of the <code>prod</code> and <code>test</code> VPNs whose names start with <code>orders</code> or <code>billing</code>.</figcaption>
     </figure>
     <ol class="manual-callouts">

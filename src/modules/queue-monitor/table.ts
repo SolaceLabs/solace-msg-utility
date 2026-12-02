@@ -1,6 +1,6 @@
 /**
  * Pure pieces of the Queue Monitor table: the column set, sorting, the
- * filter row, the change marks and the HTML strings. No DOM access; the
+ * filter row, the column widths, the change marks and the HTML strings. No DOM access; the
  * module puts the strings where they belong.
  */
 import { escapeHtml, formatBytes } from '../../core/utils';
@@ -177,6 +177,28 @@ function filterCell(col: ColumnDef, text: string): string {
         return `<select class="form-control" data-filter="${col.id}" aria-label="${label}">${option('', 'Any')}${option('on', 'On')}${option('off', 'Off')}</select>`;
     }
     return '';
+}
+
+/**
+ * The width of each kind of column, in rem. `styles.css` gives the same figures to the `.qmon-col-*`
+ * classes, except Queue: it has no width there and takes what the others leave, so its figure here is
+ * the least it is left with.
+ */
+const WIDTH_REM = { vpn: 7.5, queue: 6, num: 7.25, flag: 6.5 } as const;
+
+function widthKey(col: ColumnDef): keyof typeof WIDTH_REM {
+    if (col.id === 'vpn' || col.id === 'queue') return col.id;
+    return col.kind === 'flag' ? 'flag' : 'num';
+}
+
+/** One `<col>` per column. Its class carries the width, so no cell's text can change it. */
+export function colsHtml(columns: readonly ColumnDef[]): string {
+    return columns.map(c => `<col class="qmon-col-${widthKey(c)}">`).join('');
+}
+
+/** The least width, in rem, of a table that holds these columns; a narrower frame scrolls sideways. */
+export function tableMinWidthRem(columns: readonly ColumnDef[]): number {
+    return columns.reduce((sum, c) => sum + WIDTH_REM[widthKey(c)], 0);
 }
 
 /** The three header rows: column groups, sortable headings and the filter row. */

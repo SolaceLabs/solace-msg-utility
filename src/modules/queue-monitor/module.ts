@@ -17,7 +17,7 @@ import { createQueueDetail } from './detail';
 import { rowKey, type QueueRow } from './parse';
 import {
     COLUMNS, CHOOSABLE_COLUMNS, DEFAULT_COLUMNS, DEFAULT_SORT,
-    bodyHtml, diffRows, filterRows, headHtml, nextSort, numberFilter, sortRows, visibleColumns,
+    bodyHtml, colsHtml, diffRows, filterRows, headHtml, nextSort, numberFilter, sortRows, tableMinWidthRem, visibleColumns,
     type ColumnKind, type RowDeltas, type SortState,
 } from './table';
 import { required, setError } from '../../core/dom';
@@ -88,6 +88,8 @@ export const QueueMonitorModule = {
         const inName = required<HTMLInputElement>(container, '#qmon-name');
         const elNameProblem = required<HTMLElement>(container, '#qmon-name-problem');
         const elWarning = required<HTMLElement>(container, '#qmon-warning');
+        const table = required<HTMLTableElement>(container, '#qmon-table');
+        const elCols = required<HTMLElement>(container, '#qmon-cols');
         const thead = required<HTMLElement>(container, '#qmon-head');
         const tbody = required<HTMLElement>(container, '#qmon-body');
 
@@ -159,9 +161,13 @@ export const QueueMonitorModule = {
             });
         }
 
-        // Rendered when the columns change, not on every poll, so a filter box keeps its focus.
+        // Rendered when the columns change, not on every poll, so a filter box keeps its focus. The column
+        // widths and the table's least width follow the columns shown.
         function renderHead(): void {
-            thead.innerHTML = headHtml(visibleColumns(chosen), filters);
+            const columns = visibleColumns(chosen);
+            elCols.innerHTML = colsHtml(columns);
+            table.style.minWidth = `${tableMinWidthRem(columns)}rem`;
+            thead.innerHTML = headHtml(columns, filters);
             markSort();
         }
 

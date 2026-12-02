@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
     COLUMNS, DEFAULT_COLUMNS, CHOOSABLE_COLUMNS, DEFAULT_SORT, MAX_RENDERED_ROWS,
-    visibleColumns, nextSort, sortRows, numberFilter, filterRows, diffRows, headHtml, bodyHtml, changeMark, formatCount,
+    visibleColumns, nextSort, sortRows, numberFilter, filterRows, diffRows, headHtml, colsHtml, tableMinWidthRem, bodyHtml, changeMark, formatCount,
     type RowDeltas,
 } from '../../../src/modules/queue-monitor/table';
 import { rowKey, type QueueRow } from '../../../src/modules/queue-monitor/parse';
 import { makeRow } from './fixtures';
+import { readSource } from '../../helpers/sources';
 
 const DEFAULTS = new Set(DEFAULT_COLUMNS);
 
@@ -305,6 +306,54 @@ describe('queue-monitor/table', () => {
             const row = headTable(headHtml(columns, { msgs: '"><b>' })).querySelector('tr.qmon-filter-row')!;
             expect(row.querySelector('b')).toBeNull();
             expect(row.querySelector<HTMLInputElement>('input[data-filter="msgs"]')!.value).toBe('"><b>');
+        });
+    });
+
+    describe('colsHtml', () => {
+        const classes = (html: string): (string | null)[] => {
+            const t = document.createElement('table');
+            t.innerHTML = `<colgroup>${html}</colgroup>`;
+            return [...t.querySelectorAll('col')].map(c => c.getAttribute('class'));
+        };
+
+        it('gives each shown column one col, in column order, with the class of its kind', () => {
+            expect(classes(colsHtml(visibleColumns(DEFAULTS)))).toEqual([
+                'qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-flag', 'qmon-col-flag',
+            ]);
+        });
+
+        it('gives a reduced set only the cols of its columns', () => {
+            expect(classes(colsHtml(visibleColumns(new Set(['usage', 'egress']))))).toEqual([
+                'qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-flag',
+            ]);
+        });
+    });
+
+    describe('tableMinWidthRem', () => {
+        it('adds up the widths of every column shown', () => {
+            expect(tableMinWidthRem(visibleColumns(DEFAULTS))).toBe(55.5);
+        });
+
+        it('is the two fixed columns alone when no other is chosen', () => {
+            expect(tableMinWidthRem(visibleColumns(new Set()))).toBe(13.5);
+        });
+
+        it('adds up a reduced set by kind', () => {
+            // VPN 7.5 + Queue 6 + Messages 7.25 + Incoming 6.5
+            expect(tableMinWidthRem(visibleColumns(new Set(['msgs', 'ingress'])))).toBe(27.25);
+        });
+
+        it('is worked out from the widths the stylesheet gives the columns', () => {
+            const css = readSource('src/modules/queue-monitor/styles.css');
+            const widthOf = (key: string): number => {
+                const m = css.match(new RegExp(`\\.qmon-col-${key}\\s*\\{\\s*width:\\s*([\\d.]+)rem;`));
+                return Number(m?.[1]);
+            };
+            const column = (id: string) => COLUMNS.filter(c => c.id === id);
+            expect(widthOf('vpn')).toBe(tableMinWidthRem(column('vpn')));
+            expect(widthOf('num')).toBe(tableMinWidthRem(column('msgs')));
+            expect(widthOf('flag')).toBe(tableMinWidthRem(column('ingress')));
+            expect(css).not.toMatch(/\.qmon-col-queue\s*\{/);
         });
     });
 

@@ -715,6 +715,23 @@ describe('QueueMonitorModule columns', () => {
         expect(svc.pollTarget).toHaveBeenCalledTimes(1);
     });
 
+    it('gives each shown column a width of its own and the table a least width to match', async () => {
+        const { container } = await start();
+        const cols = (): (string | null)[] => [...container.querySelectorAll('#qmon-cols col')].map(c => c.getAttribute('class'));
+        const table = el<HTMLTableElement>(container, '#qmon-table');
+        const usual = ['qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-flag', 'qmon-col-flag'];
+        expect(cols()).toEqual(usual);
+        expect(table.style.minWidth).toBe('55.5rem');
+
+        tickColumn(container, 'binds', false);
+        expect(cols()).toEqual(['qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-flag', 'qmon-col-flag']);
+        expect(table.style.minWidth).toBe('48.25rem');
+
+        el(container, '#btn-qmon-columns-reset').click();
+        expect(cols()).toEqual(usual);
+        expect(table.style.minWidth).toBe('55.5rem');
+    });
+
     it('restores the saved choice in a new install', async () => {
         const first = await start();
         tickColumn(first.container, 'binds', false);

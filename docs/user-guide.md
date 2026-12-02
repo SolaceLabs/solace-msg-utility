@@ -997,9 +997,11 @@ Queue Monitor needs the **SEMP connection** from the Connections page. Until SEM
 
 The table holds one row for each queue. Its columns are the spool (**Messages**, **Spool usage** and **Highest usage**) and the consumers (**Consumers**, **Incoming** and **Outgoing**). If you signed in to a gateway, the page reads only the Message VPNs provisioned for you, and shows only the queues your access covers.
 
+Each column keeps its width. A long VPN or queue name wraps onto further lines and its row grows taller. If the window is too narrow for the columns you chose, the table scrolls sideways.
+
 ### The page at a glance
 
-![The Queue Monitor page: a toolbar with a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings, a filter row and four queues whose names are links, one number marked as risen on an amber tint and one as fallen on a teal tint.](../src/modules/queue-monitor/help/page.svg)
+![The Queue Monitor page: a toolbar with a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings, a filter row and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.](../src/modules/queue-monitor/help/page.svg)
 
 *Figure 1. Queue Monitor, reading the queues of the `prod` and `test` VPNs whose names start with `orders` or `billing`.*
 
