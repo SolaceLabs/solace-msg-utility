@@ -498,14 +498,23 @@ A library for creating ZIP files in the browser, used by the Queue Browser's dow
 
 ## Network Requirements
 
-The application makes the following network connections from the user's browser:
+Which connections the app makes depends on the mode. The figure shows them with the broker's usual TLS ports; your broker's ports may differ.
 
-| Connection | Protocol | Default Ports | Purpose |
-| --- | --- | --- | --- |
-| Solace Client | WebSocket (`ws://` or `wss://`) | 8008 (ws), 1443 (wss) | Message operations |
-| SEMP API | HTTP/HTTPS | 8080 (http), 1943 (https) | Management operations |
+![Network connections in each mode. Standalone: the browser loads the page from a web server, then connects straight to the broker for SEMP on 1943 and messaging on 1443. Gateway and Provisioned: the browser connects only to the gateway, on the port published for its 9443, and the gateway connects to the broker for SEMP on 1943 and messaging on 1443.](../images/network.svg)
 
-In Standalone mode, both connections go directly from the browser to the broker. In [Gateway mode](#gateway-mode) and Provisioned mode, the browser connects only to the gateway on `:9443`, and the gateway to the broker.
+| Mode | From | To | Port (broker default) | Carries |
+| --- | --- | --- | --- | --- |
+| Standalone | Browser | The web server that serves the page | That server's own (443 for GitHub Pages) | The page and the two vendor libraries |
+| Standalone | Browser | Broker, SEMP | 1943 (`https`) or 8080 (`http`) | Management |
+| Standalone | Browser | Broker, messaging | 1443 (`wss`) or 8008 (`ws`) | Messages, over WebSocket |
+| Gateway, Provisioned | Browser | Gateway | `<port>:9443`: the host port you publish, mapped to the container's 9443 (`https`, with `wss` on the same port) | Everything: the page, sign-in, SEMP and messaging |
+| Gateway, Provisioned | Gateway | Broker, SEMP | 1943 (`https`) or 8080 (`http`) | Management |
+| Gateway, Provisioned | Gateway | Broker, messaging | 1443 (`wss`) or 8008 (`ws`) | Messages, over WebSocket |
+
+- **Standalone.** The page comes from GitHub Pages, any web server, the broker's own web UI, or the container with `SMU_HOSTED=false`, which serves the files and nothing else. After that the browser connects to each broker itself, so every user's browser needs a route to the broker's SEMP and messaging ports, and the broker must allow CORS for SEMP ([CORS](#cors)).
+- **Gateway mode.** The browser sends every request to the page's own origin: the page, SEMP and the messaging WebSocket all go to the gateway on one port. The gateway connects to the host, port and scheme each user types in the connection form. Open the gateway's port to your users, and the brokers' ports to the gateway; browsers need no route to a broker, and brokers need no CORS setting. Gateway mode has no client access list, so limit who can reach the gateway with your network.
+- **Provisioned mode.** As Gateway mode, but the gateway connects to the brokers an administrator saved, over TLS (`https` for SEMP, `wss` for messaging) unless a connection's scheme names the plain one. An appliance has one hostname for SEMP and another for messaging. **Retrieve VPNs** on the admin console also reads a broker's SEMP from the gateway. Under `SMU_CONN_MODES=provisioned` the Direct relay answers `404`, so a browser reaches a broker only through a signed-in session; keep the brokers' own ports off the networks your users are on ([Security model](provisioned-mode.md#security-model)). The client access list (`access.allow`) limits which addresses may reach the gateway.
+- **The published port, or a proxy in front.** The container listens on 9443, and you publish it on a host port of your choice (`-p <port>:9443`, a Kubernetes Service, an ingress). Browsers use that port for everything, because every path is relative to the page's origin. A reverse proxy or ingress in front of the gateway must pass WebSocket upgrades, or messaging fails while SEMP still works. To keep the browsers' addresses behind a proxy, see [Client addresses behind Docker and proxies](#client-addresses-behind-docker-and-proxies).
 
 ### CORS
 
@@ -513,7 +522,7 @@ If the Solace broker and the web app are served from different origins, the brok
 
 ### TLS/SSL
 
-For `wss://` connections with self-signed certificates, the browser must trust the certificate. The app includes a helper dialog that guides the user through the trust process (Connections module > SSL Trust Modal).
+In Standalone mode the browser must trust each broker's certificate for `wss://` and `https://`. The app includes a helper dialog that guides the user through trusting a self-signed one (Connections module > SSL Trust Modal). Behind the gateway, browsers trust only the gateway's certificate, and the gateway checks each broker's certificate against the CAs it trusts ([TLS and trusted CAs](#tls-and-trusted-cas)).
 
 ---
 

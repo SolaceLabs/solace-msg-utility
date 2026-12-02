@@ -660,9 +660,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796213832.0945778,
-    "seen": 1796214546.6429834,
-    "ast_hash": "995cf76871c340479fa2f510cc1f02d9",
+    "mtime": 1796216924.9388554,
+    "seen": 1796217658.0508528,
+    "ast_hash": "f61797596580e786b2289cbc5a701285",
     "semantic_hash": ""
   },
   "docker/docker-compose.yaml": {
@@ -684,9 +684,9 @@
     "semantic_hash": ""
   },
   "docs/deployment.md": {
-    "mtime": 1796197516.4981496,
-    "seen": 1796199042.249872,
-    "ast_hash": "8004e636e1374deb98c656fa80431fe9",
+    "mtime": 1796216924.9380772,
+    "seen": 1796217658.0508614,
+    "ast_hash": "a9f4c0c0d9fa9f6bf6474c7a85fe4e4f",
     "semantic_hash": ""
   },
   "docs/developer-guide.md": {
@@ -702,8 +702,8 @@
     "semantic_hash": ""
   },
   "docs/user-guide.md": {
-    "mtime": 1796214305.2956088,
-    "seen": 1796214546.643002,
+    "mtime": 1796217424.6097546,
+    "seen": 1796217658.05087,
     "ast_hash": "fe19dafaa430c7eb164bd4233f5294d8",
     "semantic_hash": ""
   },
@@ -1734,9 +1734,9 @@
     "semantic_hash": ""
   },
   "docs/provisioned-mode.md": {
-    "mtime": 1796213757.7579088,
-    "seen": 1796214546.6429977,
-    "ast_hash": "96ee2685d810cd8bff5920db3d52198d",
+    "mtime": 1796216924.9384944,
+    "seen": 1796217658.0508666,
+    "ast_hash": "0c816989aa9c9c382ba2ab570358ec9e",
     "semantic_hash": ""
   },
   "src/core/icons.ts": {
@@ -3060,9 +3060,15 @@
     "semantic_hash": ""
   },
   "images/modes.svg": {
-    "mtime": 1796213826.5798757,
-    "seen": 1796214546.643072,
-    "ast_hash": "33361f74a51064df0c47b4084039b2a7",
+    "mtime": 1796216924.9681542,
+    "seen": 1796217658.0509264,
+    "ast_hash": "ceb1463ceef7db8f7b3401de84429706",
+    "semantic_hash": ""
+  },
+  "images/network.svg": {
+    "mtime": 1796216924.9527078,
+    "seen": 1796217658.0509284,
+    "ast_hash": "ccbf3712de843ee68fb7d44fec667f71",
     "semantic_hash": ""
   },
   "package-lock.json": {

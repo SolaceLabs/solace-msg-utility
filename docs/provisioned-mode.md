@@ -77,7 +77,7 @@ Because the browser receives a VPN's client password while it is connected, give
 
 ## Start it
 
-You need Docker with Compose, and a host your users' browsers can reach on port 9443.
+You need Docker with Compose, and a host your users' browsers can reach on the port you publish for the gateway (`<port>:9443`). [Network Requirements](deployment.md#network-requirements) lists every connection each mode makes.
 
 1. Download [`compose.provisioned.yaml`](../docker/compose.provisioned.yaml) from the assets of the [GitHub Release](https://github.com/SolaceLabs/solace-msg-utility/releases) you are deploying (`SHA256SUMS.txt` on the same Release verifies it), or use `docker/` in a checkout of that release's tag.
 2. Beside it, put the first administrator's password, 12 to 128 characters, in a file named `admin-password` (a password outside that length is ignored with a warning, and the gateway generates one as below), and make the directory for scheduled backups. Give both to the gateway's user only (left to Docker, the directory would be root's and take no backups):

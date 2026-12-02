@@ -25,8 +25,8 @@
     <rect x="200" y="153" width="82" height="18" fill="#ffffff" rx="9" stroke="#009193"/>
     <text x="241" y="165.5" font-size="10" fill="#009193" font-weight="700" text-anchor="middle">credentials</text>
     <path d="M298 188 H403 M397 184 l6 4 l-6 4" fill="none" stroke="#64748b" stroke-width="1.5"/>
-    <text x="350.5" y="181" font-size="11" text-anchor="middle">HTTPS :9443</text>
-    <text x="350.5" y="204" font-size="11" fill="#64748b" text-anchor="middle">one origin</text>
+    <text x="350.5" y="181" font-size="11" text-anchor="middle">&lt;port&gt;:9443</text>
+    <text x="350.5" y="204" font-size="11" fill="#64748b" text-anchor="middle">HTTPS</text>
     <rect x="403" y="162" width="108" height="52" fill="#e6faf4" rx="6" stroke="#00C895" stroke-width="1.5"/>
     <text x="457" y="184" font-weight="700" text-anchor="middle">Gateway</text>
     <text x="457" y="201" font-size="11" fill="#64748b" text-anchor="middle">container</text>
@@ -43,8 +43,8 @@
     <text x="244" y="300" font-weight="700" text-anchor="middle">Browser</text>
     <text x="244" y="317" font-size="11" fill="#64748b" text-anchor="middle">signed-in user</text>
     <path d="M298 304 H403 M397 300 l6 4 l-6 4" fill="none" stroke="#64748b" stroke-width="1.5"/>
-    <text x="350.5" y="297" font-size="11" text-anchor="middle">HTTPS :9443</text>
-    <text x="350.5" y="320" font-size="11" fill="#64748b" text-anchor="middle">session</text>
+    <text x="350.5" y="297" font-size="11" text-anchor="middle">&lt;port&gt;:9443</text>
+    <text x="350.5" y="320" font-size="11" fill="#64748b" text-anchor="middle">HTTPS, session</text>
     <rect x="403" y="278" width="108" height="52" fill="#e6faf4" rx="6" stroke="#00C895" stroke-width="1.5"/>
     <text x="457" y="300" font-weight="700" text-anchor="middle">Gateway</text>
     <text x="457" y="317" font-size="11" fill="#64748b" text-anchor="middle">users + brokers</text>

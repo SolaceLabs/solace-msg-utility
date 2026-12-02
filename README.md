@@ -21,7 +21,7 @@ This page says what the tool does, shows the three ways to run it and points to 
 
 ## Three ways to run it
 
-![The three modes. Standalone: the browser holds the broker credentials and connects straight to the broker for SEMP and messaging. Gateway: the browser holds the credentials and connects only to the gateway on port 9443, which connects to the broker. Provisioned: the user signs in to the gateway, which keeps the credentials and connects to the broker.](images/modes.svg)
+![The three modes. Standalone: the browser holds the broker credentials and connects straight to the broker for SEMP and messaging. Gateway: the browser holds the credentials and connects only to the gateway, on the port published for its 9443, and the gateway connects to the broker. Provisioned: the user signs in to the gateway, which keeps the credentials and connects to the broker.](images/modes.svg)
 
 | Mode | What it is | Broker credentials | Start | Try it offline |
 | --- | --- | --- | --- | --- |
