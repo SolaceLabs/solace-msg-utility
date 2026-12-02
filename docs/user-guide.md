@@ -991,7 +991,7 @@ Press **Refresh** to fetch the list again, for example after a queue or a subscr
 
 ## Queue Monitor
 
-Watch every queue on the broker in one table, and open any queue to see its message rates, consumers, topic subscriptions and settings. The page reads the broker again by itself.
+Watch every queue on the broker in one table, and open any queue to see its message rates, consumers, topic subscriptions and settings. Read the broker once, or turn on **Auto-refresh** to read it every 30 seconds.
 
 Queue Monitor needs the **SEMP connection** from the Connections page. Until SEMP is connected, the page shows **Connection Required** in place of everything below.
 
@@ -1001,12 +1001,12 @@ Each column keeps its width. A long VPN or queue name wraps onto further lines a
 
 ### The page at a glance
 
-![The Queue Monitor page: a toolbar with a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings, a filter row and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.](../src/modules/queue-monitor/help/page.svg)
+![The Queue Monitor page: a toolbar with the Auto-refresh switch turned on, a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings and a filter row under them, and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.](../src/modules/queue-monitor/help/page.svg)
 
 *Figure 1. Queue Monitor, reading the queues of the `prod` and `test` VPNs whose names start with `orders` or `billing`.*
 
-1. **Refresh data** reads the broker at once.
-2. The status: when the table was last read, and how long until the next read. While a read is under way it shows the progress, and when the page is paused it says **Paused**.
+1. **Auto-refresh** turns reading every 30 seconds on and off; the word beside it says **On** or **Off**. **Refresh data** reads the broker at once.
+2. The status: when the table was last read and, with Auto-refresh on, how long until the next read. While a read is under way it shows the progress, and when the page is paused it says **Paused**.
 3. **Columns** chooses which columns the table shows. The counter beside it says how many queues the table holds.
 4. **VPNs** chooses which Message VPNs are read.
 5. **Queue name** narrows the read to the queues whose names match.
@@ -1018,13 +1018,18 @@ Each column keeps its width. A long VPN or queue name wraps onto further lines a
 
 ### Reading the broker
 
-The page reads the broker by itself every 30 seconds, for as long as the page is open and the SEMP connection is up. The wait is counted from the end of one read to the start of the next, so a slow broker is never asked for a second read while the first is still running.
+The page reads nothing until you ask. **Auto-refresh** is **Off** each time you open the page.
 
-Press **Refresh data** to read at once. Pressing it while a read is under way does nothing.
+- **Refresh data** reads the broker once. With Auto-refresh off, nothing more is read until you press it again. Pressing it while a read is under way does nothing.
+- Turn **Auto-refresh** on to read at once and then every 30 seconds. The wait is counted from the end of one read to the start of the next, so a slow broker is never asked for a second read while the first is still running.
+
+Auto-refresh goes off when you turn it off, when you leave the page and when SEMP disconnects. Turning it off stops a read that is under way; the table keeps the rows it has.
+
+While Auto-refresh is off, changing the VPNs or the queue name reads nothing. The next read uses them.
 
 After 5 minutes with no key press, click or scroll on the page, the page stops reading and shows **Paused**. Use the page, or press **Refresh data**, to carry on.
 
-While a queue's popup is open, the table is not read. Its status says **Stopped while a queue is open**. When the popup closes, the table is read at once.
+While a queue's popup is open, the table is not read. Its status says **Stopped while a queue is open**. When the popup closes, the table is read at once if Auto-refresh is on.
 
 ### Choosing what is read
 

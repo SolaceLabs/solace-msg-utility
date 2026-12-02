@@ -25,6 +25,20 @@
 
 .qmon-refresh { min-width: 8.25rem; }
 
+.qmon-auto {
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+
+/* Off and On keep one width, so Refresh data never moves. */
+.qmon-auto-state {
+    min-width: 1.75rem;
+    font-weight: 400;
+    color: var(--text-secondary);
+}
+
+.qmon-auto:has(input:checked) .qmon-auto-state { color: var(--text-primary); }
+
 .qmon-status {
     display: flex;
     flex-wrap: wrap;
@@ -179,9 +193,14 @@
 
 .qmon-group-row th + th { border-left: 1px solid var(--border-color); }
 
+/* A group's dividing line runs down through its first heading and filter. */
+.qmon-table th.qmon-group-start { border-left: 1px solid var(--border-color); }
+
+/* Headings and filters read as one block: the one line sits under the filters. */
 .qmon-table th.qmon-heading {
-    padding: 0.35rem 0.3rem 0.6rem;
+    padding: 0.35rem 0.3rem 0.4rem;
     vertical-align: bottom;
+    border-bottom: none;
 }
 
 .qmon-sort {

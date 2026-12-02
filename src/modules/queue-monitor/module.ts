@@ -3,11 +3,14 @@
  *
  * Polls the queues of the chosen VPNs over SEMP v1 and shows spool and
  * consumer figures in one table, with the numbers that moved since the last
- * poll marked. The poller (`poller.ts`) paces the polls and pauses itself
- * when the page is left alone; this module owns the DOM, the VPN and name
- * choice sent to the broker, and the column and filter choice applied to the
- * rows already fetched. A queue's name opens its popup (`detail.ts`); the
- * table is not polled while the popup is open, and polls at once when it closes.
+ * poll marked. Nothing is read until the user asks: Refresh data reads once,
+ * and the Auto-refresh switch turns polling on until it is turned off, the
+ * page is left or SEMP disconnects. The poller (`poller.ts`) paces the polls
+ * and pauses itself when the page is left alone; this module owns the DOM,
+ * the VPN and name choice sent to the broker, and the column and filter choice
+ * applied to the rows already fetched. A queue's name opens its popup
+ * (`detail.ts`); the table is not polled while the popup is open, and with
+ * Auto-refresh on it polls at once when the popup closes.
  */
 
 import { ALL_VPNS, createService, pollTargets } from './service';
@@ -78,6 +81,8 @@ export const QueueMonitorModule = {
 
         // Required elements -- fail loudly at install time if any are missing.
         const elCard = required<HTMLElement>(container, '#qmon-card');
+        const inAuto = required<HTMLInputElement>(container, '#qmon-auto');
+        const elAutoState = required<HTMLElement>(container, '#qmon-auto-state');
         const btnRefresh = required<HTMLButtonElement>(container, '#btn-qmon-refresh');
         const elStatus = required<HTMLElement>(container, '#qmon-status');
         const elCount = required<HTMLElement>(container, '#qmon-count');
@@ -102,6 +107,8 @@ export const QueueMonitorModule = {
         // the broker answered is forgotten on disconnect.
         let connected = appState.isSempConnected;
         let onScreen = false;
+        // Auto-refresh is on. It stays on while a queue's popup is open, and goes off with the page or the connection.
+        let auto = false;
         let pollerState: PollerState = { phase: 'stopped' };
         let progress = '';
         let ticker: ReturnType<typeof setInterval> | undefined;
@@ -137,9 +144,16 @@ export const QueueMonitorModule = {
             } else if (state.phase === 'paused') {
                 elStatus.innerHTML = '<span class="badge badge-outline-warning">Paused</span>'
                     + '<span>No activity for 5 minutes. Use the page or press Refresh data to carry on.</span>';
+            } else if (detail.isOpen()) {
+                elStatus.textContent = 'Stopped while a queue is open';
             } else {
-                elStatus.textContent = detail.isOpen() ? 'Stopped while a queue is open' : '';
+                elStatus.textContent = updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-GB', { hour12: false })}.` : '';
             }
+        }
+
+        function renderAuto(): void {
+            inAuto.checked = auto;
+            elAutoState.textContent = auto ? 'On' : 'Off';
         }
 
         // The countdown ticks once a second, only while the poller waits.
@@ -174,7 +188,8 @@ export const QueueMonitorModule = {
         function renderBody(): void {
             const shown = filterRows(rows, filters);
             let emptyText = 'No queue passes the filters.';
-            if (listLoaded && selected.size === 0) emptyText = 'No VPN is selected.';
+            if (updatedAt === null) emptyText = 'No queues have been read yet.';
+            else if (listLoaded && selected.size === 0) emptyText = 'No VPN is selected.';
             else if (rows.length === 0) emptyText = 'The broker returned no queue for this VPN choice and name.';
             tbody.innerHTML = bodyHtml(sortRows(shown, sort), visibleColumns(chosen), deltas, emptyText);
             elCount.textContent = shown.length === rows.length
@@ -387,7 +402,15 @@ export const QueueMonitorModule = {
 
         const poller = createPoller({ run, intervalMs: POLL_INTERVAL_MS, idleMs: IDLE_PAUSE_MS, onState: onPollerState });
 
+        // With Auto-refresh off this reads once and the poller is stopped again.
         btnRefresh.addEventListener('click', () => poller.refresh());
+
+        inAuto.addEventListener('change', () => {
+            auto = inAuto.checked;
+            renderAuto();
+            if (auto) syncPolling();
+            else poller.stop();
+        });
 
         const detail = createQueueDetail(container, {
             service, intervalMs: POLL_INTERVAL_MS, idleMs: IDLE_PAUSE_MS,
@@ -413,12 +436,15 @@ export const QueueMonitorModule = {
             }
         }
 
-        // The poller runs only while this view is on screen and SEMP is connected.
+        // The poller runs only while this view is on screen, SEMP is connected and Auto-refresh is on.
+        // Leaving the view or losing the connection turns Auto-refresh off, so every visit starts with it off.
         function syncPolling(): void {
             if (onScreen && connected) {
-                poller.start();
+                if (auto) poller.start();
                 return;
             }
+            auto = false;
+            renderAuto();
             poller.stop();
             closePops();
         }
@@ -440,6 +466,7 @@ export const QueueMonitorModule = {
             hadFailures = false;
             renderWarning();
             renderBody();
+            renderStatus();
         }
 
         syncColumnBoxes();
@@ -467,11 +494,13 @@ export const QueueMonitorModule = {
         });
 
         // A new entitlement can change which VPNs may be listed, and which queues may be seen:
-        // an open popup closes, and the table (which polls at once when it does) loads the VPNs again.
+        // an open popup closes, and a table that polls (at once, when the popup closes with
+        // Auto-refresh on) loads the VPNs again. A stopped table reads nothing, so it forgets its rows.
         eventBus.on('rbac:changed', () => {
             forgetVpns();
             if (detail.isOpen()) detail.close();
             else poller.restart();
+            if (pollerState.phase === 'stopped') forgetBrokerData();
         });
 
         log.info('Queue Monitor Module Setup Complete');

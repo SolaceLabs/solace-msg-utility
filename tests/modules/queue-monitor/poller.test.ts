@@ -205,13 +205,6 @@ describe('queue-monitor/poller', () => {
             expect(run).toHaveBeenCalledTimes(1);
         });
 
-        it('does nothing while stopped', () => {
-            const { poller, run, states } = setup();
-            poller.refresh();
-            expect(run).not.toHaveBeenCalled();
-            expect(states).toEqual([]);
-        });
-
         it('polls at once while waiting, and cancels the timer that was running', async () => {
             const { poller, run, runs } = setup();
             poller.start();
@@ -241,6 +234,69 @@ describe('queue-monitor/poller', () => {
             await advance(INTERVAL);
             expect(run).toHaveBeenCalledTimes(4);
             expect(poller.state()).toEqual({ phase: 'polling' });
+        });
+    });
+
+    describe('one-off read (refresh while stopped)', () => {
+        it('reads once, is stopped again when the read ends, and reads nothing more', async () => {
+            const { poller, run, runs, states } = setup();
+            poller.refresh();
+            expect(run).toHaveBeenCalledTimes(1);
+            expect(runs[0].signal.aborted).toBe(false);
+            runs[0].resolve();
+            await flush();
+            expect(states).toEqual([{ phase: 'polling' }, { phase: 'stopped' }]);
+            await advance(INTERVAL * 2);
+            expect(run).toHaveBeenCalledTimes(1);
+        });
+
+        it('after a stop, reads once and does not turn the cycle back on', async () => {
+            const { poller, run, runs } = setup();
+            poller.start();
+            runs[0].resolve();
+            await flush();
+            poller.stop();
+            poller.refresh();
+            runs[1].resolve();
+            await flush();
+            expect(poller.state()).toEqual({ phase: 'stopped' });
+            await advance(INTERVAL * 2);
+            expect(run).toHaveBeenCalledTimes(2);
+        });
+
+        it('carries on into the cycle when start comes while it is in flight, with no second request', async () => {
+            const { poller, run, runs } = setup();
+            const base = Date.now();
+            poller.refresh();
+            poller.start();
+            expect(run).toHaveBeenCalledTimes(1);
+            runs[0].resolve();
+            await flush();
+            expect(poller.state()).toEqual({ phase: 'waiting', nextAt: base + INTERVAL });
+            await advance(INTERVAL);
+            expect(run).toHaveBeenCalledTimes(2);
+        });
+
+        it('is aborted by stop, and its settling later changes nothing', async () => {
+            const { poller, runs, states } = setup();
+            poller.refresh();
+            poller.stop();
+            expect(runs[0].signal.aborted).toBe(true);
+            expect(states).toEqual([{ phase: 'polling' }, { phase: 'stopped' }]);
+            runs[0].resolve();
+            await flush();
+            expect(states).toHaveLength(2);
+        });
+
+        it('is read again by restart, and the new read still ends stopped', async () => {
+            const { poller, run, runs } = setup();
+            poller.refresh();
+            poller.restart();
+            expect(runs[0].signal.aborted).toBe(true);
+            expect(run).toHaveBeenCalledTimes(2);
+            runs[1].resolve();
+            await flush();
+            expect(poller.state()).toEqual({ phase: 'stopped' });
         });
     });
 

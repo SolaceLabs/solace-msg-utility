@@ -259,6 +259,18 @@ describe('queue-monitor/table', () => {
             expect(cells.map(c => [c.textContent, c.getAttribute('colspan')])).toEqual([['', '2'], ['Consumers', '2']]);
         });
 
+        it('carries each group\'s dividing line down through the heading and filter of its first column', () => {
+            const marked = (cols: typeof columns): [(string | null)[], number[]] => {
+                const head = headTable(headHtml(cols, {}));
+                const headings = [...head.querySelectorAll('th.qmon-heading.qmon-group-start')].map(th => th.getAttribute('data-col'));
+                const filters = [...head.querySelector('tr.qmon-filter-row')!.children]
+                    .flatMap((th, i) => (th.classList.contains('qmon-group-start') ? [i] : []));
+                return [headings, filters];
+            };
+            expect(marked(columns)).toEqual([['msgs', 'binds'], [2, 5]]);
+            expect(marked(visibleColumns(new Set(['ingress', 'egress'])))).toEqual([['ingress'], [2]]);
+        });
+
         it('has a sortable heading for every column, marking the number columns', () => {
             const table = headTable(headHtml(columns, {}));
             const headings = [...table.querySelectorAll('th.qmon-heading')];

@@ -1,17 +1,17 @@
 # Graph Report - smu-dirty  (2026-12-02)
 
 ## Corpus Check
-- 437 files · ~826,928 words
+- 437 files · ~828,945 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 7, .dockerignore 1)
 
 ## Summary
-- 6655 nodes · 19386 edges · 232 communities (191 shown, 41 thin omitted)
+- 6658 nodes · 19392 edges · 240 communities (194 shown, 46 thin omitted)
 - Extraction: 86% EXTRACTED · 14% INFERRED · 0% AMBIGUOUS · INFERRED: 2718 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3505f187`
+- Built from commit: `46ab87ec`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -22,7 +22,7 @@
 - relay_test.go
 - semp-client Test Suite
 - Architecture
-- createSempDiscovery
+- semp-discovery.ts
 - core event-bus
 - vitest
 - panel.ts
@@ -32,7 +32,7 @@
 - QueueBrowserModule (priority 30)
 - Queue Browser Screenshot
 - defaultConfig
-- managed-panel.ts
+- utils.ts
 - scripts
 - writer_test.go
 - context.Context
@@ -52,7 +52,7 @@
 - backup/module.test.ts
 - file-kind.ts
 - createGateway
-- utils.ts
+- queue-subscription-explorer/ui.ts
 - dist/js/solclient.js (Solace JS SDK)
 - log/slog.Logger
 - boot.managed.ts
@@ -63,7 +63,7 @@
 - router.ts
 - permissions
 - ui.selectMessage
-- backupService
+- backup_test.go
 - newFakeClock
 - authPages
 - checksums
@@ -72,7 +72,7 @@
 - with
 - tls-certificates/module.test.ts
 - tests variants
-- gateway-settings/module.test.ts
+- ui-modal.test.ts
 - tls.ts
 - backup.go
 - fileutil_test.go
@@ -102,7 +102,7 @@
 - Kernel Test Suite
 - ManagedResult
 - Solace Client Service
-- defaultConfig
+- openBackup
 - User Guide
 - contract.test.ts
 - configfile_test.go
@@ -123,11 +123,11 @@
 - required
 - dest-provisioned.test.ts
 - createSolaceMessage
-- server/semp-v1.ts
+- broker/store.ts
 - gateway
 - gateway/types.ts
 - queue-subscription-explorer ui
-- managed-semp-filter.ts
+- rbac.ts
 - notification-center/index.ts
 - <!-- @module-templates --> marker
 - developer-guide.md
@@ -138,7 +138,7 @@
 - demo-flow.test.ts
 - resolveConfig
 - createPages
-- Two-factor sign-in
+- queue-monitor/module.test.ts
 - browser
 - routes.test.ts
 - mock-broker/fixtures.ts
@@ -166,7 +166,7 @@
 - queue-browser ui-forward tests
 - queue-discovery ui tests
 - parse.ts
-- devDependencies
+- trustHolder
 - queue-discovery service.ts
 - store
 - updates
@@ -174,7 +174,7 @@
 - smf_test.go
 - queue-discovery ui.js
 - ConnectionsModule Test Suite
-- Testing
+- ui-modal.ts
 - quietLogger
 - connections module.ts
 - Queue Browser
@@ -183,10 +183,10 @@
 - Provisioned connections
 - configfile.go
 - code:ts (for await (const page of createSempDiscovery(sempCtx).fetchV)
-- backup/service.ts
+- backup/service.test.ts
 - ReadingLine
 - queue-monitor/service.ts
-- connections/module.ts
+- createSlideChoice
 - tls.go
 - Code Standards
 - contract_test.go
@@ -194,7 +194,7 @@
 - Backup & Restore
 - Queue Copy
 - required
-- access.go
+- .checkSettings
 - runChecks
 - gateway
 - Certificates
@@ -210,17 +210,17 @@
 - jobs
 - parse.ts
 - issueCert
-- Configure
+- vite.config.ts
 - SEMP v1 Pagination (Queue Subscription Explorer)
 - tls-certificates/service.ts
-- fileConfigFromConfig
+- config
 - run
 - makeSdkMessage
 - detail.ts
 - collectDetails
 - ManagedPanel
 - connection-management/service.ts
-- Certificates from the console
+- Testing
 - live
 - gateway-settings/service.ts
 - RowList
@@ -228,7 +228,7 @@
 - gateway
 - release
 - steps
-- settingsFile
+- fileConfig
 - binaries
 - tag.yml
 - publish
@@ -237,14 +237,22 @@
 - environment
 - image
 - entitled
-- totpGuard
-- How the tests are organized
-- End-to-end run
-- eslint.config.mjs
+- session
+- connection-management/module.test.ts
+- fileConfigFromConfig
+- createInitialState
 - recordingResponseWriter
 - Pending
-- createConnTabs
-- Security model
+- Deployment Options
+- net/http.Handler
+- backupService
+- csp.mjs
+- BrokerHosts
+- Poller
+- createUserMgmtService
+- SlideChoice
+- Gateway and Admin How-tos
+- auditMissing
 
 ## God Nodes (most connected - your core abstractions)
 1. `newManagedEnv()` - 181 edges
@@ -265,10 +273,10 @@
   docs/provisioned-mode.md → go-web-proxy/tls.go
 - `Stored files and recovery` --references--> `txn`  [INFERRED]
   docs/provisioned-mode.md → go-web-proxy/writer.go
-- `AppContext (Dependency Injection)` --references--> `AppContext`  [INFERRED]
-  docs/developer-guide.md → src/core/types.ts
 - `File Organization` --references--> `AppContext`  [INFERRED]
   docs/developer-guide.md → src/core/types.ts
+- `Layout of tests` --references--> `AppContext`  [INFERRED]
+  docs/testing.md → src/core/types.ts
 
 ## Import Cycles
 - None detected.
@@ -281,23 +289,23 @@
 - **Two independent broker connections (Solace client + SEMP REST) sharing one host** — readme_dualConnection, connhtml_brokerHost, connmoduletest_bridgingHooks [INFERRED 0.85]
 - **Path-only fetch closure invariant (broker-direct URLs cannot reach the wire)** — sempclienttest_pathOnlyClosure, sempdiscoverytest_nextPageUriStripping, kerneltest_hostedSempFetch, deploymentdoc_proxyPathScheme [INFERRED 0.95]
 
-## Communities (232 total, 41 thin omitted)
+## Communities (240 total, 46 thin omitted)
 
 ### Community 0 - "session.ts"
 Cohesion: 0.07
-Nodes (26): createEmitter(), MockEmitter, DIRECT_BROKER, MOCK_HOST, createQueueBrowser(), interval(), pump(), MockQueueBrowser (+18 more)
+Nodes (20): createEmitter(), MockEmitter, RESTART_PAUSE_MS, createQueueBrowser(), interval(), pump(), MockQueueBrowser, browserError() (+12 more)
 
 ### Community 1 - "createManagedPanel"
 Cohesion: 0.06
 Nodes (54): ConnectOutcome, ConnectPart, connectProvisioned(), failure(), gatewayCodeOf(), outcomeDetails(), outcomeLines(), PART_LABEL (+46 more)
 
 ### Community 2 - "tls_test.go"
-Cohesion: 0.07
-Nodes (71): testCertPair, testCertSpec, appendPEMCerts(), buildTrustPool(), encodeCertificates(), fileExists(), formatFingerprint(), generateSelfSigned() (+63 more)
+Cohesion: 0.08
+Nodes (66): writeFile(), testCertPair, testCertSpec, buildTrustPool(), formatFingerprint(), loadOrGenerateServerCert(), loadStandardRoots(), recoverTLSPair() (+58 more)
 
 ### Community 3 - "relay_test.go"
-Cohesion: 0.11
-Nodes (37): errReader, fakeBroker, logLine(), isShowRPC(), newUserCounter(), answerJSON(), newRelayEnv(), TestIsShowRPC() (+29 more)
+Cohesion: 0.12
+Nodes (36): errReader, fakeBroker, logLine(), isShowRPC(), newUserCounter(), answerJSON(), newRelayEnv(), TestIsShowRPC() (+28 more)
 
 ### Community 4 - "semp-client Test Suite"
 Cohesion: 0.14
@@ -307,29 +315,29 @@ Nodes (5): queue-subscription-explorer service Test Suite, makeHooks (test helpe
 Cohesion: 0.10
 Nodes (8): Architecture, code:block10 (Solace Broker), code:block6 (Kernel), code:ts (import { logger } from '../../core/logger';), Data Flow: Message Lifecycle, Dependency Injection, Logging, Technology Decisions
 
-### Community 6 - "createSempDiscovery"
-Cohesion: 0.15
-Nodes (17): compareMsgIds, fetchNewestMsgIdViaSempV1, normalizeAccessType, parseSempV1Response, verifySource, verifyViaQueueBrowserAccumulate, verifyViaSempV1, fetchAllSubscriptions (+9 more)
+### Community 6 - "semp-discovery.ts"
+Cohesion: 0.10
+Nodes (23): createSempDiscovery(), fetchPaged(), fetchQueues(), fetchVpns(), extractNextPath(), fetchPaged (generator), fetchQueues, fetchVpns (+15 more)
 
 ### Community 7 - "core event-bus"
 Cohesion: 0.08
 Nodes (30): core event-bus, core solace-publisher service, loadModuleDOM helper, resetQueueBrowserState helper, queue-copy module, queue-discovery module, queue-subscription-explorer module, queue-copy service-copy (+22 more)
 
 ### Community 8 - "vitest"
-Cohesion: 0.03
-Nodes (112): Event Handling, Integration tests, Module tests, vitest, QueuePicker, createEventBus(), createManagedProfile(), AppContext (+104 more)
+Cohesion: 0.02
+Nodes (99): vitest, DEFAULT_CONNECT_TIMEOUT_MS, ConnectionConfig, ConnectionCredentials, createEventBus(), createManagedProfile(), provisioned(), AppState (+91 more)
 
 ### Community 9 - "panel.ts"
-Cohesion: 0.11
-Nodes (40): authenticatorSection(), rebuild(), refresh(), ManagedPanelDeps, managedSections(), mine(), refresh(), TLS_READ_ONLY_ID (+32 more)
+Cohesion: 0.10
+Nodes (43): consume(), authenticatorSection(), rebuild(), refresh(), ManagedPanelDeps, managedSections(), mine(), refresh() (+35 more)
 
 ### Community 10 - "queue-monitor/module.ts"
 Cohesion: 0.10
-Nodes (38): escapeHtml(), prop(), columnsPopHtml(), GROUPS, KIND_OF, log, QueueRow, rowKey() (+30 more)
+Nodes (33): QueueInfo, QueueRow, rowKey(), bodyHtml(), cellHtml(), changeMark(), CHOOSABLE_COLUMNS, colsHtml() (+25 more)
 
 ### Community 11 - "settings.ts"
-Cohesion: 0.08
-Nodes (35): isTwoFactorMode(), connsProblem(), usersProblem(), allowListAdmits(), cidrList(), clone(), connModesProblem(), createSettings() (+27 more)
+Cohesion: 0.09
+Nodes (31): usersProblem(), allowListAdmits(), cidrList(), clone(), connModesProblem(), createSettings(), diskRefusal(), DEFAULTS (+23 more)
 
 ### Community 12 - "Testing Requirements"
 Cohesion: 0.12
@@ -344,68 +352,68 @@ Cohesion: 0.15
 Nodes (13): App Header (solace Msg Utility / Queue Browser title), Content Preview (JSON payload viewer with copy button), Details Header Fields (Message ID, Destination + TOPIC badge, Repl Grp Msg Id), Message Details Panel (BINARY badge, Show Raw Content), Message Properties chips (Delivery Mode, Sender Id), Message Table (Message ID, Date, Size, Actions, row selection, highlighted row), QB Session Panel (Queue Name input, Bind, Bound Queues picker, Unbind), Queue Header (vpn::queue, READ-ONLY badge, filter, Total/Displayed/Selected counts, Download Content / Download Full / Forward) (+5 more)
 
 ### Community 15 - "defaultConfig"
-Cohesion: 0.10
-Nodes (38): clientACL(), aclChain(), prefixes(), rawStatusLine(), TestClientACL_Allowed(), TestClientACL_BadPeerFailsClosed(), TestClientACL_DeniedIsOpaque403(), TestClientACL_EmptyAllowListAdmitsEveryClient() (+30 more)
+Cohesion: 0.14
+Nodes (33): clientACL(), aclChain(), prefixes(), rawStatusLine(), TestClientACL_Allowed(), TestClientACL_BadPeerFailsClosed(), TestClientACL_DeniedIsOpaque403(), TestClientACL_EmptyAllowListAdmitsEveryClient() (+25 more)
 
-### Community 16 - "managed-panel.ts"
-Cohesion: 0.04
-Nodes (75): DEFAULT_MAX_MESSAGES_PER_QUEUE, DESTINATION_SDK_CONNECT, PROVISIONED_SDK_CONNECT, SEMP_PROBE_TIMEOUT_MS, ConnectionCredentials, SempConfig, SempContext, SolaceConfig (+67 more)
+### Community 16 - "utils.ts"
+Cohesion: 0.03
+Nodes (128): coerceConnConfig(), CONN_MODE_VALUES, CONN_MODES_VALUES, ConnDeploymentConfig, ConnMode, ConnModes, DEFAULT_CONN_CONFIG, DeploymentConfig (+120 more)
 
 ### Community 17 - "scripts"
 Cohesion: 0.08
 Nodes (24): scripts, audit:gate, build, build:admin, build:all, build:demo, build:no-payload, build:no-queue-copy (+16 more)
 
 ### Community 18 - "writer_test.go"
-Cohesion: 0.13
-Nodes (28): wfix, classifyStoreError(), newStaleBasis(), newWFix(), recoverValue(), TestClassifyStoreError_OneMappingForEveryHandler(), TestStoreErrors_UnwrapToTheirCause(), TestTxn_StagingAPathTwiceKeepsTheLast() (+20 more)
+Cohesion: 0.07
+Nodes (35): changedOnDiskError, clientGoneError, TestConfigVerifier_RefusesWhatAStartWouldRefuse(), refusalError, staleError, wfix, writeFailedError, writer (+27 more)
 
 ### Community 19 - "context.Context"
-Cohesion: 0.22
-Nodes (5): withRequestInfo(), checkRev(), countAdmins(), txn, newStale()
+Cohesion: 0.20
+Nodes (5): contextWithTarget(), checkRev(), countAdmins(), txn, newStale()
 
 ### Community 20 - "Git Workflow & Release Process"
 Cohesion: 0.08
 Nodes (24): 1. Bump `package.json`, 2. Tag the release commit, 3. Publish the GitHub Release, code:bash (npm ci), code:bash (git checkout -b release/3.4.0), code:bash (git checkout main), code:bash (gh release create v3.4.0 \), code:bash (gh run watch) (+16 more)
 
 ### Community 21 - "vite.config.ts"
-Cohesion: 0.05
-Nodes (45): Vendor scripts, Test DOM, activeModuleEntries(), activeModuleIds(), extractModuleEntries(), extractModuleIds(), inlineFigures(), MODULE_BASE_MARKER (+37 more)
+Cohesion: 0.12
+Nodes (28): Vendor scripts, Test DOM, activeModuleEntries(), activeModuleIds(), extractModuleEntries(), extractModuleIds(), inlineFigures(), MODULE_BASE_MARKER (+20 more)
 
 ### Community 22 - "gateway/index.ts"
-Cohesion: 0.04
-Nodes (40): BACKUP_ITER, BackupDeps, BackupsState, DEMO_GATEWAY_MARKER, EnrolResult, GatewaySnapshot, PageResult, responseHeaders() (+32 more)
+Cohesion: 0.05
+Nodes (37): BACKUP_ITER, BackupDeps, BackupsState, EnrolResult, GatewaySnapshot, PageResult, responseHeaders(), SignInResult (+29 more)
 
 ### Community 23 - "audit_test.go"
-Cohesion: 0.18
-Nodes (22): openAuditor(), fileLines(), newAuditEnv(), TestAudit_AccessEntriesOnlyWhileEnabled(), TestAudit_ALostRecordIsLoggedLoudlyWithItsFields(), TestAudit_ConcurrentRecordsAreWholeLines(), TestAudit_EntryShapeFieldOrderAndTime(), TestAudit_MessageCannotBreakTheLine() (+14 more)
+Cohesion: 0.13
+Nodes (25): openAuditor(), fileLines(), newAuditEnv(), TestAudit_AccessEntriesOnlyWhileEnabled(), TestAudit_ALostRecordIsLoggedLoudlyWithItsFields(), TestAudit_ConcurrentRecordsAreWholeLines(), TestAudit_EntryShapeFieldOrderAndTime(), TestAudit_MessageCannotBreakTheLine() (+17 more)
 
 ### Community 24 - "totp.go"
-Cohesion: 0.11
-Nodes (28): TestBuildManagedRoutes_PagesAndAPIShareTheReplayGuard(), groupSecret(), newTOTPGuard(), normaliseRecoveryCode(), qrSVG(), recoveryIndex(), loadTOTPVectors(), TestGroupSecret() (+20 more)
+Cohesion: 0.09
+Nodes (34): Adding a sign-in step, TestBuildManagedRoutes_PagesAndAPIShareTheReplayGuard(), checkTwoFactor(), groupSecret(), need(), newTOTPGuard(), normaliseRecoveryCode(), qrSVG() (+26 more)
 
 ### Community 25 - "pages_test.go"
 Cohesion: 0.10
-Nodes (83): newClientWatch(), beginEnrol(), codeForm(), confirmForm(), cookieEnded(), expectPage(), expectRedirect(), holdTurn() (+75 more)
+Nodes (85): newClientWatch(), beginEnrol(), codeForm(), confirmForm(), cookieEnded(), expectPage(), expectRedirect(), holdTurn() (+77 more)
 
 ### Community 26 - "fileutil.go"
-Cohesion: 0.08
-Nodes (21): partialName(), checkJournalName(), journalTargetNames(), parseTxn(), recoverDir(), restoreFiles(), sweepLeftovers(), sweepLeftoversOf() (+13 more)
+Cohesion: 0.12
+Nodes (10): partialName(), syncDir(), TestSyncDir_ReportsAMissingDirectory(), writeTemp(), journal, createExclusive(), ownershipHint(), TestCreateExclusive_NeverReplacesAFile() (+2 more)
 
 ### Community 27 - "e2e.mjs"
 Cohesion: 0.06
-Nodes (34): aliasLookup(), alive(), broker, brokerSecrets, closers, COMPOSE, cookies, DETAILS_FILE (+26 more)
+Nodes (42): alive(), bindInQueueBrowser(), broker, brokerSecrets, closers, COMPOSE, cookies, DETAILS_FILE (+34 more)
 
 ### Community 28 - "e2e-lib.mjs"
 Cohesion: 0.05
-Nodes (61): RFC-5280, RFC-6238, Browser and harness notes, freshCode(), APP_CONNECT_TIMEOUT_MS, AUDIT_FIELDS, AUDIT_REQUIRED, auditMissing() (+53 more)
+Nodes (59): RFC-5280, RFC-6238, freshCode(), APP_CONNECT_TIMEOUT_MS, AUDIT_FIELDS, AUDIT_REQUIRED, base32Decode(), basisMoved() (+51 more)
 
 ### Community 29 - "check-bundles.mjs"
-Cohesion: 0.08
-Nodes (29): RFC-2606, ADMIN_BUNDLE, ALLOWED_HOSTS, BUNDLE_CSP, checkBundles(), DEMO_BUNDLE, DEMO_FORBIDDEN, DEMO_MARKERS (+21 more)
+Cohesion: 0.10
+Nodes (21): RFC-2606, ADMIN_BUNDLE, ALLOWED_HOSTS, BUNDLE_CSP, checkBundles(), DEMO_BUNDLE, DEMO_FORBIDDEN, DEMO_MARKERS (+13 more)
 
 ### Community 30 - "queue-source.ts"
-Cohesion: 0.07
-Nodes (22): State, Access, accessKey(), filterPages(), permitsQueue(), permitsVpn(), QueueSource, queueSourceFrom() (+14 more)
+Cohesion: 0.06
+Nodes (23): State, Access, accessKey(), filterPages(), permitsQueue(), permitsVpn(), QueueSource, queueSourceFrom() (+15 more)
 
 ### Community 31 - "queue-copy/ui-events.ts"
 Cohesion: 0.07
@@ -413,47 +421,47 @@ Nodes (17): CardCommonDeps, CardPart, ConnectingCardDeps, createProvisionedConne
 
 ### Community 32 - "backup.ts"
 Cohesion: 0.05
-Nodes (87): BackupKey, BackupProblem, BackupSchedule, Basis, canonConn(), canonRows(), canonUser(), concat() (+79 more)
+Nodes (86): BackupKey, BackupProblem, BackupSchedule, Basis, canonConn(), canonRows(), canonUser(), concat() (+78 more)
 
 ### Community 33 - "backup/module.test.ts"
-Cohesion: 0.12
-Nodes (26): describeSchedule(), diffLines(), MAX_IMPORT_BYTES, pad(), ADMIN, answer(), choose(), click() (+18 more)
+Cohesion: 0.13
+Nodes (25): diffLines(), MAX_IMPORT_BYTES, ADMIN, answer(), choose(), click(), downloadMock, el() (+17 more)
 
 ### Community 34 - "file-kind.ts"
 Cohesion: 0.06
-Nodes (50): detectKind(), FileKind, FTYP_BRANDS, has(), imageSize(), JPEG_SOF, jpegSize(), kind() (+42 more)
+Nodes (52): detectKind(), FileKind, FTYP_BRANDS, has(), imageSize(), JPEG_SOF, jpegSize(), kind() (+44 more)
 
 ### Community 35 - "createGateway"
 Cohesion: 0.06
-Nodes (46): clock(), acceptedStep(), base32(), frac32(), HASH_RULE, hashRecovery(), mockCode(), newRecoveryCodes() (+38 more)
+Nodes (46): clock(), acceptedStep(), base32(), frac32(), HASH_RULE, hashRecovery(), isTwoFactorMode(), mockCode() (+38 more)
 
-### Community 36 - "utils.ts"
-Cohesion: 0.07
-Nodes (44): provisioned(), SubscriptionRow, clientUsernameError(), formatUtc(), generateUuid(), isValidHost(), isValidPort(), levelsIntersect() (+36 more)
+### Community 36 - "queue-subscription-explorer/ui.ts"
+Cohesion: 0.33
+Nodes (7): SubscriptionRow, CounterCounts, EMPTY_MESSAGES, MAX_RENDERED_ROWS, renderCounter(), renderRows(), uniqueQueues()
 
 ### Community 38 - "log/slog.Logger"
-Cohesion: 0.14
-Nodes (12): buildManagedRoutes(), newManagedRouting(), TestNewManagedRouting_AuditLogErrorIsReturned(), TestNewManagedRouting_Enabled(), newManagedEnvFrom(), managedRoutes, openSocket, newSEMPRelay() (+4 more)
+Cohesion: 0.10
+Nodes (20): configSource, serve(), serveUntilStopped(), buildManagedRoutes(), newManagedRouting(), TestNewManagedRouting_Enabled(), openSocket, process (+12 more)
 
 ### Community 39 - "boot.managed.ts"
-Cohesion: 0.07
-Nodes (34): boot(), boot(), navigate(), reset(), save(), clearSnapshot(), DemoSnapshot, ManagedDemo (+26 more)
+Cohesion: 0.09
+Nodes (31): boot(), boot(), navigate(), reset(), save(), clearSnapshot(), DemoSnapshot, ManagedDemo (+23 more)
 
 ### Community 40 - "user-management/module.test.ts"
-Cohesion: 0.05
-Nodes (45): Modals, Cross-references, Defensive-guard tests, Global hooks, Node test files, Shared state, Stubbing globals, Writing tests (+37 more)
+Cohesion: 0.14
+Nodes (19): NO_OPERATE, NO_READ_ONLY, ADMIN, CHOICES, chooseForUser(), clickRow(), el(), hidden() (+11 more)
 
 ### Community 41 - "net/http.ResponseWriter"
-Cohesion: 0.11
-Nodes (21): auditCall, auditPre, auditWrote, bodyDeadline(), connectionSaveAction(), decodeJSON(), decodeJSONLimit(), fixedAction() (+13 more)
+Cohesion: 0.12
+Nodes (17): auditCall, auditPre, auditWrote, decodeJSON(), decodeJSONLimit(), fixedAction(), newManagedHandler(), pathTarget() (+9 more)
 
 ### Community 42 - "time.Time"
-Cohesion: 0.08
-Nodes (25): activeTicket, bucket, clientWatch, failures, fakeAfter, gatedWriter, lockedClock, loginLimits (+17 more)
+Cohesion: 0.11
+Nodes (20): clientIP(), normalizeAddr(), prefixContains(), accessConfig, bucket, clientCtxKey, clientWatch, failures (+12 more)
 
 ### Community 43 - "sealer"
-Cohesion: 0.28
-Nodes (5): sealer, adminSeed(), bootstrapUsers(), storeHeader(), storeRole
+Cohesion: 0.23
+Nodes (6): sealer, adminSeed(), bootstrapUsers(), storeHeader(), storeOptions, storeRole
 
 ### Community 44 - "router.ts"
 Cohesion: 0.09
@@ -467,45 +475,45 @@ Nodes (38): jobs, sca_scan, update_manifest, name, on, pull_request, push, permi
 Cohesion: 0.33
 Nodes (6): createServiceEvents, ui.getFullMessageJson, initDetails (ui-details), onBrowserUp handler, onMessage handler, ui.selectMessage
 
-### Community 47 - "backupService"
-Cohesion: 0.12
-Nodes (13): backupName(), fileOfSchedule(), monthSlot(), newBackupService(), nextRun(), TestBackup_NextRun(), TestBackup_ScheduleDocProblem(), backupRun (+5 more)
+### Community 47 - "backup_test.go"
+Cohesion: 0.05
+Nodes (51): diffByName(), fileOfSchedule(), flattenSettings(), mergeByName(), monthSlot(), newBackupService(), nextRun(), sameRecord() (+43 more)
 
 ### Community 48 - "newFakeClock"
 Cohesion: 0.14
-Nodes (40): fakeClock, fixed(), newSessions(), newFakeClock(), newTestTickets(), TestSessionCookie_FlagsAndRequestLookup(), TestSessions_AbsoluteExpiry(), TestSessions_CreateSweepsExpired() (+32 more)
+Nodes (42): fakeClock, fixed(), newSessions(), newSigninTickets(), newFakeClock(), newTestTickets(), TestSessionCookie_FlagsAndRequestLookup(), TestSessions_AbsoluteExpiry() (+34 more)
 
 ### Community 49 - "authPages"
 Cohesion: 0.07
-Nodes (40): clientOf(), activeSession, auditFor(), signedInMsg(), signedInRecoveryMsg(), TestAudit_TwoFactorActionsAndMessages(), twoFactorEnrolMsg(), auditCategory (+32 more)
+Nodes (36): clientOf(), activeSession, auditFor(), signedInMsg(), signedInRecoveryMsg(), TestAudit_TwoFactorActionsAndMessages(), twoFactorEnrolMsg(), auditCategory (+28 more)
 
 ### Community 52 - "poller.test.ts"
-Cohesion: 0.12
-Nodes (15): createPoller(), abortInFlight(), cancelTimer(), onTimer(), poll(), settled(), setState(), Poller (+7 more)
+Cohesion: 0.19
+Nodes (13): createPoller(), abortInFlight(), cancelTimer(), onTimer(), poll(), settled(), setState(), PollerOptions (+5 more)
 
 ### Community 53 - "with"
 Cohesion: 0.06
 Nodes (32): NO_COLOR, env, name, runs-on, steps, strategy, jobs, gates (+24 more)
 
 ### Community 54 - "tls-certificates/module.test.ts"
-Cohesion: 0.13
-Nodes (22): EXPIRY_WARN_DAYS, MAX_TLS_REQUEST_BYTES, confirmOpen(), ADMIN, answer(), CA(), cert(), click() (+14 more)
+Cohesion: 0.06
+Nodes (52): EXPIRY_WARN_DAYS, expiryMark(), fillDetails(), markElement(), MAX_TLS_REQUEST_BYTES, namesList(), TlsCertificatesModule, TlsCertificatesOptions (+44 more)
 
-### Community 56 - "gateway-settings/module.test.ts"
-Cohesion: 0.16
-Nodes (21): GatewaySettingsModule, GatewaySettingsOptions, ADMIN, chosen(), clickSave(), el(), errorText(), hidden() (+13 more)
+### Community 56 - "ui-modal.test.ts"
+Cohesion: 0.06
+Nodes (40): Solace mock, cloneMessage(), createSolacePublisher(), ackListener(), dispose(), rejectAllPending(), rejectListener(), send() (+32 more)
 
 ### Community 57 - "tls.ts"
 Cohesion: 0.08
-Nodes (42): certInfo(), clone(), createTls(), addTrust(), check(), get(), pair(), removeTrust() (+34 more)
+Nodes (41): certInfo(), clone(), createTls(), addTrust(), check(), get(), pair(), removeTrust() (+33 more)
 
 ### Community 58 - "backup.go"
 Cohesion: 0.04
-Nodes (64): diffByName(), sameRecord(), TestBackup_DiffIgnoresRev(), TestBackup_DiffShowsTwoFactor(), withoutRev(), backupFileInfo, backupRunJSON, backupScheduleJSON (+56 more)
+Nodes (62): backupRunJSON, backupScheduleJSON, backupStatusJSON, TestSecret_OnlyJSONCarriesIt(), hostedInfo, importBasis, importJSON, importResultJSON (+54 more)
 
 ### Community 59 - "fileutil_test.go"
-Cohesion: 0.12
-Nodes (40): commitStep, commitJournal(), newJournal(), recoverDataDir(), crashAfter(), damageTemps(), eachTemp(), failAfter() (+32 more)
+Cohesion: 0.08
+Nodes (51): commitStep, checkJournalName(), commitJournal(), journalTargetNames(), newJournal(), parseTxn(), recoverDataDir(), recoverDir() (+43 more)
 
 ### Community 60 - "queue-discovery module"
 Cohesion: 0.29
@@ -521,31 +529,31 @@ Nodes (15): Connecting, Contents, Demo accounts, Demo controls, Demo controls, D
 
 ### Community 63 - "message.ts"
 Cohesion: 0.05
-Nodes (70): PAYLOAD_SAMPLES, PayloadSample, BINARY_SAMPLE, buildMessage(), buildSample(), consume(), CONTENT_TYPES, DESTINATION_FIELDS (+62 more)
+Nodes (50): PAYLOAD_SAMPLES, PayloadSample, buildMessage(), buildSample(), AuthenticationScheme, DestinationType, LogLevel, MessageDeliveryModeType (+42 more)
 
 ### Community 64 - "Managed Variant (RBAC)"
 Cohesion: 0.25
 Nodes (8): Admin modules + the Go store, Build-time flag, Credential transform (posture only — algorithm is code-only), Discovery filtering + queue-browser guardrails (zero changes to those modules), Kernel gating, managed-connections (the bridge), Managed Variant (RBAC), RBAC state + matchers
 
 ### Community 65 - "store_test.go"
-Cohesion: 0.07
-Nodes (92): Writing to the store, TestBackupAPI_ImportBasis(), TestBackupAPI_ImportWriteFailures(), TestBackupService_MissingKeyBesideAScheduleRefusesToStart(), loadStore(), bootstrapFixture(), currentConn(), currentUser() (+84 more)
+Cohesion: 0.06
+Nodes (95): Writing to the store, TestBackupAPI_ImportBasis(), TestBackupAPI_ImportWriteFailures(), TestBackupService_MissingKeyBesideAScheduleRefusesToStart(), parseStoreKey(), loadStore(), bootstrapFixture(), currentConn() (+87 more)
 
 ### Community 66 - "service-verify.ts"
-Cohesion: 0.05
-Nodes (54): Solace mock, cloneMessage(), createSolacePublisher(), ackListener(), dispose(), rejectAllPending(), rejectListener(), send() (+46 more)
+Cohesion: 0.10
+Nodes (29): SempContext, ACCUMULATE_IDLE_MS, BIND_PROBE_TIMEOUT_MS, IDLE_TIMEOUT_MS, PUBLISH_CONCURRENCY_HIGH, PUBLISH_CONCURRENCY_LOW, CopyHooks, runCopyJob() (+21 more)
 
 ### Community 67 - "runDirectChecks"
-Cohesion: 0.15
-Nodes (23): basic(), bcheck(), bindInQueueBrowser(), bindQueue(), check(), closeOpened(), directSempPath(), drain() (+15 more)
+Cohesion: 0.21
+Nodes (17): basic(), bcheck(), bindQueue(), check(), closeOpened(), directSempPath(), drain(), sempPreflightProblem() (+9 more)
 
 ### Community 68 - "user-management/service.ts"
-Cohesion: 0.10
-Nodes (20): AccessLevel, ACCESS_PROMPT, AccessTest, createAccessTest(), evaluate(), note(), renderOptions(), grantedModules() (+12 more)
+Cohesion: 0.11
+Nodes (18): ACCESS_PROMPT, AccessTest, createAccessTest(), evaluate(), note(), renderOptions(), grantedModules(), LEVELS (+10 more)
 
 ### Community 69 - "managed.go"
 Cohesion: 0.09
-Nodes (28): auditWriter, bodyRev, clientJSON, clientSeenJSON, connJSON, connListJSON, connSaveJSON, recoverPanics() (+20 more)
+Nodes (27): auditWriter, bodyRev, clientJSON, clientSeenJSON, connJSON, connListJSON, connSaveJSON, connectionSaveAction() (+19 more)
 
 ### Community 70 - "dev.sh"
 Cohesion: 0.15
@@ -560,8 +568,8 @@ Cohesion: 0.07
 Nodes (28): name, permissions, runs-on, steps, strategy, build-mode, language, jobs (+20 more)
 
 ### Community 73 - "managedRequest"
-Cohesion: 0.12
-Nodes (7): exchange(), managedRequest(), createManagedService(), createBackupService(), createTlsService(), createUserMgmtService(), userPath()
+Cohesion: 0.15
+Nodes (5): exchange(), managedRequest(), createManagedService(), createBackupService(), createTlsService()
 
 ### Community 74 - "SEMP v2 Paged Discovery (core library)"
 Cohesion: 0.33
@@ -576,12 +584,12 @@ Cohesion: 0.10
 Nodes (21): A number the page cannot read, A value the gateway refuses, Access, An allow list that would lock you out, Audit trail, Broker trust, Connections, Gateway Settings (+13 more)
 
 ### Community 77 - "broker-hosts.test.ts"
-Cohesion: 0.08
-Nodes (20): BROKER_HOSTS_TEXT, BrokerHosts, BrokerHostsElements, BrokerHostsLocks, BrokerHostsOptions, BrokerHostsText, BrokerHostValues, BrokerType (+12 more)
+Cohesion: 0.11
+Nodes (18): BROKER_HOSTS_TEXT, BrokerHostsElements, BrokerHostsLocks, BrokerHostsOptions, BrokerHostsText, BrokerHostValues, BrokerType, createBrokerHosts() (+10 more)
 
 ### Community 78 - ".ServeHTTP"
-Cohesion: 0.13
-Nodes (12): setForwarded(), writeRateLimited(), sempRelay, headerHasToken(), isWebSocketUpgrade(), parseSMFPath(), sameOriginSocket(), upgradeScheme() (+4 more)
+Cohesion: 0.08
+Nodes (22): setForwarded(), brokerTarget, bodyDeadline(), connectionNamed(), writeRateLimited(), setAppPageHeaders(), parseRelayPath(), safeSegment() (+14 more)
 
 ### Community 79 - "createQueuePicker"
 Cohesion: 0.13
@@ -596,32 +604,32 @@ Cohesion: 0.40
 Nodes (5): code:block4 (Queue Copy                         Connections              ), code:block5 (Any Module                     Kernel                       ), Cross-Module Event Flow, State Change Propagation, VPN-switch handoff (Queue Copy / Queue Browser → Connections)
 
 ### Community 82 - "queue-copy/module.ts"
-Cohesion: 0.03
-Nodes (119): ProvisionedTarget, ALWAYS_VISIBLE, canOperate(), explainAccess(), findQueueRow(), findVpnRow(), isQueueVisible(), matchesAny() (+111 more)
+Cohesion: 0.08
+Nodes (53): ProvisionedTarget, DESTINATION_SDK_CONNECT, formatBytes(), applyDestMode(), applyDestPrefill(), applySourceMode(), applySourceReadonly(), clearDestTypedSecrets() (+45 more)
 
 ### Community 83 - "Kernel Test Suite"
 Cohesion: 0.40
 Nodes (4): copyToClipboard button feedback test, createMockModule (test helper), setupDOM (test helper), Kernel Test Suite
 
 ### Community 84 - "ManagedResult"
-Cohesion: 0.14
-Nodes (5): ManagedResult, ManagedService, ConnMgmtService, SettingsService, UserMgmtService
+Cohesion: 0.12
+Nodes (6): ManagedResult, ManagedDialer, ManagedService, ConnMgmtService, SettingsService, UserMgmtService
 
-### Community 86 - "defaultConfig"
-Cohesion: 0.05
-Nodes (75): flattenSettings(), mergeByName(), newBackupKey(), openBackup(), sealBackup(), sessionEnders(), settingsChanges(), sortedKeys() (+67 more)
+### Community 86 - "openBackup"
+Cohesion: 0.11
+Nodes (37): newBackupKey(), openBackup(), sealBackup(), envelope(), mustSealer(), reseal(), sampleBackup(), sealed() (+29 more)
 
 ### Community 87 - "User Guide"
-Cohesion: 0.18
-Nodes (11): Change marks, Choosing the columns, Choosing what is read, Filtering the rows, How the popup reads the broker, Long lists, Opening a queue, Queue Monitor (+3 more)
+Cohesion: 0.11
+Nodes (18): Change marks, Choosing the columns, Choosing what is read, Contents, Examples, Filtering the rows, Finding a subscription, How the popup reads the broker (+10 more)
 
 ### Community 88 - "contract.test.ts"
-Cohesion: 0.09
-Nodes (39): clientUsernameOk(), sempUsernameOk(), UpstreamAnswer, BROKER_RULE, brokerUsernamesProblem(), CLIENT_SCHEMES, connectionProblem(), hasControl() (+31 more)
+Cohesion: 0.06
+Nodes (58): clientUsernameOk(), sempUsernameOk(), delay(), connsProblem(), route(), forward(), headerOf(), parseRelayPath() (+50 more)
 
 ### Community 89 - "configfile_test.go"
-Cohesion: 0.14
-Nodes (26): configVerifier(), decodeConfigFile(), defaultFileConfig(), encodeConfigFile(), seedConfigFile(), TestConfigVerifier_RefusesWhatAStartWouldRefuse(), TestDecodeConfigFile_EmptyBadYAMLBadVersion(), TestDecodeConfigFile_MissingKeysKeepDefaults() (+18 more)
+Cohesion: 0.17
+Nodes (14): configVerifier(), decodeConfigFile(), encodeConfigFile(), seedConfigFile(), TestDecodeConfigFile_EmptyBadYAMLBadVersion(), TestDecodeConfigFile_MissingKeysKeepDefaults(), TestDecodeConfigFile_OnFailureDefaultsAndIsWritten(), TestDecodeConfigFile_TwoFactorDefaultsAndIsWritten() (+6 more)
 
 ### Community 90 - "net.Conn"
 Cohesion: 0.20
@@ -636,8 +644,8 @@ Cohesion: 0.32
 Nodes (15): BLOCK_TAGS, blocks(), chapterMarkdown(), codeSpan(), DOCS_URL, escapeText(), fenced(), figure() (+7 more)
 
 ### Community 94 - "throttle.ts"
-Cohesion: 0.11
-Nodes (12): createConnectWindow(), createRequestBudget(), createThrottle(), record(), waitOf(), Failures, LoginLimits, userKey() (+4 more)
+Cohesion: 0.12
+Nodes (11): createConnectWindow(), createRequestBudget(), createThrottle(), record(), waitOf(), Failures, LoginLimits, userKey() (+3 more)
 
 ### Community 95 - "testing.T"
 Cohesion: 0.04
@@ -656,24 +664,24 @@ Cohesion: 0.17
 Nodes (6): Architecture Notes, code:bash (npm install && npm test), Contributing, Development Workflow, Getting Started, Pull Request Checklist
 
 ### Community 100 - "Deployment Guide"
-Cohesion: 0.06
-Nodes (30): name, services, volumes, gateway-data, gateway-tls, provisioned-backup, provisioned-data, provisioned-tls (+22 more)
+Cohesion: 0.08
+Nodes (19): name, services, volumes, gateway-data, gateway-tls, provisioned-backup, provisioned-data, provisioned-tls (+11 more)
 
 ### Community 101 - "package.json"
-Cohesion: 0.12
-Nodes (17): allowScripts, esbuild@0.25.12, dependencies, jszip@3.10.2, solclientjs@10.18.3, eslint@10.15.0, vite@^6.4.5, @vitest/coverage-v8@^4.1.12 (+9 more)
+Cohesion: 0.08
+Nodes (33): NO_CONSOLE, NO_GET_BY_ID, allowScripts, esbuild@0.25.12, dependencies, jszip@3.10.2, solclientjs@10.18.3, devDependencies (+25 more)
 
 ### Community 104 - "required"
 Cohesion: 0.03
-Nodes (89): Adding a New Module, Code Conventions, CSS, DOM Access, Error Handling, File Organization, Laying out an admin page, Linting (+81 more)
+Nodes (83): Adding a New Module, Laying out an admin page, pickQueue() reusable picker, askReload(), goneMessage(), handleConflict(), STALE_IMPORT_MESSAGE, staleMessage() (+75 more)
 
 ### Community 105 - "dest-provisioned.test.ts"
 Cohesion: 0.07
 Nodes (31): cardError(), cardStatus(), connectBtn(), connectedWithTarget(), { destSempConnect, destSempDisconnect, destSolConnect, destSolDisconnect }, { destSempHooks, destSolHooks }, DIALER, dialling() (+23 more)
 
-### Community 107 - "server/semp-v1.ts"
-Cohesion: 0.23
-Nodes (21): allQueues(), findQueueAnyVpn(), MockQueue, queueRates(), spoolUsage(), vpnOn(), clientsXml(), esc() (+13 more)
+### Community 107 - "broker/store.ts"
+Cohesion: 0.09
+Nodes (54): allQueues(), BINARY_SAMPLE, CONTENT_TYPES, DESTINATION_FIELDS, fill(), findQueueAnyVpn(), getQueue(), key() (+46 more)
 
 ### Community 108 - "gateway"
 Cohesion: 0.11
@@ -681,11 +689,11 @@ Nodes (17): LOG_LEVEL, cap_drop, environment, image, ports, privileged, read_onl
 
 ### Community 109 - "gateway/types.ts"
 Cohesion: 0.06
-Nodes (41): AccessExplanation, QGlob, TwoFactorMode, BackupDoc, anyMatch(), BrokerTarget, clientHost(), cloneConn() (+33 more)
+Nodes (43): DialResponse, QGlob, TwoFactorMode, BackupDoc, anyMatch(), clientHost(), cloneConn(), cloneTotp() (+35 more)
 
-### Community 111 - "managed-semp-filter.ts"
-Cohesion: 0.33
-Nodes (5): filterSempFetch(), isListedVpn(), rowField(), SempFetch, isVpnVisible()
+### Community 111 - "rbac.ts"
+Cohesion: 0.16
+Nodes (20): filterSempFetch(), isListedVpn(), rowField(), SempFetch, AccessExplanation, AccessLevel, ALWAYS_VISIBLE, canOperate() (+12 more)
 
 ### Community 112 - "notification-center/index.ts"
 Cohesion: 0.07
@@ -695,33 +703,29 @@ Nodes (23): createNotificationCenter(), changed(), defaultStorage(), el(), isEnt
 Cohesion: 0.27
 Nodes (9): Queue Browser module template, Queue Copy module template, Queue Discovery module template, Queue Subscription Explorer module template, Desktop-only viewport gate, App Shell index.html, <!-- @module-templates --> marker, Sidebar (nav + status footer) (+1 more)
 
-### Community 114 - "developer-guide.md"
-Cohesion: 0.20
-Nodes (8): Contents, Examples, Finding a subscription, Keeping the list up to date, Queue Subscriptions, User Guide, What you can type, README
-
 ### Community 115 - "managed-panel.test.ts"
 Cohesion: 0.08
 Nodes (26): account(), activityMock, announcements(), clickConnect(), connectError(), connectToB1Vpn1(), connectWithSession(), directConnect() (+18 more)
 
 ### Community 118 - "showToast"
-Cohesion: 0.19
-Nodes (14): TaggedLogger, createVpnSwitch(), connectTo(), onDown(), onUp(), fail(), finish(), request() (+6 more)
+Cohesion: 0.09
+Nodes (23): TaggedLogger, showToast(), createVpnSwitch(), connectTo(), onDown(), onUp(), fail(), finish() (+15 more)
 
 ### Community 119 - "demo-flow.test.ts"
-Cohesion: 0.04
-Nodes (56): AppContext (Dependency Injection), EventBus (Cross-Module Communication), Factory Pattern, Key Concepts, The Module Contract, PwaModule, src/main.ts application bootstrap, AboutModule (+48 more)
+Cohesion: 0.06
+Nodes (45): AboutModule, contentsButton(), followReading(), installManual(), show(), turnTo(), installTabs(), panelOf() (+37 more)
 
 ### Community 120 - "resolveConfig"
-Cohesion: 0.24
-Nodes (17): resolveConfig(), clearSeedEnv(), removedNames(), TestResolveConfig_FileWinsAndReportsOverrides(), TestResolveConfig_IgnoresTheRemovedAppDir(), TestResolveConfig_IgnoresTheRemovedStoreKeys(), TestResolveConfig_IgnoresTheRemovedStoreVariables(), TestResolveConfig_InvalidEnvFailsWithoutWriting() (+9 more)
+Cohesion: 0.27
+Nodes (19): resolveConfig(), clearSeedEnv(), removedNames(), TestEnvOverrides_EveryVariableAndBoolParsing(), TestModuleSettings_ForUser(), TestResolveConfig_FileWinsAndReportsOverrides(), TestResolveConfig_IgnoresTheRemovedAppDir(), TestResolveConfig_IgnoresTheRemovedStoreKeys() (+11 more)
 
 ### Community 121 - "createPages"
 Cohesion: 0.34
 Nodes (17): groupSecret(), createPages(), codeField(), field(), frame(), hidden(), hide(), onLinkClick() (+9 more)
 
-### Community 122 - "Two-factor sign-in"
-Cohesion: 0.25
-Nodes (8): A lost phone, Backups and two-factor, Choosing a mode, Recovery codes, Setting it up, Signing in with a code, The gateway's clock, Two-factor sign-in
+### Community 122 - "queue-monitor/module.test.ts"
+Cohesion: 0.06
+Nodes (30): Event Handling, BusEvents, EventBus, ColumnPrefs, COLUMNS_STORAGE_KEY, createColumnPrefs(), defaultStorage(), log (+22 more)
 
 ### Community 123 - "browser"
 Cohesion: 0.12
@@ -732,20 +736,20 @@ Cohesion: 0.20
 Nodes (4): fire(), GLOBALS, pending(), shell
 
 ### Community 125 - "mock-broker/fixtures.ts"
-Cohesion: 0.04
-Nodes (86): listQueues(), listVpns(), brokerVpns(), delay(), FAULT, Fault, QUEUE_STATE, QueueState (+78 more)
+Cohesion: 0.05
+Nodes (67): seed(), FAULT, MOCK_HOST, QUEUE_STATE, resetScenario(), scenario, ScenarioState, seedState() (+59 more)
 
 ### Community 126 - "queue-monitor/service.test.ts"
-Cohesion: 0.17
-Nodes (22): QueueDetail, CLIENTS, clientsXml(), DETAIL_FIELDS, detailReply(), elements(), eventXml(), head() (+14 more)
+Cohesion: 0.10
+Nodes (29): NO_RATES, QueueDetail, QueueRates, ALL_VPNS, PAGE_SIZE, pollTargets(), found(), CLIENTS (+21 more)
 
 ### Community 127 - "main_test.go"
-Cohesion: 0.09
-Nodes (47): boolEnv(), envOr(), loadConfig(), main(), newRootHandler(), parseLogLevel(), parseStrictBool(), printVersionIfRequested() (+39 more)
+Cohesion: 0.08
+Nodes (46): boolEnv(), envOr(), loadConfig(), parseLogLevel(), parseStrictBool(), expectLogged(), gatewayClient(), gatewayDir() (+38 more)
 
 ### Community 131 - "state.js"
 Cohesion: 0.04
-Nodes (87): Circular Dependency Resolution, openModal(), BLOB_URL_REVOKE_DELAY_MS, downloadBlob(), saveBlob(), SaveFilePickerWindow, errMessage(), solaceErrorText() (+79 more)
+Nodes (85): AppContext (Dependency Injection), Circular Dependency Resolution, EventBus (Cross-Module Communication), Factory Pattern, Key Concepts, The Module Contract, Integration tests, BLOB_URL_REVOKE_DELAY_MS (+77 more)
 
 ### Community 132 - "Developer Guide"
 Cohesion: 0.13
@@ -760,12 +764,12 @@ Cohesion: 0.13
 Nodes (15): Adding a connection, Client (messaging), Conn. Mgmt, Deleting a connection, Editing a connection, Finding a connection, Message VPNs, Passwords (+7 more)
 
 ### Community 138 - "managedEnv"
-Cohesion: 0.09
-Nodes (14): auditLog, auditSettings, newTestAuditor(), runRevCases(), managedEnv, noRedirects(), postTo(), restartServe() (+6 more)
+Cohesion: 0.14
+Nodes (5): auditLog, runRevCases(), managedEnv, revCase, settingsJSON
 
 ### Community 139 - "prefs.ts"
-Cohesion: 0.11
-Nodes (9): ColumnPrefs, COLUMNS_STORAGE_KEY, createColumnPrefs(), defaultStorage(), log, DEFAULTS, KNOWN, memoryStorage() (+1 more)
+Cohesion: 0.18
+Nodes (4): DEFAULTS, KNOWN, memoryStorage(), refusing()
 
 ### Community 140 - "Connections"
 Cohesion: 0.09
@@ -776,16 +780,16 @@ Cohesion: 0.12
 Nodes (16): exclude, paths, exclude, project, id, labels, locator, name (+8 more)
 
 ### Community 148 - "Kernel.installModule"
-Cohesion: 0.22
-Nodes (6): createService (subscription-explorer), Kernel.appSetState(), Kernel.installModule(), Kernel.sempFetch(), Kernel.start(), primarySempContextFrom
+Cohesion: 0.11
+Nodes (15): compareMsgIds, fetchNewestMsgIdViaSempV1, normalizeAccessType, parseSempV1Response, verifySource, verifyViaQueueBrowserAccumulate, verifyViaSempV1, createService (subscription-explorer) (+7 more)
 
-### Community 152 - "devDependencies"
-Cohesion: 0.15
-Nodes (13): devDependencies, jsdom@^29.0.1, playwright-core@1.65.0, @types/node@^25.6.0, typescript@^5.7.3, vite-plugin-singlefile@^2.3.3, vitest@^4.1.12, jsdom (+5 more)
+### Community 152 - "trustHolder"
+Cohesion: 0.09
+Nodes (25): TestLive_ApplyCarriesSkipVerifyIntoTheTrustHolder(), dialUpstreamTLS(), dropAuthChallenge(), dropSessionCookie(), dropSessionSetCookie(), newReverseProxy(), newUpstreamTransport(), TestDialUpstreamTLS_FailsBeforeTheHandshakeWhenItCannotConnect() (+17 more)
 
 ### Community 154 - "store"
-Cohesion: 0.05
-Nodes (58): connName(), userName(), brokerTarget, clientRec, connRec, connsDoc, TestContract_Validation(), flexStr (+50 more)
+Cohesion: 0.06
+Nodes (51): connName(), sessionEnders(), TestBackup_SharedVector(), clientRec, connRec, connsDoc, TestContract_Validation(), flexStr (+43 more)
 
 ### Community 155 - "updates"
 Cohesion: 0.12
@@ -796,20 +800,20 @@ Cohesion: 0.14
 Nodes (15): classify(), GATED, isLatestVulnerable(), main(), npm(), versions(), argv, child (+7 more)
 
 ### Community 157 - "smf_test.go"
-Cohesion: 0.09
-Nodes (28): dialBody(), TestDial_ConnectsAreRateLimitedPerUser(), TestDial_ConnectsPerMinuteIsReadLive(), TestDial_IsAuditedOnlyWhileAccessIsOn(), TestDial_IssuesTheVPNCredential(), TestDial_PathRoundTripsThroughTheGate(), TestDial_Refusals(), TestSecret_OnlyJSONCarriesIt() (+20 more)
+Cohesion: 0.10
+Nodes (27): fakeAnswer, fakeSMFBroker, newManagedEnvWith(), TestRelay_GoesUnderTheConnectionsURLPath(), TestRelay_UsesTheConnectionsScheme(), newFakeSMFBroker(), newSMFEnv(), TestParseSMFPath() (+19 more)
 
 ### Community 159 - "ConnectionsModule Test Suite"
 Cohesion: 0.14
 Nodes (4): Connections module HTML template, createTestContext (test helper), ConnectionsModule Test Suite, connections/ui Test Suite
 
-### Community 160 - "Testing"
-Cohesion: 0.29
-Nodes (7): Contents, Coverage policy, Running the tests, Testing, Thresholds and floors, v8 ignore policy, Who this is for
+### Community 160 - "ui-modal.ts"
+Cohesion: 0.10
+Nodes (29): SolacePublisher, CopyMode, DEST_SCOPES, DestCredMode, DestForm, DestLive, destLive(), destMessagingHost() (+21 more)
 
 ### Community 161 - "quietLogger"
-Cohesion: 0.05
-Nodes (75): adminHandler, hostedInfo, TestRecoverPanics_LogsAndAnswers500(), gateway config struct + loadConfig, go-web-proxy main (gateway entrypoint), root mux (hosted/proxy/pwa routing), accessLog(), appIndexFile() (+67 more)
+Cohesion: 0.08
+Nodes (48): adminHandler, gateway config struct + loadConfig, go-web-proxy main (gateway entrypoint), root mux (hosted/proxy/pwa routing), accessLog(), appIndexFile(), firstSegment(), hostedHandler (/hosted endpoint) (+40 more)
 
 ### Community 163 - "Queue Browser"
 Cohesion: 0.12
@@ -820,39 +824,39 @@ Cohesion: 0.19
 Nodes (9): newDialer(), newRateWindow(), smfPathFor(), dialer, dialRequest, dialResponse, rateWindow, secret (+1 more)
 
 ### Community 165 - "Provisioned Mode"
-Cohesion: 0.18
-Nodes (11): Administer, Back up and restore, Contents, How it works, Provisioned Mode, Security checklist, Start it, Stored files and recovery (+3 more)
+Cohesion: 0.07
+Nodes (29): A lost phone, Administer, Audit settings, Back up and restore, Backups and two-factor, Choosing a mode, Configure, Connection modes (+21 more)
 
 ### Community 166 - "Provisioned connections"
 Cohesion: 0.12
 Nodes (17): Changing your password, Connecting to a broker, Disconnecting and signing out, Other messages, Provisioned connections, Refreshing your list, Setting it up, Signing in (+9 more)
 
 ### Community 167 - "configfile.go"
-Cohesion: 0.09
-Nodes (28): Adding a gateway config.yaml setting, TestParseCIDRs(), checkAuditOnFailure(), checkModuleIDs(), checkRenamedEnv(), defaultSecretPaths(), intInRange(), moduleCatalog() (+20 more)
-
-### Community 169 - "backup/service.ts"
 Cohesion: 0.13
-Nodes (15): BackupFile, BackupSchedule, BackupService, BackupStatus, ImportChoices, ImportPreview, ImportResult, ImportSource (+7 more)
+Nodes (19): Adding a gateway config.yaml setting, checkModuleIDs(), checkRenamedEnv(), defaultSecretPaths(), envOverrides(), moduleCatalog(), removedInUse(), removedTLSPaths() (+11 more)
+
+### Community 169 - "backup/service.test.ts"
+Cohesion: 0.83
+Nodes (3): answer(), fetchMock(), sent()
 
 ### Community 172 - "queue-monitor/service.ts"
-Cohesion: 0.11
-Nodes (31): visibleQueueRows(), PAGE_DELAY_MS, SempListBody, SempRow, subscriptionRows(), SUBSCRIPTIONS_PAGE_SIZE, subscriptionsRpc(), unfilteredPrimarySempContext() (+23 more)
+Cohesion: 0.19
+Nodes (24): visibleQueueRows(), subscriptionRows(), SUBSCRIPTIONS_PAGE_SIZE, subscriptionsRpc(), fetchSempV1Pages(), unfilteredPrimarySempContext(), escapeXml(), queueFilterProblem() (+16 more)
 
-### Community 173 - "connections/module.ts"
-Cohesion: 0.05
-Nodes (39): coerceConnConfig(), CONN_MODE_VALUES, CONN_MODES_VALUES, ConnDeploymentConfig, ConnMode, ConnModes, DEFAULT_CONN_CONFIG, DeploymentConfig (+31 more)
+### Community 173 - "createSlideChoice"
+Cohesion: 0.06
+Nodes (28): Code Conventions, CSS, Error Handling, File Organization, Linting, Logging standard, Modals, TypeScript (+20 more)
 
 ### Community 174 - "tls.go"
-Cohesion: 0.04
-Nodes (37): Auditing an action, Changing the TLS files, Gateway and Admin How-tos, Writing a config.yaml by hand (development only), certHolder, standardRoots, browserKeyProblem(), newCertHolder() (+29 more)
+Cohesion: 0.06
+Nodes (33): Changing the TLS files, certHolder, appendPEMCerts(), browserKeyProblem(), encodeCertificates(), fileExists(), generateSelfSigned(), newCertHolder() (+25 more)
 
 ### Community 175 - "Code Standards"
 Cohesion: 0.25
 Nodes (8): Code Standards, code:ts (import { required } from '../../core/dom';), DOM Access, Error Handling, Event Handling, File Organization, Modals, TypeScript / JavaScript
 
 ### Community 176 - "contract_test.go"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (32): contractAllStrings(), contractAnswerSpans(), contractNormalize(), contractNormalizeCert(), contractNormalizeCerts(), contractNormalizeRevs(), contractResolveBody(), contractRewrite() (+24 more)
 
 ### Community 177 - "Administration"
@@ -868,16 +872,16 @@ Cohesion: 0.11
 Nodes (19): Before you move messages, Copy or Move, How a run ends, How the check works, Picking a queue, Queue Copy, Running a copy or a move, Starting (+11 more)
 
 ### Community 180 - "required"
-Cohesion: 0.08
-Nodes (37): boot(), DEFAULT_LOG_LEVEL, LogLevel, DEBUG, ERROR, INFO, SILENT, WARN (+29 more)
+Cohesion: 0.07
+Nodes (44): DOM Access, boot(), AccountControl, AccountControlOptions, AccountUser, createAccountControl(), DEFAULT_LOG_LEVEL, LogLevel (+36 more)
 
-### Community 181 - "access.go"
-Cohesion: 0.16
-Nodes (12): Gateway contract cases, clientIP(), normalizeAddr(), prefixContains(), accessConfig, apiError, clientCtxKey, refusalError (+4 more)
+### Community 181 - ".checkSettings"
+Cohesion: 0.40
+Nodes (5): Gateway contract cases, apiError, invalidRefusal(), TestRefusalError_IsAnsweredAsItSays(), newRefusal()
 
 ### Community 182 - "runChecks"
-Cohesion: 0.12
-Nodes (34): adminSession(), configureGateway(), createScratch(), errorCode(), expect(), invalidProblem(), basisMoved(), createCookieJar() (+26 more)
+Cohesion: 0.19
+Nodes (26): adminSession(), configureGateway(), createScratch(), errorCode(), expect(), invalidProblem(), certFingerprint(), createCookieJar() (+18 more)
 
 ### Community 183 - "gateway"
 Cohesion: 0.12
@@ -908,8 +912,8 @@ Cohesion: 0.50
 Nodes (4): code:block1 (+-----------------------------------------------------------), Hosted mode (gateway tunnelling), Publishing pipeline (`solace-publisher`), System Overview
 
 ### Community 191 - "detail.test.ts"
-Cohesion: 0.11
-Nodes (15): QueueDetailPopup, IDLE_PAUSE_MS, POLL_INTERVAL_MS, DetailResult, TopicsResult, advance(), body(), dialog() (+7 more)
+Cohesion: 0.13
+Nodes (12): QueueDetailPopup, DetailResult, TopicsResult, advance(), body(), dialog(), el(), openAndSettle() (+4 more)
 
 ### Community 192 - "CSS Organization"
 Cohesion: 0.50
@@ -924,56 +928,56 @@ Cohesion: 0.14
 Nodes (14): needs, uses, jobs, gates, pages, plan, latest, ship_binaries (+6 more)
 
 ### Community 195 - "parse.ts"
-Cohesion: 0.15
-Nodes (22): CONSUMER_FIELDS, FieldSpec, INFO_FIELDS, listedQueue(), listedQueues(), NO_RATES, parseQueueInfo(), QueueInfo (+14 more)
+Cohesion: 0.19
+Nodes (20): CONSUMER_FIELDS, detailRows(), FieldSpec, INFO_FIELDS, listedQueue(), listedQueues(), parseQueueInfo(), parseQueueRates() (+12 more)
 
 ### Community 196 - "issueCert"
 Cohesion: 0.33
 Nodes (7): keyLine(), issueCert(), issueExpiredCert(), makeCA(), resolutionOverride(), rsaKeyPair(), writeMaterial()
 
-### Community 197 - "Configure"
-Cohesion: 0.29
-Nodes (7): Audit settings, Configure, Connection modes, Environment variables, Sessions and sign-in, What users may open, Who can reach the gateway
+### Community 197 - "vite.config.ts"
+Cohesion: 0.07
+Nodes (18): moduleRegistryPlugin(), scripts/vite-build.mjs wrapper, src/main.ts application bootstrap, modules, TS path aliases (@core, @modules), MOCK_REDIRECTS table, appVersion, DEMO_BOOTS (+10 more)
 
 ### Community 198 - "SEMP v1 Pagination (Queue Subscription Explorer)"
 Cohesion: 0.67
 Nodes (3): code:ts (let body: string | null = INITIAL_BODY;       // <rpc>…<num-), SEMP v1 Pagination (Queue Subscription Explorer), Topic intersection filter
 
 ### Community 199 - "tls-certificates/service.ts"
-Cohesion: 0.16
-Nodes (12): CertificateBody, CertInfo, StandardRoots, TlsService, TlsView, TrustBody, TrustFile, RFC-3339 (+4 more)
+Cohesion: 0.20
+Nodes (10): CertificateBody, StandardRoots, TlsService, TrustBody, TrustFile, RFC-3339, answer(), CERT (+2 more)
 
-### Community 200 - "fileConfigFromConfig"
-Cohesion: 0.13
-Nodes (18): config, envOverrides(), fileConfigFromConfig(), levelName(), onFailureOrDefault(), prefixStrings(), TestEnvOverrides_EveryVariableAndBoolParsing(), TestFileConfigFromConfig_NewFieldsUnsetGiveTheDefaults() (+10 more)
+### Community 200 - "config"
+Cohesion: 0.25
+Nodes (7): config, levelName(), TestLevelName(), logStartup(), modeName(), validateConnModes(), TestValidateConnModes()
 
 ### Community 201 - "run"
-Cohesion: 0.29
-Nodes (15): abort(), browserOn(), compose(), connectBrowser(), describeBroker(), insecure(), maskSecrets(), main() (+7 more)
+Cohesion: 0.24
+Nodes (17): abort(), browserOn(), compose(), connectBrowser(), describeBroker(), insecure(), maskSecrets(), loadPlaywright() (+9 more)
 
 ### Community 203 - "detail.ts"
-Cohesion: 0.08
-Nodes (49): createQueueDetail(), delay(), finish(), onPollerState(), readTopics(), renderBody(), renderStatus(), run() (+41 more)
+Cohesion: 0.07
+Nodes (50): createQueueDetail(), delay(), finish(), onPollerState(), readTopics(), renderBody(), renderStatus(), run() (+42 more)
 
 ### Community 204 - "collectDetails"
-Cohesion: 0.16
-Nodes (14): askLine(), askSecret(), checkedAlias(), collectDetails(), aliasAddress(), detailsFileText(), dnsRule(), dnsServers() (+6 more)
+Cohesion: 0.13
+Nodes (17): aliasLookup(), askLine(), askSecret(), checkedAlias(), collectDetails(), aliasAddress(), detailsFileText(), dnsRule() (+9 more)
 
 ### Community 206 - "connection-management/service.ts"
 Cohesion: 0.21
 Nodes (6): connPath(), createConnMgmtService(), ManagedConnRecord, ManagedConnVpn, VpnLookup, CONN
 
-### Community 207 - "Certificates from the console"
-Cohesion: 0.22
-Nodes (9): Audit trail, Certificates from the console, Letting the console manage them, Locking them, Paths come from the environment, Restart gateway, What applies at once, The checks (+1 more)
+### Community 207 - "Testing"
+Cohesion: 0.07
+Nodes (27): Audit trail, Certificates from the console, Letting the console manage them, Locking them, Paths come from the environment, Restart gateway, What applies at once, Broker details (+19 more)
 
 ### Community 208 - "live"
-Cohesion: 0.14
-Nodes (6): TestAuditor_NilRecordsNothing(), auditor, hostedHandler, live, liveSettings, gateDirect()
+Cohesion: 0.12
+Nodes (7): TestAuditor_NilRecordsNothing(), auditor, gatedWriter, hostedHandler, live, liveSettings, gateDirect()
 
 ### Community 209 - "gateway-settings/service.ts"
-Cohesion: 0.18
-Nodes (5): ClientSeen, createSettingsService(), GatewaySettings, SettingsView, SETTINGS
+Cohesion: 0.20
+Nodes (4): ClientSeen, createSettingsService(), GatewaySettings, SETTINGS
 
 ### Community 211 - "direct"
 Cohesion: 0.17
@@ -991,9 +995,9 @@ Nodes (11): permissions, permissions, release, permissions, contents, packages, 
 Cohesion: 0.40
 Nodes (11): steps, steps, steps, steps, steps, steps, id, if (+3 more)
 
-### Community 215 - "settingsFile"
-Cohesion: 0.27
-Nodes (4): configSource, newSettingsFile(), settingsFile, stagedSettings
+### Community 215 - "fileConfig"
+Cohesion: 0.14
+Nodes (13): TestParseCIDRs(), checkAuditOnFailure(), intInRange(), parseCIDRs(), fileAccess, fileAudit, fileConfig, fileLogin (+5 more)
 
 ### Community 216 - "binaries"
 Cohesion: 0.20
@@ -1023,29 +1027,45 @@ Nodes (7): DOCKERFILE, PLATFORMS, env, if, needs, runs-on, image
 Cohesion: 0.43
 Nodes (5): anyMatch(), entitled(), matchGlob(), TestEntitled(), TestMatchGlob_Conformance()
 
-### Community 224 - "totpGuard"
-Cohesion: 0.33
-Nodes (4): Adding a sign-in step, need(), TestNeed_RuleOverEveryModeAdminAndEnrolment(), totpGuard
+### Community 224 - "session"
+Cohesion: 0.17
+Nodes (11): activeTicket, session, clearSigninCookie(), expired(), setSigninCookie(), TestSigninCookie_Attributes(), sessionCtxKey, sessionLimits (+3 more)
 
-### Community 225 - "How the tests are organized"
-Cohesion: 0.33
-Nodes (6): Demo and fake gateway suite, Go suite, How the tests are organized, Layout of tests, Type check and lint, Web suite
+### Community 225 - "connection-management/module.test.ts"
+Cohesion: 0.18
+Nodes (17): ConnectionManagementModule, NO_VPNS, ADMIN, CONNS, el(), hidden(), makeCtx(), saveAppliance() (+9 more)
 
-### Community 226 - "End-to-end run"
-Cohesion: 0.40
-Nodes (5): Broker details, End-to-end run, Requirements, What it changes, What it does
+### Community 226 - "fileConfigFromConfig"
+Cohesion: 0.18
+Nodes (14): defaultFileConfig(), fileConfigFromConfig(), onFailureOrDefault(), prefixStrings(), TestFileConfig_CloneIsIndependent(), TestFileConfigFromConfig_NewFieldsUnsetGiveTheDefaults(), TestToConfig_Audit(), TestToConfig_AuditOnFailureIsValidated() (+6 more)
 
-### Community 227 - "eslint.config.mjs"
-Cohesion: 0.40
-Nodes (4): NO_CONSOLE, NO_GET_BY_ID, typescript-eslint@8.74.0, typescript-eslint
+### Community 227 - "createInitialState"
+Cohesion: 0.17
+Nodes (6): createInitialState(), run(), provisionedSecondary(), setup(), fireMessage(), provisionedState()
 
-### Community 230 - "createConnTabs"
-Cohesion: 0.83
-Nodes (4): createConnTabs(), render(), setTabActive(), show()
+### Community 230 - "Deployment Options"
+Cohesion: 0.18
+Nodes (11): code:bash (docker run --rm -p 9443:9443 \), code:text (your-server/), code:bash (# Node.js), Containerised Gateway, Deployment Options, Embed in Solace Broker Web UI, Hosted PWA (zero install), Local file (dev exploration only) (+3 more)
 
-### Community 231 - "Security model"
-Cohesion: 0.67
-Nodes (3): Security model, What it does not enforce, What the gateway enforces
+### Community 231 - "net/http.Handler"
+Cohesion: 0.35
+Nodes (8): newRootHandler(), route(), stubHandler(), TestRootHandler_RobotsOnEveryResponse(), TestRootHandler_UnknownPathsAreNotFoundInGatewayMode(), TestRootHandler_WithManagedRouting(), TestRootHandler_WithoutManagedRouting(), managedRoutes
+
+### Community 232 - "backupService"
+Cohesion: 0.31
+Nodes (3): backupName(), backupRun, backupService
+
+### Community 233 - "csp.mjs"
+Cohesion: 0.36
+Nodes (9): applyCsp(), buildPolicy(), CSP_KINDS, cspProblems(), hashSource(), inlineBlocks(), markupOf(), policyFor() (+1 more)
+
+### Community 238 - "Gateway and Admin How-tos"
+Cohesion: 0.50
+Nodes (4): Auditing an action, Gateway and Admin How-tos, Writing a config.yaml by hand (development only), Outcome
+
+### Community 239 - "auditMissing"
+Cohesion: 0.50
+Nodes (4): Browser and harness notes, auditMissing(), parseAuditLog(), wroteFile()
 
 ## Ambiguous Edges - Review These
 - `queue-copy ui-modal` → `tests core/dom`  [AMBIGUOUS]
@@ -1053,22 +1073,22 @@ Nodes (3): Security model, What it does not enforce, What the gateway enforces
 
 ## Knowledge Gaps
 - **102 isolated node(s):** `github.com/solace/go-web-proxy`, `moduleFiles`, `code:ts (for await (const page of createSempDiscovery(sempCtx).fetchV)`, `RFC-3339`, `DEBUG` (+97 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1912 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **41 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1913 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **46 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `writer` connect `backup.go` to `fileutil.go`, `log/slog.Logger`, `net/http.ResponseWriter`, `writer_test.go`, `developer-guide.md`, `checksums`, `access.go`, `context.Context`, `settingsFile`, `store`, `fileutil_test.go`, `testing.T`?**
-  _High betweenness centrality (0.081) - this node is a cross-community bridge._
+- **Why does `vitest` connect `vitest` to `session.ts`, `createManagedPanel`, `state.js`, `semp-discovery.ts`, `panel.ts`, `queue-monitor/module.ts`, `prefs.ts`, `utils.ts`, `gateway/index.ts`, `queue-source.ts`, `backup.ts`, `backup/module.test.ts`, `file-kind.ts`, `createGateway`, `ui-modal.ts`, `queue-subscription-explorer/ui.ts`, `boot.managed.ts`, `user-management/module.test.ts`, `backup/service.test.ts`, `queue-monitor/service.ts`, `createSlideChoice`, `router.ts`, `required`, `poller.test.ts`, `tls-certificates/module.test.ts`, `ui-modal.test.ts`, `tls.ts`, `message.ts`, `detail.test.ts`, `service-verify.ts`, `user-management/service.ts`, `vite.config.ts`, `tls-certificates/service.ts`, `detail.ts`, `broker-hosts.test.ts`, `connection-management/service.ts`, `createQueuePicker`, `gateway-settings/service.ts`, `queue-copy/module.ts`, `contract.test.ts`, `seed.ts`, `throttle.ts`, `connection-management/module.test.ts`, `package.json`, `required`, `dest-provisioned.test.ts`, `broker/store.ts`, `rbac.ts`, `notification-center/index.ts`, `managed-panel.test.ts`, `showToast`, `demo-flow.test.ts`, `queue-monitor/module.test.ts`, `routes.test.ts`, `mock-broker/fixtures.ts`, `queue-monitor/service.test.ts`?**
+  _High betweenness centrality (0.101) - this node is a cross-community bridge._
 - **Are the 122 inferred relationships involving `newManagedEnv()` (e.g. with `Writing to the store` and `TestBackupAPI_ActionsAreAudited()`) actually correct?**
   _`newManagedEnv()` has 122 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `github.com/solace/go-web-proxy`, `moduleFiles`, `code:ts (for await (const page of createSempDiscovery(sempCtx).fetchV)` to the rest of the system?**
   _102 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `session.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.06560283687943262 - nodes in this community are weakly interconnected._
-- **Why does `User Guide` connect `developer-guide.md` to `Queue Browser`, `Provisioned connections`, `User Guide`, `Connections`, `Gateway Settings`, `Administration`, `Backup & Restore`, `Queue Copy`, `User Guide`, `Certificates`, `User Mgmt.`?**
-  _High betweenness centrality (0.072) - this node is a cross-community bridge._
+  _Cohesion score 0.06736353077816493 - nodes in this community are weakly interconnected._
+- **Why does `User Guide` connect `User Guide` to `Queue Browser`, `Provisioned connections`, `User Guide`, `Connections`, `Gateway Settings`, `Administration`, `Backup & Restore`, `developer-guide.md`, `Queue Copy`, `Certificates`, `User Mgmt.`?**
+  _High betweenness centrality (0.073) - this node is a cross-community bridge._
 - **Are the 114 inferred relationships involving `expect()` (e.g. with `expectRev()` and `expectStale()`) actually correct?**
   _`expect()` has 114 INFERRED edges - model-reasoned connections that need verification._
 

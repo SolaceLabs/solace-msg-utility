@@ -21,6 +21,8 @@ This page says what the tool does, shows the three ways to run it and points to 
 
 ## Three ways to run it
 
+![The three modes. Standalone: the browser holds the broker credentials and connects straight to the broker for SEMP and messaging. Gateway: the browser holds the credentials and connects only to the gateway on port 9443, which connects to the broker. Provisioned: the user signs in to the gateway, which keeps the credentials and connects to the broker.](images/modes.svg)
+
 | Mode | What it is | Broker credentials | Start | Try it offline |
 | --- | --- | --- | --- | --- |
 | **Standalone** | The app as a single HTML file, from GitHub Pages or any web server. Your browser connects to the broker. | Each user types them | Open the page | `demo.html` |
@@ -80,7 +82,7 @@ Every screen, field and shortcut is described click by click in the [user guide]
 - **Queue Browser** -- bind up to three queues at once and watch messages arrive in a sortable table. Inspect each message, filter by properties and body, forward messages to a topic or queue with per-message status, delete them (read-write queues only) and download them as a ZIP.
 - **Queue Copy** -- copy or move messages between queues on one broker or across brokers. A verify step checks count, size and quota first, a run is bounded to the snapshot taken at verify time, and it stops on the first error so partial state stays visible.
 - **Queue Subscriptions** -- list every VPN, queue and topic subscription your SEMP user can see, filter each column, and answer "which queues subscribe to topic X?" with Solace topic matching.
-- **Queue Monitor** -- watch the queues of the VPNs you tick in one live table: messages, spool usage and consumers, refreshed every 30 seconds while the page is open, with rises and falls marked and number filters per column. Press a queue's name to open its popup: message rates, the clients bound to it, its topic subscriptions and its settings.
+- **Queue Monitor** -- watch the queues of the VPNs you tick in one live table: messages, spool usage and consumers, read once on request or every 30 seconds with Auto-refresh on, with rises and falls marked and number filters per column. Press a queue's name to open its popup: message rates, the clients bound to it, its topic subscriptions and its settings.
 - **Administration (Provisioned mode)** -- manage users, brokers, grants, gateway settings, certificates and encrypted backups from `/solAdmin`.
 - **Self-signed certificates** -- a helper dialog explains how to trust a broker certificate that the browser blocks.
 - **Built-in manual** -- the About page shows the version you run, and its Help tab holds an illustrated chapter for each page of your build.

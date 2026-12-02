@@ -1,8 +1,9 @@
 /**
- * Pure scheduler for the Queue Monitor's polling. It runs one poll at a time,
- * waits `intervalMs` from the END of each poll, and pauses itself when the
- * user has not touched the page for `idleMs`. No DOM; the module feeds it
- * input and shows its state.
+ * Pure scheduler for the Queue Monitor's polling. It runs one poll at a time.
+ * Once started, it waits `intervalMs` from the END of each poll and pauses
+ * itself when the user has not touched the page for `idleMs`. While stopped
+ * it reads only on `refresh()`, once, and is stopped again when that read
+ * ends. No DOM; the module feeds it input and shows its state.
  */
 
 export type PollerState =
@@ -24,11 +25,17 @@ export interface PollerOptions {
 }
 
 export interface Poller {
-    /** From stopped: counts as input and polls at once. Otherwise does nothing. */
+    /**
+     * Turn the cycle on. From stopped: counts as input and polls at once.
+     * During a one-off read, that read carries on into the cycle.
+     */
     start(): void;
-    /** Abort the poll in flight, cancel the timer, go to stopped. */
+    /** Turn the cycle off: abort the poll in flight, cancel the timer, go to stopped. */
     stop(): void;
-    /** Input; polls at once from waiting or paused. A poll already in flight is left alone. */
+    /**
+     * Input; polls at once unless a poll is in flight, which is left alone.
+     * From stopped this is a one-off read, and the poller is stopped again when it ends.
+     */
     refresh(): void;
     /** Abort the poll in flight (if any) and poll again at once. Nothing while stopped. */
     restart(): void;
@@ -45,6 +52,8 @@ export function createPoller(options: PollerOptions): Poller {
     let controller: AbortController | null = null;
     let gen = 0;
     let lastInput = 0;
+    // The cycle is on: between start() and stop(). Off, a poll that ends goes to stopped.
+    let running = false;
 
     function setState(next: PollerState): void {
         current = next;
@@ -71,6 +80,10 @@ export function createPoller(options: PollerOptions): Poller {
         const settled = (): void => {
             if (myGen !== gen) return;
             controller = null;
+            if (!running) {
+                setState({ phase: 'stopped' });
+                return;
+            }
             setState({ phase: 'waiting', nextAt: now() + intervalMs });
             timer = setTimeout(onTimer, intervalMs);
         };
@@ -85,11 +98,13 @@ export function createPoller(options: PollerOptions): Poller {
 
     return {
         start() {
+            running = true;
             if (current.phase !== 'stopped') return;
             lastInput = now();
             poll();
         },
         stop() {
+            running = false;
             gen++;
             cancelTimer();
             abortInFlight();
@@ -97,7 +112,7 @@ export function createPoller(options: PollerOptions): Poller {
         },
         refresh() {
             lastInput = now();
-            if (current.phase === 'waiting' || current.phase === 'paused') poll();
+            if (current.phase !== 'polling') poll();
         },
         restart() {
             if (current.phase !== 'stopped') poll();

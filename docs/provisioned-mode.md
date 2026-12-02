@@ -137,7 +137,7 @@ The Gateway Settings page switches between `provisioned` and `both`. It does not
 
 | Key | Default | Recommended |
 | --- | --- | --- |
-| `session.idleMinutes` | `10` | Keep. A session ends after this long without a request. While its user is at work in the page (a key, a click or a tap, the wheel) the app sends one, at most every 30 seconds, so the limit counts time away from the page. An open Queue Monitor (its table, or the popup of one queue) polls through the relay, and every request to `/managed/`, the relay's included, resets the timer: the session stays active for up to 5 minutes after the user's last input, as the monitor then stops polling. The absolute limit still applies. |
+| `session.idleMinutes` | `10` | Keep. A session ends after this long without a request. While its user is at work in the page (a key, a click or a tap, the wheel) the app sends one, at most every 30 seconds, so the limit counts time away from the page. A Queue Monitor table with Auto-refresh on, or the popup of one queue, polls through the relay, and every request to `/managed/`, the relay's included, resets the timer: the session stays active for up to 5 minutes after the user's last input, as the monitor then stops polling. The absolute limit still applies. |
 | `session.absoluteMinutes` | `30` | Keep, or raise for long copy jobs, up to `1440` (a day). |
 | `session.connectsPerMinute` | `20` | Keep. Credential requests (the dial that gives the browser a VPN's password) plus messaging sockets a user may open in a minute, from `1` to `1000`. Raise it only for a user whose work legitimately opens many connections. |
 | `login.maxFailures` | `5` | Keep. Wrong passwords or codes allowed for one account before sign-in for it slows down. |

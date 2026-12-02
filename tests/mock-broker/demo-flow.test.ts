@@ -532,6 +532,9 @@ describe('Queue Monitor in the demos', () => {
         rows().find(r => r.cells[0].textContent === vpn && r.cells[1].textContent === queue)?.cells;
     const columnIndex = (id: string) => Array.from(document.querySelectorAll('#qmon-head th[data-col]')).findIndex(th => th.getAttribute('data-col') === id);
     const openMonitor = () => q('#sidebar-nav .nav-item[data-module-id="queue-monitor"]').click();
+    /** The monitor reads nothing on arrival: Auto-refresh polls every 30 s, Refresh data reads once. */
+    const autoRefresh = () => q<HTMLInputElement>('#qmon-auto').click();
+    const readOnce = () => q<HTMLButtonElement>('#btn-qmon-refresh').click();
     /** The Owner row of the open popup's Settings. */
     const popupOwner = () => Array.from(document.querySelectorAll('#qmon-detail-body .qmon-prop'))
         .find(p => p.querySelector('dt')!.textContent === 'Owner')!.querySelector('dd')!.textContent;
@@ -556,6 +559,7 @@ describe('Queue Monitor in the demos', () => {
             await vi.waitFor(() => expect(ctx.appState.isSempConnected).toBe(true), { timeout: 10_000 });
 
             openMonitor();
+            autoRefresh();
             // `*` over every VPN: two pages.
             await vi.waitFor(() => expect(rows()).toHaveLength(allQueues().length), { timeout: 20_000 });
             const bulk = getQueue('vpn-dev', 'Q/BULK')!;
@@ -588,6 +592,7 @@ describe('Queue Monitor in the demos', () => {
             q<HTMLButtonElement>('#btn-semp-connect').click();
             await vi.waitFor(() => expect(ctx.appState.isSempConnected).toBe(true), { timeout: 10_000 });
             openMonitor();
+            autoRefresh();
             await vi.waitFor(() => expect(rows()).toHaveLength(allQueues().length), { timeout: 20_000 });
             const bulk = getQueue('vpn-dev', 'Q/BULK')!;
             const msgsCell = () => cellsOf('vpn-dev', 'Q/BULK')![columnIndex('msgs')];
@@ -631,6 +636,7 @@ describe('Queue Monitor in the demos', () => {
             await vi.waitFor(() => expect(ctx.appState.managed?.username).toBe('operator'), { timeout: 10_000 });
             await connect('east-prod', 'orders');
             openMonitor();
+            readOnce();
             await vi.waitFor(() => expect(rows()).toHaveLength(9), { timeout: 20_000 });
 
             Array.from(document.querySelectorAll<HTMLButtonElement>('#qmon-body .qmon-link'))
@@ -651,6 +657,7 @@ describe('Queue Monitor in the demos', () => {
             await connect('east-prod', 'orders');
 
             openMonitor();
+            readOnce();
             // One request per provisioned VPN, never `*`.
             await vi.waitFor(() => expect(rows()).toHaveLength(9), { timeout: 20_000 });
 

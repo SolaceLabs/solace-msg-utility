@@ -210,11 +210,14 @@ export function headHtml(columns: readonly ColumnDef[], filters: Readonly<Record
         else groups.push({ name: col.group, span: 1 });
     }
     const groupRow = groups.map(g => `<th colspan="${g.span}" scope="colgroup">${escapeHtml(g.name)}</th>`).join('');
+    // The first column of every group but the first carries the group's dividing line down to the filters.
+    const starts = new Set(columns.filter((c, i) => i > 0 && c.group !== columns[i - 1].group).map(c => c.id));
+    const edge = (c: ColumnDef): string => (starts.has(c.id) ? ' qmon-group-start' : '');
     const headingRow = columns.map(c =>
-        `<th scope="col" data-col="${c.id}" class="qmon-heading${isMeasure(c) ? ' qmon-num' : ''}">`
+        `<th scope="col" data-col="${c.id}" class="qmon-heading${isMeasure(c) ? ' qmon-num' : ''}${edge(c)}">`
         + `<button type="button" class="qmon-sort" data-sort="${c.id}">${escapeHtml(c.label)}${SORT_ICON}</button></th>`,
     ).join('');
-    const filterRow = columns.map(c => `<th>${filterCell(c, filters[c.id] ?? '')}</th>`).join('');
+    const filterRow = columns.map(c => `<th${starts.has(c.id) ? ' class="qmon-group-start"' : ''}>${filterCell(c, filters[c.id] ?? '')}</th>`).join('');
     return `<tr class="qmon-group-row">${groupRow}</tr><tr>${headingRow}</tr><tr class="qmon-filter-row">${filterRow}</tr>`;
 }
 

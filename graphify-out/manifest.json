@@ -660,9 +660,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796197524.4239154,
-    "seen": 1796199042.2498653,
-    "ast_hash": "3cb5e76ad98a925ddf4afb544fcf6b98",
+    "mtime": 1796213832.0945778,
+    "seen": 1796214546.6429834,
+    "ast_hash": "995cf76871c340479fa2f510cc1f02d9",
     "semantic_hash": ""
   },
   "docker/docker-compose.yaml": {
@@ -672,9 +672,9 @@
     "semantic_hash": ""
   },
   "docs/architecture.md": {
-    "mtime": 1796141260.6810772,
-    "seen": 1796142723.1147275,
-    "ast_hash": "11ab5f0a88cf8c9cb2ee031808c621e2",
+    "mtime": 1796213750.6748676,
+    "seen": 1796214546.6429856,
+    "ast_hash": "896031ea2940a719fb62e5e24b06fdba",
     "semantic_hash": ""
   },
   "docs/contributing.md": {
@@ -702,9 +702,9 @@
     "semantic_hash": ""
   },
   "docs/user-guide.md": {
-    "mtime": 1796198775.577838,
-    "seen": 1796199042.2498786,
-    "ast_hash": "7d711ac2d9ae5a63df77bbd3cbbfd458",
+    "mtime": 1796214305.2956088,
+    "seen": 1796214546.643002,
+    "ast_hash": "fe19dafaa430c7eb164bd4233f5294d8",
     "semantic_hash": ""
   },
   "src/index.html": {
@@ -1686,9 +1686,9 @@
     "semantic_hash": ""
   },
   "tests/mock-broker/demo-flow.test.ts": {
-    "mtime": 1795920364.0,
-    "seen": 1796142723.114284,
-    "ast_hash": "9725c114fbccec3cfa8f289ea84206c2",
+    "mtime": 1796213654.4467745,
+    "seen": 1796214546.64278,
+    "ast_hash": "7d3a576ac8b8ff5faace0def2c0ed237",
     "semantic_hash": ""
   },
   "tests/mock-broker/gateway/error-codes.test.ts": {
@@ -1734,9 +1734,9 @@
     "semantic_hash": ""
   },
   "docs/provisioned-mode.md": {
-    "mtime": 1796197524.8659146,
-    "seen": 1796199042.2498758,
-    "ast_hash": "161f3fd98ef4c2b3cb0e0a65f5491654",
+    "mtime": 1796213757.7579088,
+    "seen": 1796214546.6429977,
+    "ast_hash": "96ee2685d810cd8bff5920db3d52198d",
     "semantic_hash": ""
   },
   "src/core/icons.ts": {
@@ -2748,9 +2748,9 @@
     "semantic_hash": ""
   },
   "src/modules/queue-monitor/module.ts": {
-    "mtime": 1796141226.783894,
-    "seen": 1796142723.1141095,
-    "ast_hash": "51ac983ad9f13d25849c0732b2d3e388",
+    "mtime": 1796213569.2800455,
+    "seen": 1796214546.6425648,
+    "ast_hash": "d036fa572463ac4961e483623b046044",
     "semantic_hash": ""
   },
   "src/modules/queue-monitor/parse.ts": {
@@ -2760,9 +2760,9 @@
     "semantic_hash": ""
   },
   "src/modules/queue-monitor/poller.ts": {
-    "mtime": 1795675373.0,
-    "seen": 1796142723.114114,
-    "ast_hash": "6bd33a439f53611bdb3c0b8d7a6da116",
+    "mtime": 1796213479.5732052,
+    "seen": 1796214546.6425717,
+    "ast_hash": "2cde1b3f192ad1286511f0d7966b4a63",
     "semantic_hash": ""
   },
   "src/modules/queue-monitor/prefs.ts": {
@@ -2778,9 +2778,9 @@
     "semantic_hash": ""
   },
   "src/modules/queue-monitor/table.ts": {
-    "mtime": 1796141226.7834198,
-    "seen": 1796142723.114121,
-    "ast_hash": "e02b3efaad5fdc406b630d8d1a18cac4",
+    "mtime": 1796213494.0581794,
+    "seen": 1796214546.6425812,
+    "ast_hash": "ac88ad04f21787e137f632b5238241c6",
     "semantic_hash": ""
   },
   "tests/core/services/semp-v1.test.ts": {
@@ -2796,9 +2796,9 @@
     "semantic_hash": ""
   },
   "tests/modules/queue-monitor/module.test.ts": {
-    "mtime": 1796141244.4060755,
-    "seen": 1796142723.1146758,
-    "ast_hash": "c3aa7c39038cd9861b17d1ae5be0a9a0",
+    "mtime": 1796213625.8199449,
+    "seen": 1796214546.6429322,
+    "ast_hash": "152a840cde674af54a351f5eec9a4143",
     "semantic_hash": ""
   },
   "tests/modules/queue-monitor/parse.test.ts": {
@@ -2808,9 +2808,9 @@
     "semantic_hash": ""
   },
   "tests/modules/queue-monitor/poller.test.ts": {
-    "mtime": 1795683775.0,
-    "seen": 1796142723.1146798,
-    "ast_hash": "c42f0bbc47d5f1c1f87cda151c634145",
+    "mtime": 1796213543.1070921,
+    "seen": 1796214546.6429362,
+    "ast_hash": "cb5ef80d7c752961cd342dfbce036444",
     "semantic_hash": ""
   },
   "tests/modules/queue-monitor/prefs.test.ts": {
@@ -2826,27 +2826,27 @@
     "semantic_hash": ""
   },
   "tests/modules/queue-monitor/table.test.ts": {
-    "mtime": 1796141302.369761,
-    "seen": 1796142723.1146855,
-    "ast_hash": "471c22f8ed1cadb3ea969e79069ec77a",
+    "mtime": 1796213575.5200343,
+    "seen": 1796214546.6429439,
+    "ast_hash": "f70a4a81713704863317b5e1f28dde67",
     "semantic_hash": ""
   },
   "src/modules/queue-monitor/help.html": {
-    "mtime": 1796141260.6793709,
-    "seen": 1796142723.114791,
-    "ast_hash": "5d5debc42156d071c9fef0c7e6778402",
+    "mtime": 1796213735.760151,
+    "seen": 1796214546.6430511,
+    "ast_hash": "69fdf0cbcb58a55acbf7368b076b9b66",
     "semantic_hash": ""
   },
   "src/modules/queue-monitor/index.html": {
-    "mtime": 1796141226.7830436,
-    "seen": 1796142723.1147926,
-    "ast_hash": "4e414833f223019cc62b9eb7f2a481bd",
+    "mtime": 1796213493.4261804,
+    "seen": 1796214546.6430533,
+    "ast_hash": "b35ae6c3cfebfe08a1d7a97e94f325ae",
     "semantic_hash": ""
   },
   "src/modules/queue-monitor/help/page.svg": {
-    "mtime": 1796141260.6787672,
-    "seen": 1796142723.114878,
-    "ast_hash": "99a79a4b799b4fdad7138583c9b674a9",
+    "mtime": 1796213718.798756,
+    "seen": 1796214546.6431432,
+    "ast_hash": "979b1bb9ec25723a0e2d9ad23616b5ba",
     "semantic_hash": ""
   },
   "src/core/services/semp-subscriptions.ts": {
@@ -3036,9 +3036,9 @@
     "semantic_hash": ""
   },
   "src/modules/queue-monitor/styles.css": {
-    "mtime": 1796141226.784293,
-    "seen": 1796142723.114119,
-    "ast_hash": "e8d15122a1ef76b887a6853a72f2ad01",
+    "mtime": 1796213493.8531797,
+    "seen": 1796214546.6425793,
+    "ast_hash": "595fb51edb7404d196fbb95efd84518b",
     "semantic_hash": ""
   },
   "src/modules/queue-subscription-explorer/styles.css": {
@@ -3057,6 +3057,12 @@
     "mtime": 1795673168.0,
     "seen": 1796142723.1141412,
     "ast_hash": "88e912d5e4df03d2938b5f5955a8574d",
+    "semantic_hash": ""
+  },
+  "images/modes.svg": {
+    "mtime": 1796213826.5798757,
+    "seen": 1796214546.643072,
+    "ast_hash": "33361f74a51064df0c47b4084039b2a7",
     "semantic_hash": ""
   },
   "package-lock.json": {

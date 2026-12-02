@@ -2,6 +2,12 @@
 
 <section id="qmon-card" class="card qmon hidden" aria-label="Queue Monitor">
     <div class="qmon-toolbar">
+        <!-- The state word is for the eye; the tick box's own state is what a screen reader hears. -->
+        <label class="switch-field qmon-auto">
+            <span>Auto-refresh</span>
+            <span class="switch"><input type="checkbox" id="qmon-auto"><span class="switch-slider"></span></span>
+            <span id="qmon-auto-state" class="qmon-auto-state" aria-hidden="true">Off</span>
+        </label>
         <button id="btn-qmon-refresh" type="button" class="btn btn-primary btn-compact qmon-refresh">Refresh data</button>
         <div id="qmon-status" class="qmon-status"></div>
         <div class="qmon-toolbar-end">

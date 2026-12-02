@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 372" width="760" height="372" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#334155" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="0" y="0" width="760" height="372" fill="#f8fafc" rx="8"/>
+    <rect x="20" y="20" width="720" height="100" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
+    <text x="36" y="54" font-size="14" fill="#093B5F" font-weight="700">Standalone</text>
+    <text x="36" y="74" font-size="11" fill="#64748b">The app as one page</text>
+    <text x="36" y="90" font-size="11" fill="#64748b">from any web server</text>
+    <rect x="190" y="46" width="108" height="52" fill="#ffffff" rx="6" stroke="#cbd5e1"/>
+    <text x="244" y="68" font-weight="700" text-anchor="middle">Browser</text>
+    <text x="244" y="85" font-size="11" fill="#64748b" text-anchor="middle">the app</text>
+    <rect x="200" y="37" width="82" height="18" fill="#ffffff" rx="9" stroke="#009193"/>
+    <text x="241" y="49.5" font-size="10" fill="#009193" font-weight="700" text-anchor="middle">credentials</text>
+    <path d="M298 72 H616 M610 68 l6 4 l-6 4" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    <text x="457" y="65" font-size="11" text-anchor="middle">SEMP + messaging</text>
+    <text x="457" y="88" font-size="11" fill="#64748b" text-anchor="middle">straight to the broker</text>
+    <rect x="616" y="46" width="108" height="52" fill="#093B5F" rx="6"/>
+    <text x="670" y="68" fill="#ffffff" font-weight="700" text-anchor="middle">Broker</text>
+    <text x="670" y="85" font-size="11" fill="#cbd5e1" text-anchor="middle">Solace PubSub+</text>
+    <rect x="20" y="136" width="720" height="100" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
+    <text x="36" y="170" font-size="14" fill="#093B5F" font-weight="700">Gateway</text>
+    <text x="36" y="190" font-size="11" fill="#64748b">The gateway serves</text>
+    <text x="36" y="206" font-size="11" fill="#64748b">the app and relays</text>
+    <rect x="190" y="162" width="108" height="52" fill="#ffffff" rx="6" stroke="#cbd5e1"/>
+    <text x="244" y="184" font-weight="700" text-anchor="middle">Browser</text>
+    <text x="244" y="201" font-size="11" fill="#64748b" text-anchor="middle">the app</text>
+    <rect x="200" y="153" width="82" height="18" fill="#ffffff" rx="9" stroke="#009193"/>
+    <text x="241" y="165.5" font-size="10" fill="#009193" font-weight="700" text-anchor="middle">credentials</text>
+    <path d="M298 188 H403 M397 184 l6 4 l-6 4" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    <text x="350.5" y="181" font-size="11" text-anchor="middle">HTTPS :9443</text>
+    <text x="350.5" y="204" font-size="11" fill="#64748b" text-anchor="middle">one origin</text>
+    <rect x="403" y="162" width="108" height="52" fill="#e6faf4" rx="6" stroke="#00C895" stroke-width="1.5"/>
+    <text x="457" y="184" font-weight="700" text-anchor="middle">Gateway</text>
+    <text x="457" y="201" font-size="11" fill="#64748b" text-anchor="middle">container</text>
+    <path d="M511 188 H616 M610 184 l6 4 l-6 4" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    <text x="563.5" y="181" font-size="11" text-anchor="middle">SEMP + messaging</text>
+    <rect x="616" y="162" width="108" height="52" fill="#093B5F" rx="6"/>
+    <text x="670" y="184" fill="#ffffff" font-weight="700" text-anchor="middle">Broker</text>
+    <text x="670" y="201" font-size="11" fill="#cbd5e1" text-anchor="middle">Solace PubSub+</text>
+    <rect x="20" y="252" width="720" height="100" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
+    <text x="36" y="286" font-size="14" fill="#093B5F" font-weight="700">Provisioned</text>
+    <text x="36" y="306" font-size="11" fill="#64748b">Gateway mode with</text>
+    <text x="36" y="322" font-size="11" fill="#64748b">sign-in and grants</text>
+    <rect x="190" y="278" width="108" height="52" fill="#ffffff" rx="6" stroke="#cbd5e1"/>
+    <text x="244" y="300" font-weight="700" text-anchor="middle">Browser</text>
+    <text x="244" y="317" font-size="11" fill="#64748b" text-anchor="middle">signed-in user</text>
+    <path d="M298 304 H403 M397 300 l6 4 l-6 4" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    <text x="350.5" y="297" font-size="11" text-anchor="middle">HTTPS :9443</text>
+    <text x="350.5" y="320" font-size="11" fill="#64748b" text-anchor="middle">session</text>
+    <rect x="403" y="278" width="108" height="52" fill="#e6faf4" rx="6" stroke="#00C895" stroke-width="1.5"/>
+    <text x="457" y="300" font-weight="700" text-anchor="middle">Gateway</text>
+    <text x="457" y="317" font-size="11" fill="#64748b" text-anchor="middle">users + brokers</text>
+    <rect x="413" y="269" width="82" height="18" fill="#ffffff" rx="9" stroke="#009193"/>
+    <text x="454" y="281.5" font-size="10" fill="#009193" font-weight="700" text-anchor="middle">credentials</text>
+    <path d="M511 304 H616 M610 300 l6 4 l-6 4" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    <text x="563.5" y="297" font-size="11" text-anchor="middle">SEMP + messaging</text>
+    <rect x="616" y="278" width="108" height="52" fill="#093B5F" rx="6"/>
+    <text x="670" y="300" fill="#ffffff" font-weight="700" text-anchor="middle">Broker</text>
+    <text x="670" y="317" font-size="11" fill="#cbd5e1" text-anchor="middle">Solace PubSub+</text>
+</svg>

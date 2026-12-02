@@ -1,18 +1,18 @@
 <article class="manual-chapter">
     <h2>Queue Monitor</h2>
-    <p class="manual-lead">Watch every queue on the broker in one table, and open any queue to see its message rates, consumers, topic subscriptions and settings. The page reads the broker again by itself.</p>
+    <p class="manual-lead">Watch every queue on the broker in one table, and open any queue to see its message rates, consumers, topic subscriptions and settings. Read the broker once, or turn on <strong>Auto-refresh</strong> to read it every 30 seconds.</p>
     <p>Queue Monitor needs the <strong>SEMP connection</strong> from the Connections page. Until SEMP is connected, the page shows <strong>Connection Required</strong> in place of everything below.</p>
     <p>The table holds one row for each queue. Its columns are the spool (<strong>Messages</strong>, <strong>Spool usage</strong> and <strong>Highest usage</strong>) and the consumers (<strong>Consumers</strong>, <strong>Incoming</strong> and <strong>Outgoing</strong>). If you signed in to a gateway, the page reads only the Message VPNs provisioned for you, and shows only the queues your access covers.</p>
     <p>Each column keeps its width. A long VPN or queue name wraps onto further lines and its row grows taller. If the window is too narrow for the columns you chose, the table scrolls sideways.</p>
 
     <h3>The page at a glance</h3>
     <figure class="manual-figure">
-        <img src="help/page.svg" width="760" height="372" alt="The Queue Monitor page: a toolbar with a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings, a filter row and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.">
+        <img src="help/page.svg" width="760" height="372" alt="The Queue Monitor page: a toolbar with the Auto-refresh switch turned on, a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings and a filter row under them, and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.">
         <figcaption>Queue Monitor, reading the queues of the <code>prod</code> and <code>test</code> VPNs whose names start with <code>orders</code> or <code>billing</code>.</figcaption>
     </figure>
     <ol class="manual-callouts">
-        <li><strong>Refresh data</strong> reads the broker at once.</li>
-        <li>The status: when the table was last read, and how long until the next read. While a read is under way it shows the progress, and when the page is paused it says <strong>Paused</strong>.</li>
+        <li><strong>Auto-refresh</strong> turns reading every 30 seconds on and off; the word beside it says <strong>On</strong> or <strong>Off</strong>. <strong>Refresh data</strong> reads the broker at once.</li>
+        <li>The status: when the table was last read and, with Auto-refresh on, how long until the next read. While a read is under way it shows the progress, and when the page is paused it says <strong>Paused</strong>.</li>
         <li><strong>Columns</strong> chooses which columns the table shows. The counter beside it says how many queues the table holds.</li>
         <li><strong>VPNs</strong> chooses which Message VPNs are read.</li>
         <li><strong>Queue name</strong> narrows the read to the queues whose names match.</li>
@@ -24,10 +24,15 @@
     </ol>
 
     <h3>Reading the broker</h3>
-    <p>The page reads the broker by itself every 30 seconds, for as long as the page is open and the SEMP connection is up. The wait is counted from the end of one read to the start of the next, so a slow broker is never asked for a second read while the first is still running.</p>
-    <p>Press <strong>Refresh data</strong> to read at once. Pressing it while a read is under way does nothing.</p>
+    <p>The page reads nothing until you ask. <strong>Auto-refresh</strong> is <strong>Off</strong> each time you open the page.</p>
+    <ul>
+        <li><strong>Refresh data</strong> reads the broker once. With Auto-refresh off, nothing more is read until you press it again. Pressing it while a read is under way does nothing.</li>
+        <li>Turn <strong>Auto-refresh</strong> on to read at once and then every 30 seconds. The wait is counted from the end of one read to the start of the next, so a slow broker is never asked for a second read while the first is still running.</li>
+    </ul>
+    <p>Auto-refresh goes off when you turn it off, when you leave the page and when SEMP disconnects. Turning it off stops a read that is under way; the table keeps the rows it has.</p>
+    <p>While Auto-refresh is off, changing the VPNs or the queue name reads nothing. The next read uses them.</p>
     <p>After 5 minutes with no key press, click or scroll on the page, the page stops reading and shows <strong>Paused</strong>. Use the page, or press <strong>Refresh data</strong>, to carry on.</p>
-    <p>While a queue's popup is open, the table is not read. Its status says <strong>Stopped while a queue is open</strong>. When the popup closes, the table is read at once.</p>
+    <p>While a queue's popup is open, the table is not read. Its status says <strong>Stopped while a queue is open</strong>. When the popup closes, the table is read at once if Auto-refresh is on.</p>
 
     <h3>Choosing what is read</h3>
     <p>Two controls narrow what the page asks of the broker, so each read fetches only what matches.</p>

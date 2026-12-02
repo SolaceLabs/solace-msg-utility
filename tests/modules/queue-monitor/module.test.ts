@@ -95,10 +95,22 @@ function connect(eventBus: EventBus, value: boolean): void {
     eventBus.emit('app:state-change', { key: 'isSempConnected', value });
 }
 
-/** Install, put the view on screen and let the first poll finish. */
+/** Turn the Auto-refresh switch on or off, as a click on it does. */
+function setAuto(c: HTMLElement, on: boolean): void {
+    const box = el<HTMLInputElement>(c, '#qmon-auto');
+    box.checked = on;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** The switch's state: whether it is ticked, and the word beside it. */
+const autoShown = (c: HTMLElement): [boolean, string | null] =>
+    [el<HTMLInputElement>(c, '#qmon-auto').checked, el(c, '#qmon-auto-state').textContent];
+
+/** Install, put the view on screen, turn Auto-refresh on and let the first poll finish. */
 async function start(overrides: Partial<AppState> = {}): Promise<Setup> {
     const s = await setup(overrides);
     activate(s.eventBus);
+    setAuto(s.container, true);
     await flush();
     return s;
 }
@@ -207,21 +219,23 @@ describe('QueueMonitorModule polling', () => {
         expect(svc.pollTarget).not.toHaveBeenCalled();
     });
 
-    it('polls nothing while SEMP is not connected, and starts when it connects', async () => {
-        const { eventBus } = await setup({ isSempConnected: false });
+    it('reads nothing on arrival, before or after SEMP connects, while Auto-refresh is off', async () => {
+        const { container, eventBus } = await setup({ isSempConnected: false });
         activate(eventBus);
-        await advance(2 * POLL_INTERVAL_MS);
-        expect(svc.listVpns).not.toHaveBeenCalled();
-
         connect(eventBus, true);
-        await flush();
-        expect(svc.listVpns).toHaveBeenCalledTimes(1);
-        expect(svc.pollTarget).toHaveBeenCalledTimes(1);
+        await advance(2 * POLL_INTERVAL_MS);
+
+        expect(svc.listVpns).not.toHaveBeenCalled();
+        expect(svc.pollTarget).not.toHaveBeenCalled();
+        expect(autoShown(container)).toEqual([false, 'Off']);
+        expect(status(container)).toBe('');
+        expect(bodyText(container)).toBe('No queues have been read yet.');
     });
 
-    it('lists the VPNs and polls them all with one request when the view is shown', async () => {
+    it('lists the VPNs and polls them all with one request when Auto-refresh is turned on', async () => {
         const { container } = await start();
 
+        expect(autoShown(container)).toEqual([true, 'On']);
         expect(svc.listVpns).toHaveBeenCalledTimes(1);
         expect(svc.pollTarget).toHaveBeenCalledTimes(1);
         expect(svc.pollTarget).toHaveBeenCalledWith('*', '', expect.any(AbortSignal));
@@ -285,29 +299,77 @@ describe('QueueMonitorModule polling', () => {
         expect(svc.pollTarget).toHaveBeenCalledTimes(3);
     });
 
-    it('stops polling when the view is left', async () => {
+    it('stops when Auto-refresh is turned off, aborting a poll in flight, and keeps the rows it read', async () => {
+        const { container } = await start();
+        slowOnce(10_000);
+        await advance(POLL_INTERVAL_MS);
+        const signal = svc.pollTarget.mock.calls[1][2] as AbortSignal;
+
+        setAuto(container, false);
+        await advance(10 * POLL_INTERVAL_MS);
+
+        expect(signal.aborted).toBe(true);
+        expect(svc.pollTarget).toHaveBeenCalledTimes(2);
+        expect(autoShown(container)).toEqual([false, 'Off']);
+        expect(status(container)).toBe('Updated 10:00:00.');
+        expect(names(container)).toHaveLength(4);
+    });
+
+    it('reads once on Refresh data while Auto-refresh is off, and nothing after', async () => {
+        const hold = deferred<TargetResult>();
+        svc.pollTarget.mockReturnValueOnce(hold.promise);
+        const { container, eventBus } = await setup();
+        activate(eventBus);
+
+        el<HTMLButtonElement>(container, '#btn-qmon-refresh').click();
+        await flush();
+        expect(status(container)).toBe('Polling all VPNs...');
+        expect(el<HTMLButtonElement>(container, '#btn-qmon-refresh').disabled).toBe(true);
+
+        hold.resolve(answer('*'));
+        await flush();
+        expect(names(container)).toHaveLength(4);
+        expect(status(container)).toBe('Updated 10:00:00.');
+        expect(el<HTMLButtonElement>(container, '#btn-qmon-refresh').disabled).toBe(false);
+        expect(autoShown(container)).toEqual([false, 'Off']);
+
+        await advance(10 * POLL_INTERVAL_MS);
+        expect(svc.listVpns).toHaveBeenCalledTimes(1);
+        expect(svc.pollTarget).toHaveBeenCalledTimes(1);
+    });
+
+    it('turns Auto-refresh off when the view is left, and reads nothing on the way back until it is turned on', async () => {
         const { container, eventBus } = await start();
 
         activate(eventBus, 'queue-subscription-explorer');
         await advance(10 * POLL_INTERVAL_MS);
-
         expect(svc.pollTarget).toHaveBeenCalledTimes(1);
-        expect(status(container)).toBe('');
+        expect(autoShown(container)).toEqual([false, 'Off']);
+        expect(status(container)).toBe('Updated 10:00:00.');
+
+        activate(eventBus);
+        await advance(10 * POLL_INTERVAL_MS);
+        expect(svc.pollTarget).toHaveBeenCalledTimes(1);
+
+        setAuto(container, true);
+        await flush();
+        expect(svc.pollTarget).toHaveBeenCalledTimes(2);
     });
 
-    it('stops polling and forgets what it read when SEMP disconnects', async () => {
+    it('stops polling, turns Auto-refresh off and forgets what it read when SEMP disconnects', async () => {
         const { container, eventBus } = await start();
 
         connect(eventBus, false);
         await advance(10 * POLL_INTERVAL_MS);
 
         expect(svc.pollTarget).toHaveBeenCalledTimes(1);
+        expect(autoShown(container)).toEqual([false, 'Off']);
         expect(status(container)).toBe('');
         expect(names(container)).toEqual([]);
         expect(count(container)).toBe('0 queues');
     });
 
-    it('lists the VPNs again after a disconnect and a reconnect, and clears the warning of the old session', async () => {
+    it('stays off after a reconnect, then lists the VPNs again and clears the warning of the old session', async () => {
         svc.listVpns.mockResolvedValueOnce({ ok: false, error: 'boom' });
         const { container, eventBus } = await start();
         expect(isHidden(el(container, '#qmon-warning'))).toBe(false);
@@ -316,6 +378,10 @@ describe('QueueMonitorModule polling', () => {
         expect(isHidden(el(container, '#qmon-warning'))).toBe(true);
 
         connect(eventBus, true);
+        await flush();
+        expect(svc.listVpns).toHaveBeenCalledTimes(1);
+
+        setAuto(container, true);
         await flush();
         expect(svc.listVpns).toHaveBeenCalledTimes(2);
         expect(names(container)).toHaveLength(4);
@@ -541,6 +607,36 @@ describe('QueueMonitorModule VPN choice', () => {
         expect(svc.listVpns).toHaveBeenCalledTimes(2);
         expect(svc.pollTarget).toHaveBeenLastCalledWith('*', '', expect.any(AbortSignal));
         expect(el(container, '#btn-qmon-vpns').textContent).toBe('All VPNs (3)');
+    });
+
+    it('forgets the rows and the VPN list, reading nothing, when permissions change while Auto-refresh is off', async () => {
+        const { container, eventBus } = await start();
+        setAuto(container, false);
+
+        eventBus.emit('rbac:changed');
+        await advance(10 * POLL_INTERVAL_MS);
+
+        expect(svc.listVpns).toHaveBeenCalledTimes(1);
+        expect(svc.pollTarget).toHaveBeenCalledTimes(1);
+        expect(names(container)).toEqual([]);
+        expect(bodyText(container)).toBe('No queues have been read yet.');
+        expect(el(container, '#btn-qmon-vpns').textContent).toBe('All VPNs');
+        expect(status(container)).toBe('');
+    });
+
+    it('reads nothing for a new VPN or name choice while Auto-refresh is off; the next read uses it', async () => {
+        const { container } = await start();
+        setAuto(container, false);
+
+        tickVpn(container, 'vpn-3', false);
+        type(el<HTMLInputElement>(container, '#qmon-name'), 'orders');
+        await advance(10 * POLL_INTERVAL_MS);
+        expect(svc.pollTarget).toHaveBeenCalledTimes(1);
+
+        el<HTMLButtonElement>(container, '#btn-qmon-refresh').click();
+        await advance(1000);
+        expect(calledTargets()).toEqual(['*', 'vpn-1', 'vpn-2']);
+        expect(svc.pollTarget).toHaveBeenLastCalledWith('vpn-2', 'orders', expect.any(AbortSignal));
     });
 });
 
@@ -887,9 +983,10 @@ describe('QueueMonitorModule queue popup', () => {
         expect(signal.aborted).toBe(true);
     });
 
-    it('polls the table at once when the popup closes, then every 30 s', async () => {
+    it('keeps Auto-refresh on while the popup is open, and polls the table at once when it closes, then every 30 s', async () => {
         const { container } = await openPopup();
         expect(svc.pollTarget).toHaveBeenCalledTimes(1);
+        expect(autoShown(container)).toEqual([true, 'On']);
 
         el<HTMLButtonElement>(container, '#btn-qmon-detail-close').click();
         await flush();
@@ -899,6 +996,19 @@ describe('QueueMonitorModule queue popup', () => {
         expect(status(container)).toBe('Updated 10:00:00. Next poll in 30 s.');
         await advance(POLL_INTERVAL_MS);
         expect(svc.pollTarget).toHaveBeenCalledTimes(3);
+    });
+
+    it('reads nothing for the table when the popup closes while Auto-refresh is off', async () => {
+        const { container } = await start();
+        setAuto(container, false);
+        link(container, 'vpn-1', 'orders.new').click();
+        await flush();
+
+        el<HTMLButtonElement>(container, '#btn-qmon-detail-close').click();
+        await advance(10 * POLL_INTERVAL_MS);
+
+        expect(svc.pollTarget).toHaveBeenCalledTimes(1);
+        expect(status(container)).toBe('Updated 10:00:00.');
     });
 
     it('stops the popup\'s polling when it closes', async () => {
@@ -920,7 +1030,8 @@ describe('QueueMonitorModule queue popup', () => {
         expect(dialog(container).open).toBe(false);
         expect(svc.pollTarget).toHaveBeenCalledTimes(1);
         expect(svc.readQueue).toHaveBeenCalledTimes(1);
-        expect(status(container)).toBe('');
+        expect(autoShown(container)).toEqual([false, 'Off']);
+        expect(status(container)).toBe('Updated 10:00:00.');
     });
 
     it('closes the popup and polls nothing when SEMP disconnects', async () => {
