@@ -606,7 +606,7 @@ One set of conventions for the whole codebase. Where a rule can be checked by a 
 
 ### TypeScript
 
-- Strict mode (`strict: true` in tsconfig). No `any` except to talk to the Solace SDK (`declare const solace: any` in files that use the global SDK).
+- Strict mode (`strict: true` in tsconfig). No explicit `any` in `src/` except in the files `eslint.config.mjs` names as the Solace SDK boundary (`declare const solace: any` and SDK sessions, browsers and messages, which have no type declarations); the lint rule `@typescript-eslint/no-explicit-any` enforces it. The app's own records get real types.
 - ES modules (`import` / `export`), never CommonJS.
 - New files are TypeScript. The existing `.js` files stay, and `tsc` checks them (`allowJs` with `checkJs`): give a parameter a JSDoc type where it cannot be inferred.
 - `tsconfig.test.json` extends the base for `tests/**` and the vite and vitest configs (`vitest/globals` and Node types): a test fixture typed as a production type breaks `vet` when the type changes, instead of running on stale fields.

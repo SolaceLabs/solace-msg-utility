@@ -65,7 +65,7 @@ CI runs `all cov scan`. What `cov` holds you to, and which part only you can che
 
 The image half of `image` and `scan` skips with a warning when Docker is absent or runs Windows containers, since a Linux image cannot be built there. The Linux CI leg still enforces it.
 
-The web suite runs most test files in jsdom. Test files that need no DOM start with a `// @vitest-environment node` line and run in Node; 45 files do today. [testing.md](testing.md) says which kind a new file should be.
+The web suite runs most test files in jsdom. Test files that need no DOM start with a `// @vitest-environment node` line and run in Node. [testing.md](testing.md) says which kind a new file should be.
 
 ---
 
@@ -75,7 +75,7 @@ The web suite runs most test files in jsdom. Test files that need no DOM start w
 - [ ] New and changed code has tests in the same change, and the web coverage thresholds hold (`./scripts/dev.sh cov`: 100% on all four metrics; the Go total is not below the last total in `scripts/logs/cov.log`)
 - [ ] `vet` passes: both type-checks (the build uses esbuild and does **not** type-check, so `tsc` over `src/` and over `tests/` plus the configs is a separate gate), `npm run lint`, `go vet` and `gofmt -l`
 - [ ] If you changed a build command, it went into **both** `scripts/dev.sh` and `scripts/dev.ps1`, never into workflow YAML
-- [ ] No new `any` types (except at the Solace SDK interface)
+- [ ] No new `any` types: `npm run lint` fails on an explicit `any` in `src/` (`@typescript-eslint/no-explicit-any`). The files that handle Solace SDK objects, which have no type declarations, are named in `eslint.config.mjs` and are the only exceptions; a new SDK-facing file is added to that list. Queue Browser names its SDK objects in `src/modules/queue-browser/types.ts` (`SdkMessage`, `SdkSession` and the rest), and its own records are typed (`StoredMessage`).
 - [ ] DOM access is scoped to the module's container; module-owned elements use `required()`
 - [ ] SDK and exception text goes through `solaceErrorText(e, fallback)` (`src/core/utils.ts`): the SDK splits the reason across `.message` (QueueBrowser `OperationError`) and `.infoStr` (Session events), and reading one loses the other
 - [ ] Modules talk through the EventBus, with no cross-module imports

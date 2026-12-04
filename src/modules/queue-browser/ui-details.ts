@@ -10,11 +10,25 @@ import { detectKind, imageSize, MAX_PREVIEW_PIXELS, type PreviewImage } from './
 import { toJsonValue } from './sdt.js';
 import { downloadBlob, saveBlob } from '../../core/download';
 import type { AppContext } from '../../core/types';
+import type { PayloadMessage, StoredMessage } from './types.js';
 
 const log = logger.withTag('queue-browser');
 
 // ui-details.ts - Message Details & Properties
 // Initialized via initDetails(ctx) which closes over AppContext for copyToClipboard.
+
+/** What Download Full saves for one message. */
+interface FullMessageJson {
+    messageProperties: {
+        destination: { name: string; type: string };
+        messageType: string;
+        [property: string]: unknown;
+    };
+    applicationProperties: Record<string, unknown>;
+    payload: string;
+    payloadEncoding?: 'base64';
+    payloadDecoded?: unknown;
+}
 
 export function initDetails(ctx: AppContext) {
 
@@ -34,18 +48,18 @@ export function initDetails(ctx: AppContext) {
      * contentFileName() suggests. Called from the click: the save dialog
      * needs the user's gesture.
      */
-    ui.downloadMessageContent = function (msg: any) {
+    ui.downloadMessageContent = function (msg: PayloadMessage) {
         if (!msg) return;
         const name = contentFileName(msg);
-        saveBlob(new Blob([msg.bytes ?? msg.content], { type: 'application/octet-stream' }), name).catch((e: unknown) => {
+        saveBlob(new Blob([(msg.bytes as Uint8Array<ArrayBuffer> | undefined) ?? msg.content], { type: 'application/octet-stream' }), name).catch((e: unknown) => {
             log.error(`Could not save ${name}`, e);
             showToast(`Could not save ${name}: ${errMessage(e)}`, 'error', NOTICE_TOAST_MS);
         });
     };
 
-    ui.getFullMessageJson = function (msg: any) {
+    ui.getFullMessageJson = function (msg: PayloadMessage): FullMessageJson | null {
         if (!msg) return null;
-        const fullObj: any = {
+        const fullObj: FullMessageJson = {
             messageProperties: {
                 ...msg.msgProperties,
                 destination: { name: 'Unknown', type: 'Unknown' },
@@ -54,7 +68,7 @@ export function initDetails(ctx: AppContext) {
             applicationProperties: msg.appProperties,
             // A binary payload rides as base64, flagged so a reader can decode it; text stays text.
             // A map or stream rides as its wire bytes too, with its fields decoded beside them.
-            payload: msg.binary || msg.sdt ? bytesToBase64(msg.bytes) : msg.content
+            payload: msg.binary || msg.sdt ? bytesToBase64(msg.bytes as Uint8Array) : msg.content
         };
         if (msg.binary || msg.sdt) fullObj.payloadEncoding = 'base64';
         if (msg.sdt) fullObj.payloadDecoded = toJsonValue(msg.sdt);
@@ -75,7 +89,7 @@ export function initDetails(ctx: AppContext) {
         return fullObj;
     };
 
-    ui.downloadMessageFull = function (msg: any) {
+    ui.downloadMessageFull = function (msg: PayloadMessage) {
         const fullObj = ui.getFullMessageJson(msg);
         if (!fullObj) return;
         const filename = `solace-message-${msg.id.replace(/[^a-zA-Z0-9-_]/g, '')}-full.json`;
@@ -143,13 +157,13 @@ export function initDetails(ctx: AppContext) {
      * MAX_PREVIEW_PIXELS (read from the header; nothing is decoded). Another
      * image says why it is not shown; any other payload has no button.
      */
-    function showBinary(msg: any): void {
+    function showBinary(msg: PayloadMessage): void {
         const els = ui.getElements();
         resetBinary();
         if (!msg.binary) return;
-        const image = detectKind(msg.bytes)?.image;
+        const image = detectKind(msg.bytes as Uint8Array)?.image;
         if (!image) return;
-        const size = imageSize(msg.bytes, image);
+        const size = imageSize(msg.bytes as Uint8Array, image);
         if (!size) {
             note('Not shown: the image\'s header does not say how large it is.');
             return;
@@ -159,7 +173,7 @@ export function initDetails(ctx: AppContext) {
             return;
         }
         els.btnShowContent.classList.remove('hidden');
-        els.btnShowContent.onclick = () => toggleContent(msg.bytes, image);
+        els.btnShowContent.onclick = () => toggleContent(msg.bytes as Uint8Array<ArrayBuffer>, image);
     }
 
     ui.selectMessage = function (id: string) {
@@ -171,7 +185,7 @@ export function initDetails(ctx: AppContext) {
             else tr.classList.remove('selected');
         });
 
-        const msg = state.displayedMessages.find((m: any) => m.id === id);
+        const msg = state.displayedMessages.find((m: StoredMessage) => m.id === id);
         if (msg) {
             state.selectedMessage = msg;
             els.detailId.textContent = msg.id;
@@ -230,7 +244,7 @@ export function initDetails(ctx: AppContext) {
         }
     };
 
-    ui.showRawContent = function (msg: any) {
+    ui.showRawContent = function (msg: StoredMessage) {
         const els = ui.getElements();
         els.rawContentText.textContent = msg._originalMsg.dump();
         openModal(els.modalRaw);
@@ -259,7 +273,7 @@ export function initDetails(ctx: AppContext) {
         els.msgList.querySelectorAll('tr.selected').forEach((tr: Element) => tr.classList.remove('selected'));
     };
 
-    ui.createTag = function (container: HTMLElement, key: string, val: any) {
+    ui.createTag = function (container: HTMLElement, key: string, val: unknown) {
         const tag = document.createElement('span');
         tag.className = 'header-tag';
 
@@ -295,7 +309,7 @@ export function initDetails(ctx: AppContext) {
         container.appendChild(tag);
     };
 
-    ui.renderTags = function (container: HTMLElement, properties: Record<string, any>) {
+    ui.renderTags = function (container: HTMLElement, properties: Record<string, unknown>) {
         container.innerHTML = '';
 
         if (!properties || Object.keys(properties).length === 0) {

@@ -77,7 +77,7 @@ export function splitRev(body: unknown): { patch: unknown; rev: string } {
 }
 
 /** A PUT body decoded onto the saved file: unknown or mistyped fields are a bad request. */
-function merge(target: Record<string, any>, patch: unknown, schema: Schema): void {
+function merge(target: Record<string, unknown>, patch: unknown, schema: Schema): void {
     if (patch === null) return;
     if (typeof patch !== 'object' || Array.isArray(patch)) throw new BadRequest('want an object');
     for (const [key, v] of Object.entries(patch)) {
@@ -85,7 +85,7 @@ function merge(target: Record<string, any>, patch: unknown, schema: Schema): voi
         if (k === undefined) throw new BadRequest(`unknown field ${key}`);
         const kind = schema[k];
         if (typeof kind === 'object') {
-            merge(target[k], v, kind);
+            merge(target[k] as Record<string, unknown>, v, kind);
             continue;
         }
         if (v === null) {
@@ -136,7 +136,7 @@ export function settingsFromBackup(raw: unknown): GatewaySettings {
             .filter(([k]) => !['version', 'appDir', 'usersFile', 'connectionsFile'].includes(k))
             .map(([k, v]): [string, unknown] => [k, fieldOf(k, ['tls']) === 'tls' ? withoutRemovedTls(v) : v]))
         : raw;
-    merge(out as unknown as Record<string, any>, rest ?? null, SCHEMA);
+    merge(out as unknown as Record<string, unknown>, rest ?? null, SCHEMA);
     return out;
 }
 
@@ -398,7 +398,7 @@ export function createSettings(boot: GatewaySettings, client: string, faults: ()
         /** saveSettings, in its order. Throws BadRequest for a body the decoder refuses. `rev` is the one the save carried ('' for none). */
         save(patch: unknown, rev: string): SaveResult {
             const body = clone(saved);
-            merge(body as unknown as Record<string, any>, patch, SCHEMA);
+            merge(body as unknown as Record<string, unknown>, patch, SCHEMA);
             if (rev === '') return { ok: false, status: 400, error: 'rev_required' };
             const disk = diskRefusal();
             if (disk) return disk;

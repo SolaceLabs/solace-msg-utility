@@ -52,6 +52,11 @@ export default [
             // A blocking browser dialog: use the app's toast or modal.
             'no-alert': 'error',
             'no-restricted-properties': ['error', NO_GET_BY_ID, NO_CONSOLE],
+            // The app's own records and objects have types; `any` hides a
+            // mistyped field until run time. Only the Solace SDK is untyped:
+            // the files that handle its objects are listed in the next block.
+            // Tests are not in this block: they mock SDK objects freely.
+            '@typescript-eslint/no-explicit-any': 'error',
             // An SDK error carries its reason in .message, a session event in
             // .infoStr; `e.message || fallback` drops the second, which is how
             // one module showed the broker's reason while another showed a
@@ -68,6 +73,35 @@ export default [
                 },
             ],
         },
+    },
+    {
+        // The Solace SDK ships no type declarations, so the files that hold
+        // its objects (sessions, browsers, messages, callback arguments, the
+        // `solace` global) type them `any`. Named one by one: a file joins
+        // this list only when it touches the SDK. Queue Browser names its SDK
+        // objects once, in types.ts, and no other file there needs `any`.
+        files: [
+            'src/vite-env.d.ts',
+            'src/core/services/solace-client.ts',
+            'src/core/services/solace-publisher.ts',
+            'src/modules/connections/managed-panel.ts',
+            'src/modules/queue-browser/types.ts',
+            'src/modules/queue-copy/module.ts',
+            'src/modules/queue-copy/service.ts',
+            'src/modules/queue-copy/service-copy.ts',
+            'src/modules/queue-copy/service-verify.ts',
+            'src/modules/queue-copy/state.ts',
+            'src/modules/queue-copy/ui-events.ts',
+            'src/modules/queue-copy/ui-modal.ts',
+            // The in-browser SDK: it stands in for the real one, so it
+            // takes and hands out the same untyped objects.
+            'src/mock-broker/emitter.ts',
+            'src/mock-broker/sdk/browser.ts',
+            'src/mock-broker/sdk/index.ts',
+            'src/mock-broker/sdk/message.ts',
+            'src/mock-broker/sdk/session.ts',
+        ],
+        rules: { '@typescript-eslint/no-explicit-any': 'off' },
     },
     {
         // The shell, not a module: it owns the page around the module

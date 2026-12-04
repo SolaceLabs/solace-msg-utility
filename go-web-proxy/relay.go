@@ -85,6 +85,7 @@ func (rl *sempRelay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	user := sessionOf(r).user
 	// cop.Check passes safe methods, so cross-site reads are refused here.
 	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
+		rl.logger.Warn("semp relay refused a cross-site read", "user", user, "origin", r.Header.Get("Origin"), "sec_fetch_site", site)
 		writeError(w, http.StatusForbidden, "cross_origin")
 		return
 	}

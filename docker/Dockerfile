@@ -52,9 +52,6 @@
 #                             on: sign-in, the stores and /solAdmin.
 #   SMU_DEFAULT_CONN          direct|provisioned: which tab opens first under
 #                             "both".
-#   SMU_SSL_CERTFILE          /tls/tls.crt
-#   SMU_SSL_CERTKEYFILE       /tls/tls.key
-#   SMU_SSL_TRUSTDIR          /tls/trust
 #   SMU_SSL_SKIP_CERT_VERIFY  "true" disables upstream cert validation.
 #   SMU_ADMIN_PASSWORD        Provisioned mode: the bootstrap admin password,
 #                             read only while users.yaml does not exist yet.
@@ -65,6 +62,10 @@
 #                             line to stdout (default false; seeds audit.stdout
 #                             in config.yaml). The audit trail itself is always
 #                             /data/audit.log, never filtered by LOG_LEVEL.
+#   Read at every start, not seeded into config.yaml:
+#   SMU_SSL_CERTFILE          /tls/tls.crt
+#   SMU_SSL_CERTKEYFILE       /tls/tls.key
+#   SMU_SSL_TRUSTDIR          /tls/trust
 # The users store, connections store and store key always live at
 # /data/users.yaml, /data/connections.yaml and /data/store.key (the key is made
 # on a fresh volume only -- back it up); move them with Backup & Restore. The

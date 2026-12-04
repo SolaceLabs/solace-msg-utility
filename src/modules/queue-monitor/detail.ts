@@ -10,11 +10,14 @@
  */
 import { attachBackdropClose, openModal, required } from '../../core/dom';
 import { PAGE_DELAY_MS } from '../../core/services/semp-discovery';
-import { escapeHtml } from '../../core/utils';
+import { errMessage, escapeHtml } from '../../core/utils';
+import { logger } from '../../core/logger';
 import type { QueueDetail } from './parse';
 import { createPoller, type PollerState } from './poller';
 import type { createService } from './service';
 import { detailHtml, diffDetail, formatClock, loadingHtml, missingHtml, type DetailDeltas, type TopicsView } from './detail-view';
+
+const log = logger.withTag('QueueMonitor');
 
 export interface QueueDetailOptions {
     service: Pick<ReturnType<typeof createService>, 'readQueue' | 'readTopics'>;
@@ -145,7 +148,16 @@ export function createQueueDetail(container: HTMLElement, options: QueueDetailOp
         if (readAgain) await readTopics(result.detail, signal);
     }
 
-    const poller = createPoller({ run, intervalMs: options.intervalMs, idleMs: options.idleMs, onState: onPollerState });
+    // A poll that throws is a fault in the popup, not a broker answer: it is logged and shown on the status line,
+    // which the poller's move to `waiting` then draws.
+    function onPollError(error: unknown): void {
+        log.error(`Queue poll of ${target.vpn}/${target.queue} threw`, error);
+        lastError = errMessage(error);
+    }
+
+    const poller = createPoller({
+        run, intervalMs: options.intervalMs, idleMs: options.idleMs, onState: onPollerState, onError: onPollError,
+    });
 
     btnRefresh.addEventListener('click', () => {
         forceTopics = true;

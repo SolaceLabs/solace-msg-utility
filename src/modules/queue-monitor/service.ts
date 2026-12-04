@@ -88,8 +88,9 @@ function queueNameProblem(vpn: string, queue: string): string | null {
  * `readQueue` reads one queue for its popup: the `detail` RPC (figures,
  * settings, consumers), then, after the usual pause, the `rates` RPC. The
  * reply to a name may list several queues, so the entry whose name and VPN
- * equal the asked ones is taken; none means `missing`. `readTopics` reads that
- * queue's topic subscriptions, every page, sorted. Both check the two names
+ * equal the asked ones is taken; none means `missing`. A signal aborted
+ * during the pause ends the read there, with no `rates` request. `readTopics`
+ * reads that queue's topic subscriptions, every page, sorted. Both check the two names
  * with `queueFilterProblem` and keep to what a managed session may see, as
  * `pollTarget` does, and both honour the signal.
  */
@@ -135,6 +136,7 @@ export function createService(ctx: AppContext) {
         if (info.rows.length === 0) return { kind: 'missing' };
 
         await new Promise(r => setTimeout(r, PAGE_DELAY_MS));
+        if (signal.aborted) return { kind: 'error', error: 'Aborted' };
         const rates = await readPages(sempCtx, queueRpc(name, target, '<rates/>'), 'Error fetching queue rates', doc => {
             const found = parseQueueRates(doc, vpn, queue);
             return found ? [found] : [];

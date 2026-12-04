@@ -312,7 +312,7 @@ describe('queue-browser/state', () => {
                 content: '', msgId: '', dest: 'my-topic', type: 'Topic', msgType: 'ANY', properties: [], criteria: 'AND'
             };
             const msg = {
-                id: '1', content: '', type: 'Text',
+                id: '1', content: '', type: 'Text', msgProperties: {}, appProperties: {},
                 _originalMsg: {
                     getDestination: () => ({
                         getName: () => 'my-topic',
@@ -329,7 +329,7 @@ describe('queue-browser/state', () => {
                 properties: [{ key: 'region', value: '' }]
             };
             // appProperty value is null (an SDT null field) -- String(null ?? '') === '' which matches the empty value filter
-            const msg = { id: '1', content: '', type: 'Text', msgProperties: {}, appProperties: { region: null } };
+            const msg = { id: '1', content: '', type: 'Text', msgProperties: {}, appProperties: { region: null }, _originalMsg: {} };
             expect(shouldShowMessage(msg)).toBe(true);
         });
 
@@ -345,7 +345,7 @@ describe('queue-browser/state', () => {
                 content: '', msgId: '', dest: '', type: 'ANY', msgType: 'ANY', criteria: 'OR',
                 properties: [{ key: 'region', value: 'us-east' }]
             };
-            const msg = { id: '1', content: '', type: 'Text', msgProperties: {}, appProperties: { region: 'eu-west' } };
+            const msg = { id: '1', content: '', type: 'Text', msgProperties: {}, appProperties: { region: 'eu-west' }, _originalMsg: {} };
             expect(shouldShowMessage(msg)).toBe(false);
         });
 
@@ -453,7 +453,7 @@ describe('queue-browser/state', () => {
             // SDKs; this test surfaces the throw before reaching the assertion.
             (window as any).solace = { DestinationType: { TOPIC: 0, QUEUE: 1 } };
             const msg = {
-                id: '1', content: '', type: 'Text',
+                id: '1', content: '', type: 'Text', msgProperties: {}, appProperties: {},
                 _originalMsg: {
                     getDestination: () => ({ getName: () => 'foo', getType: () => 99 })
                 }

@@ -445,7 +445,7 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
     /**
      * Make Provisioned the live mode with the session's profile. The app's
      * profile takes it BEFORE AppState is published or `rbac:changed` emitted
-     * — that event means "state is already consistent, react now", so no
+     * -- that event means "state is already consistent, react now", so no
      * observer can see a half-built session. The connected broker (if any) is
      * kept, with its provisioned VPNs re-read ([] if it is no longer
      * provisioned).

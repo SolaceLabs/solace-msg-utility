@@ -910,7 +910,7 @@ func (p *authPages) submitConfirm(w http.ResponseWriter, r *http.Request, next s
 	}
 	// The new secret has no replay history of its own, so the code is checked
 	// without the guard and recorded in it only once the secret is stored.
-	if _, valid := totpVerify(at.secret, code, p.sessions.now()); !valid {
+	if _, valid := totpVerify(at.secret, codeSeparators.Replace(code), p.sessions.now()); !valid {
 		p.throttle.loginFailed(user, client, resolved)
 		p.enrolRefused(r, user, auditBadCode)
 		log.Warn("two-factor set-up refused: the code is not correct")

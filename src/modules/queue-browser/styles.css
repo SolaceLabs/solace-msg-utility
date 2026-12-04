@@ -137,8 +137,8 @@
     background-color: rgba(239, 68, 68, 0.1);
 }
 
-.filter-active {
-    color: var(--accent-primary) !important;
+.btn-icon.filter-active {
+    color: var(--accent-primary);
 }
 
 /* "vpn :: queue" title, scrolled as one unit. */

@@ -261,6 +261,21 @@ describe('queue-monitor/service readQueue', () => {
         expect(fetchMock(ctx).mock.calls.map(c => c[0])).toEqual(['/SEMP', '/SEMP']);
     });
 
+    it('asks for no rates when the signal is aborted during the pause between the two reads', async () => {
+        vi.useFakeTimers();
+        const ctx = createTestContext();
+        fetchMock(ctx).mockResolvedValueOnce(textRes(detailReply(oneQueue())));
+        const controller = new AbortController();
+
+        const pending = createService(ctx).readQueue('vpn-1', 'orders.new', controller.signal);
+        await vi.advanceTimersByTimeAsync(PAGE_DELAY_MS - 1);
+        controller.abort();
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(await pending).toEqual({ kind: 'error', error: 'Aborted' });
+        expect(fetchMock(ctx)).toHaveBeenCalledTimes(1);
+    });
+
     it('writes the names into the requests as XML text', async () => {
         vi.useFakeTimers();
         const ctx = createTestContext();

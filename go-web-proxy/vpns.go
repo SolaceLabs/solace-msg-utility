@@ -29,11 +29,19 @@ import (
 // answers a failure as a generic 502 (upstream_unavailable, upstream_auth)
 // with the cause in the log. Of the broker's answer only names reach the
 // browser, and of its paging only the cursor is used: the address and path of
-// every request are the lookup's own.
+// every request are the lookup's own. A broker holds at most
+// vpnLookupMaxVpns Message VPNs, so one that still names a next page after
+// vpnLookupMaxPages pages is not answering as a broker does: the lookup is a
+// 502, never a partial list. Every lookup is audited with its real outcome,
+// after the read.
 const (
 	vpnLookupPath     = "/SEMP/v2/monitor/msgVpns"
 	vpnLookupPageSize = 100
-	vpnLookupMaxPages = 20
+	// vpnLookupMaxVpns is the most Message VPNs a Solace broker holds.
+	vpnLookupMaxVpns = 5000
+	// vpnLookupMaxPages is the loop guard: a full broker whose last page
+	// still names a cursor is read whole.
+	vpnLookupMaxPages = vpnLookupMaxVpns/vpnLookupPageSize + 1
 	vpnLookupMaxBody  = 1 << 20 // one page of names
 	vpnLookupMaxName  = 32      // the broker's own limit on a Message VPN name
 )
@@ -44,7 +52,7 @@ const vpnLookupNeedsPassword = "Type the SEMP password. The stored one is used o
 
 // vpnLookupTimeout bounds one lookup, every page included. A variable so
 // tests can shorten it.
-var vpnLookupTimeout = 15 * time.Second
+var vpnLookupTimeout = 30 * time.Second
 
 // vpnLookupJSON is the POST /managed/connections/vpns body. Broker names the
 // saved connection whose stored password a blank semp.pass stands for; it is
@@ -90,17 +98,20 @@ func (rl *sempRelay) lookupVpns(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rl.inFlight.release(user)
 
-	e := auditFor(r, auditVPNLookup)
-	e.Target, e.Outcome = address, auditOK
-	e.Msg = user + " read the message VPN names of " + address
-	rl.audit.record(auditAccess, e)
-
 	ctx, cancel := context.WithTimeout(r.Context(), vpnLookupTimeout)
 	defer cancel()
-	names, ok := rl.fetchVpns(ctx, w, r, target)
+	names, code, ok := rl.fetchVpns(ctx, w, r, target)
+	e := auditFor(r, auditVPNLookup)
+	e.Target = address
 	if !ok {
+		e.Outcome, e.Code = auditRefused, code
+		e.Msg = user + " could not read the message VPN names of " + address + ": " + code
+		rl.audit.record(auditAccess, e)
 		return
 	}
+	e.Outcome = auditOK
+	e.Msg = user + " read the message VPN names of " + address
+	rl.audit.record(auditAccess, e)
 	rl.logger.Info("vpn lookup", "user", user, "address", address, "vpns", len(names))
 	writeJSON(w, http.StatusOK, map[string][]string{"vpns": names})
 }
@@ -146,17 +157,18 @@ func (rl *sempRelay) lookupTarget(b vpnLookupJSON) (t brokerTarget, field, reaso
 
 // fetchVpns reads the broker's Message VPN list, page by page, and returns the
 // names, sorted and each once. On a failure it has written the 502 and returns
-// false. A name the broker could not hold (empty, too long, a control
-// character) is left out.
-func (rl *sempRelay) fetchVpns(ctx context.Context, w http.ResponseWriter, r *http.Request, t brokerTarget) ([]string, bool) {
+// false with the code it wrote, for the audit entry. A name the broker could
+// not hold (empty, too long, a control character) is left out.
+func (rl *sempRelay) fetchVpns(ctx context.Context, w http.ResponseWriter, r *http.Request, t brokerTarget) (names []string, code string, ok bool) {
 	user := sessionOf(r).user
 	host := net.JoinHostPort(t.host, t.port)
 	seen := map[string]bool{}
 	cursor := ""
 	for page := 0; ; page++ {
 		if page == vpnLookupMaxPages {
-			rl.logger.Warn("vpn lookup stopped at its page cap: the list is cut short", "user", user, "address", host, "pages", page)
-			break
+			rl.logger.Warn("vpn lookup refused: the broker still names a next page after the page cap", "user", user, "address", host, "pages", page)
+			writeError(w, http.StatusBadGateway, "upstream_unavailable")
+			return nil, "upstream_unavailable", false
 		}
 		q := url.Values{"select": {"msgVpnName"}, "count": {strconv.Itoa(vpnLookupPageSize)}}
 		if cursor != "" {
@@ -173,7 +185,7 @@ func (rl *sempRelay) fetchVpns(ctx context.Context, w http.ResponseWriter, r *ht
 		if err != nil {
 			rl.logger.Warn("vpn lookup upstream failure", "user", user, "address", host, "err", err)
 			writeError(w, http.StatusBadGateway, "upstream_unavailable")
-			return nil, false
+			return nil, "upstream_unavailable", false
 		}
 		var doc sempVpnPage
 		status := resp.StatusCode
@@ -185,11 +197,11 @@ func (rl *sempRelay) fetchVpns(ctx context.Context, w http.ResponseWriter, r *ht
 		case status == http.StatusUnauthorized, status == http.StatusForbidden, status == http.StatusProxyAuthRequired:
 			rl.logger.Warn("vpn lookup refused by the broker", "user", user, "address", host, "status", status)
 			writeError(w, http.StatusBadGateway, "upstream_auth")
-			return nil, false
+			return nil, "upstream_auth", false
 		case status != http.StatusOK || err != nil:
 			rl.logger.Warn("vpn lookup got an answer it cannot use", "user", user, "address", host, "status", status, "err", err)
 			writeError(w, http.StatusBadGateway, "upstream_unavailable")
-			return nil, false
+			return nil, "upstream_unavailable", false
 		}
 		for _, d := range doc.Data {
 			if n := d.MsgVpnName; n != "" && len(n) <= vpnLookupMaxName && !hasControl(n) {
@@ -200,12 +212,12 @@ func (rl *sempRelay) fetchVpns(ctx context.Context, w http.ResponseWriter, r *ht
 			break
 		}
 	}
-	names := make([]string, 0, len(seen))
+	names = make([]string, 0, len(seen))
 	for n := range seen {
 		names = append(names, n)
 	}
 	slices.Sort(names)
-	return names, true
+	return names, "", true
 }
 
 // nextCursor is the cursor of a broker's nextPageUri, or "" when there is no

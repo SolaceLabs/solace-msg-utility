@@ -11,7 +11,7 @@ import { createService, type SubscriptionRow } from './service';
 import { renderRows, renderCounter, uniqueQueues, EMPTY_MESSAGES } from './ui';
 import { required } from '../../core/dom';
 import { createGate } from '../../core/components/module-gate';
-import { matchString, topicFilterMatches } from '../../core/utils';
+import { errMessage, matchString, topicFilterMatches } from '../../core/utils';
 import { INPUT_DEBOUNCE_MS } from '../../core/timing';
 import { showToast } from '../../core/toast';
 import { logger } from '../../core/logger';
@@ -165,18 +165,18 @@ export const QueueSubscriptionExplorerModule = {
                 btnLoad.textContent = 'Refresh';
                 rerender();
                 showToast(`Loaded ${allRows.length} subscription${allRows.length === 1 ? '' : 's'}`, 'ok');
-            } catch (e: any) {
+            } catch (e) {
                 /* v8 ignore start -- defensive: createService's generator catches its
                  * own fetch errors and yields { ok: false }, so synchronous throws
                  * out of the for-await are not reachable through normal paths. */
                 if (myGen !== loadGen) return;
                 isLoading = false;
                 allRows = null;
-                lastLoadError = e?.message ?? 'unknown';
+                lastLoadError = errMessage(e);
                 btnLoad.disabled = false;
                 btnLoad.textContent = 'Load';
                 rerender();
-                showToast(`Failed to load subscriptions: ${e?.message ?? 'unknown'}`, 'error');
+                showToast(`Failed to load subscriptions: ${errMessage(e)}`, 'error');
                 /* v8 ignore stop */
             }
         }
@@ -196,27 +196,36 @@ export const QueueSubscriptionExplorerModule = {
         // Initial visibility based on current SEMP state.
         applyVisibility(appState.isSempConnected);
 
-        // SEMP connect/disconnect — drop the cache + reset the table on disconnect.
+        // Back to the state before the first Load: rows, error, filters and any
+        // in-flight load are dropped. Bumping loadGen supersedes a slow load, so
+        // it cannot write `allRows = accumulated` and show a misleading
+        // "Loaded N" toast over the reset.
+        function resetToNeedLoad(): void {
+            loadGen++;
+            allRows = null;
+            lastLoadError = null;
+            isLoading = false;
+            btnLoad.disabled = false;
+            btnLoad.textContent = 'Load';
+            fVpn.value = '';
+            fQueue.value = '';
+            fSub.value = '';
+            rerender();
+        }
+
+        // SEMP connect/disconnect -- drop the cache + reset the table on disconnect.
         eventBus.on('app:state-change', ({ key, value }) => {
             if (key !== 'isSempConnected') return;
             const isConnected = value as boolean;
             applyVisibility(isConnected);
-            if (!isConnected) {
-                // Bump loadGen so any in-flight load is superseded — without
-                // this, a slow load that yields a page after the disconnect
-                // would write `allRows = accumulated` and show a misleading
-                // "Loaded N" toast, clobbering the reset below.
-                loadGen++;
-                allRows = null;
-                lastLoadError = null;
-                isLoading = false;
-                btnLoad.disabled = false;
-                btnLoad.textContent = 'Load';
-                fVpn.value = '';
-                fQueue.value = '';
-                fSub.value = '';
-                rerender();
-            }
+            if (!isConnected) resetToNeedLoad();
+        });
+
+        // New access rules: rows read under the old ones may no longer be
+        // allowed, so the page clears and waits for the next Load. While
+        // disconnected the disconnect reset has already run.
+        eventBus.on('rbac:changed', () => {
+            if (appState.isSempConnected) resetToNeedLoad();
         });
 
         logger.info('Queue Subscription Explorer Module Setup Complete');

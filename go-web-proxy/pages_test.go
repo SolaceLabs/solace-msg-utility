@@ -1460,6 +1460,23 @@ func TestEnrol_WithATicketOpensTheSessionOnlyAfterTheFirstCode(t *testing.T) {
 	e.expectNoSecrets(t, au, secrets...)
 }
 
+func TestEnrol_ConfirmTakesTheCodeAsAnAuthenticatorShowsIt(t *testing.T) {
+	for name, group := range map[string]func(string) string{
+		"a space": func(c string) string { return c[:3] + " " + c[3:] },
+		"a dash":  func(c string) string { return c[:3] + "-" + c[3:] },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newManagedEnv(t, func(c *config) { c.twoFactor = twoFactorMandatory })
+			tc, secret := beginEnrol(t, e, "viewer", viewerPW)
+			rec := e.form("/login/two-factor", confirmForm(group(e.nowCode(t, secret)), "/"), tc)
+			expectPage(t, rec, http.StatusOK, `id="recovery-codes"`)
+			if !isEnrolled(e, "viewer") {
+				t.Error("a code typed in two groups of three must turn two-factor on")
+			}
+		})
+	}
+}
+
 func TestEnrol_ForcedPasswordChangeAndNextFollow(t *testing.T) {
 	e := newManagedEnv(t, func(c *config) { c.twoFactor = twoFactorAdmins })
 	e.api.store.users[0].MustChangePassword = true

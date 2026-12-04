@@ -175,7 +175,8 @@ async function verifyViaSempV1(
         }
         const text = await res.text();
         parseSempV1Response(text, queue, vpn, result);
-    } catch (err: any) {
+    } catch (caught) {
+        const err = caught as { name?: string; message?: string } | null | undefined;
         if (err?.name === 'AbortError') {
             result.errors.push('Verification cancelled.');
         } else {
@@ -203,7 +204,8 @@ async function verifyViaSempV1(
         const newestId = await fetchNewestMsgIdViaSempV1(sempCtx, vpnFilter, queue, signal);
         result.newestMsgId = newestId;
         logger.debug(`[Verify] SEMP supplementary newest-msg-id → ${newestId ?? '(null)'}`);
-    } catch (err: any) {
+    } catch (caught) {
+        const err = caught as { name?: string; message?: string } | null | undefined;
         if (err?.name === 'AbortError') {
             result.errors.push('Verification cancelled.');
             result.sourceOk = false;

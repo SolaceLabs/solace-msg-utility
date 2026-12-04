@@ -82,7 +82,7 @@ export interface CopyUiElements {
 
     // Destination Connect buttons + status + error panes. The two rows
     // toggle visibility via the `.hidden` class based on the Copy to choice
-    // — mirrors the connections module's per-card Connect / Disconnect
+    // -- mirrors the connections module's per-card Connect / Disconnect
     // button lifecycle.
     destSempConnectRow: HTMLElement;
     btnDestSempConnect: HTMLButtonElement;

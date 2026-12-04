@@ -9,6 +9,7 @@ import { contentFileName } from './payload.js';
 import { logger } from '../../core/logger';
 import { canOperate } from '../../core/rbac';
 import type { AppState, EventBus } from '../../core/types';
+import type { PayloadMessage, StoredMessage } from './types.js';
 
 const log = logger.withTag('queue-browser');
 
@@ -16,7 +17,11 @@ const log = logger.withTag('queue-browser');
 // Initialized via initTable(eventBus, { appState }) to provide EventBus for
 // delete events and the managed session for read-only rows.
 
-declare const JSZip: any;
+/** The vendor JSZip global, as far as the ZIP download uses it. */
+declare const JSZip: new () => {
+    file(name: string, data: Uint8Array | string): void;
+    generateAsync(options: { type: 'blob' }): Promise<Blob>;
+};
 
 export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}) {
 
@@ -34,7 +39,7 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
         return checkedBoxes.map((cb: Element) => cb.closest('tr')!.dataset.id);
     };
 
-    ui.createRowHtml = function (msg: any) {
+    ui.createRowHtml = function (msg: StoredMessage) {
         const isReadOnly = state.currentQueuePermissions && state.currentQueuePermissions.READ_ONLY;
         const safeId = escapeHtml(msg.id);
         const safeDate = escapeHtml(msg.date);
@@ -80,18 +85,18 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
         if (showPayload()) {
             required(tr, '.btn-download-content').addEventListener('click', (e) => {
                 e.stopPropagation();
-                const msg = state.displayedMessages.find((m: any) => m.id === id);
+                const msg = state.displayedMessages.find((m: StoredMessage) => m.id === id);
                 if (msg) ui.downloadMessageContent(msg);
             });
             required(tr, '.btn-download-full').addEventListener('click', (e) => {
                 e.stopPropagation();
-                const msg = state.displayedMessages.find((m: any) => m.id === id);
+                const msg = state.displayedMessages.find((m: StoredMessage) => m.id === id);
                 if (msg) ui.downloadMessageFull(msg);
             });
         }
         required(tr, '.btn-forward-row').addEventListener('click', (e) => {
             e.stopPropagation();
-            const msg = state.displayedMessages.find((m: any) => m.id === id);
+            const msg = state.displayedMessages.find((m: StoredMessage) => m.id === id);
             if (msg) ui.showForwardModal(msg);
         });
         required(tr, '.msg-check').addEventListener('change', ui.updateCounts);
@@ -119,7 +124,7 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
         // scrolling would still be required — tracked as 3.3 long-term fix.
         const fragment = document.createDocumentFragment();
         const temp = document.createElement('tbody');
-        temp.innerHTML = state.displayedMessages.map((msg: any) => ui.createRowHtml(msg)).join('');
+        temp.innerHTML = state.displayedMessages.map((msg: StoredMessage) => ui.createRowHtml(msg)).join('');
         const rows = Array.from(temp.children) as HTMLElement[];
         rows.forEach((tr) => {
             ui.attachRowListeners(tr);
@@ -132,7 +137,7 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
         ui.updateCounts();
     };
 
-    ui.addMessageRow = function (msg: any) {
+    ui.addMessageRow = function (msg: StoredMessage) {
         const els = ui.getElements();
 
         const temp = document.createElement('tbody');
@@ -189,7 +194,7 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
     ui.updatePermissionUI = function (queueName: string) {
         const els = ui.getElements();
 
-        let perms: any = null;
+        let perms: string | null = null;
         const browser = getBrowser(queueName);
         const consumer = browser ? browser._messageConsumer : null;
         perms = consumer ? consumer._permissions : null;
@@ -230,7 +235,7 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
         // selected (updateCounts), so an empty match only follows a row that left
         // the view after it was checked.
         const ids = ui.getSelectedMessageIds();
-        const msgs = state.displayedMessages.filter((m: any) => ids.includes(String(m.id)));
+        const msgs = state.displayedMessages.filter((m: StoredMessage) => ids.includes(String(m.id)));
 
         if (msgs.length === 0) return;
 
@@ -246,12 +251,12 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
         let zipFilename = '';
         if (type === 'content') {
             zipFilename = `solace-messages-content-${timestamp}.zip`;
-            msgs.forEach((msg: any) => {
+            msgs.forEach((msg: PayloadMessage) => {
                 zip.file(contentFileName(msg), msg.bytes ?? msg.content);
             });
         } else {
             zipFilename = `solace-messages-full-${timestamp}.zip`;
-            msgs.forEach((msg: any) => {
+            msgs.forEach((msg: PayloadMessage) => {
                 const fullObj = ui.getFullMessageJson(msg);
                 const filename = `solace-message-${msg.id.replace(/[^a-zA-Z0-9-_]/g, '')}-full.json`;
                 zip.file(filename, JSON.stringify(fullObj, null, 2));

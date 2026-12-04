@@ -122,7 +122,7 @@ ui.renderForwardList = function () {
         // is never decoded, so the preview is left empty.
         let cleanContent = '';
         if (showPayload()) {
-            cleanContent = item.originalMsg.content.replace(/(\r\n|\n|\r)/gm, " ");
+            cleanContent = /** @type {string} */ (item.originalMsg.content).replace(/(\r\n|\n|\r)/gm, " ");
             const maxLen = 30;
             if (cleanContent.length > maxLen) {
                 cleanContent = cleanContent.substring(0, maxLen) + '...';

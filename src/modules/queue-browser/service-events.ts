@@ -2,14 +2,15 @@ import { state, ingestMessage, getMessages, shouldShowMessage } from './state.js
 import { ui, NOTICE_TOAST_MS } from './ui-core.js';
 import { showPayload } from './features.js';
 import { attachmentBytes, classifyAttachment } from './payload.js';
-import { decodeSdt, toYaml, type SdtNode } from './sdt.js';
+import { decodeSdt, toYaml } from './sdt.js';
 import { showToast } from '../../core/toast';
 import { errMessage, solaceErrorText } from '../../core/utils';
 import { logger } from '../../core/logger';
+import type { SdkField, SdkMessage, SdkNamespace, StoredMessage, StoredPayload } from './types.js';
 
 const log = logger.withTag('queue-browser');
 
-declare const solace: any;
+declare const solace: SdkNamespace;
 
 /**
  * Table-driven extraction of the Solace SDK's "standard" message properties.
@@ -23,7 +24,7 @@ declare const solace: any;
  *   - Delivery Mode translates the numeric enum to a readable label
  *   - Everything else skips falsy values ('', 0, null, undefined)
  */
-const STANDARD_PROPERTY_GETTERS: Array<[string, (m: any) => unknown]> = [
+const STANDARD_PROPERTY_GETTERS: Array<[string, (m: SdkMessage) => unknown]> = [
     ['App Msg Id', m => m.getApplicationMessageId() || undefined],
     ['Cache Id', m => m.getCacheRequestId() || undefined],
     ['Corr Id', m => m.getCorrelationId() || undefined],
@@ -64,8 +65,8 @@ const STANDARD_PROPERTY_GETTERS: Array<[string, (m: any) => unknown]> = [
  * `contentType` is the publisher's HTTP Content-Type, a hint for the
  * text/binary verdict.
  */
-function extractPayload(msg: any, contentType: string | undefined): { content: string; bytes?: Uint8Array; binary: boolean; sdt?: SdtNode } {
-    let sdtCnt: any;
+function extractPayload(msg: SdkMessage, contentType: string | undefined): StoredPayload {
+    let sdtCnt: SdkField;
     try {
         sdtCnt = msg.getSdtContainer();
         if (sdtCnt !== null && sdtCnt.getType() !== solace.SDTFieldType.STRING) {
@@ -131,7 +132,7 @@ export function createServiceEvents() {
         _disconnectBrowser(queueName);
     }
 
-    function onConnectFailed(queueName: string, err: any) {
+    function onConnectFailed(queueName: string, err: unknown) {
         log.error(`Connect failed for queue=${queueName}`, err);
         const reason = solaceErrorText(err, 'Unknown Error');
 
@@ -147,7 +148,7 @@ export function createServiceEvents() {
         dropBrowser(queueName);
     }
 
-    function onBrowserDown(queueName: string, err: any) {
+    function onBrowserDown(queueName: string, err: unknown) {
         log.error(`Browser down for queue=${queueName}`, err);
         // A DOWN for a queue that is no longer bound (unbound, or cleared with the
         // session) is stale: there is no slot to free and nothing to tell the user.
@@ -174,7 +175,7 @@ export function createServiceEvents() {
         }
     }
 
-    function onMessage(queueName: string, msg: any) {
+    function onMessage(queueName: string, msg: SdkMessage) {
         let typeStr = 'Message';
         try {
             if (msg.getType() === solace.MessageType.TEXT) typeStr = 'Text';
@@ -210,7 +211,7 @@ export function createServiceEvents() {
         }
 
         const id = msg.getGuaranteedMessageId() ? msg.getGuaranteedMessageId().toString() : 'N/A';
-        const m: any = {
+        const m: StoredMessage = {
             id,
             date: dateStr,
             dateMs,
@@ -218,7 +219,7 @@ export function createServiceEvents() {
             type: typeStr,
             // Standard Properties
             msgProperties: (function () {
-                const props: Record<string, any> = {};
+                const props: Record<string, unknown> = {};
                 for (const [key, getter] of STANDARD_PROPERTY_GETTERS) {
                     try {
                         const val = getter(msg);
@@ -234,7 +235,7 @@ export function createServiceEvents() {
                 try {
                     const map = msg.getUserPropertyMap();
                     if (!map) return {};
-                    const obj: Record<string, any> = {};
+                    const obj: Record<string, unknown> = {};
                     const keys = map.getKeys();
                     keys.forEach((key: string) => {
                         const field = map.getField(key);
@@ -257,7 +258,7 @@ export function createServiceEvents() {
         // flavor never decodes it, so neither its text nor its bytes ever reach app
         // state. Forward/Delete operate on _originalMsg, not on these fields.
         if (showPayload()) {
-            Object.assign(m, extractPayload(msg, m.msgProperties['HTTP Type']));
+            Object.assign(m, extractPayload(msg, m.msgProperties['HTTP Type'] as string | undefined));
         }
 
         // Store in State — atomic ingest enforces the moving-window cap and keeps

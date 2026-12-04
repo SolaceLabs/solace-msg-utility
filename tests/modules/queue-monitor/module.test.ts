@@ -9,6 +9,7 @@ import { INPUT_DEBOUNCE_MS } from '../../../src/core/timing';
 import { showToast } from '../../../src/core/toast';
 import { queueFilterProblem } from '../../../src/core/utils';
 import { required } from '../../../src/core/dom';
+import { logger } from '../../../src/core/logger';
 import { createEventBus } from '../../../src/core/event-bus';
 import type { AppState, EventBus, ManagedSession } from '../../../src/core/types';
 import { loadModuleDOM } from '../../helpers/loadModuleDOM';
@@ -506,6 +507,174 @@ describe('QueueMonitorModule failures', () => {
         fail = true;
         await advance(31_000);
         expect(showToast).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('QueueMonitorModule failures: a poll that read nothing', () => {
+    it('keeps the last table, its time and the rise and fall baseline when every read fails', async () => {
+        const { container } = await start();
+        const before = names(container);
+        svc.pollTarget.mockResolvedValueOnce({ ok: false, error: 'timed out' });
+        await advance(POLL_INTERVAL_MS);
+
+        expect(el(container, '#qmon-warning').textContent).toBe('Could not read the queues: timed out');
+        expect(names(container)).toEqual(before);
+        expect(count(container)).toBe('4 queues');
+        expect(status(container)).toBe('Updated 10:00:00. Next poll in 30 s.');
+
+        table[0].msgs = 150;
+        await advance(POLL_INTERVAL_MS);
+        expect(isHidden(el(container, '#qmon-warning'))).toBe(true);
+        expect(status(container)).toBe('Updated 10:01:00. Next poll in 30 s.');
+        expect(rowCells(container, 'vpn-1', 'orders.new')[2].getAttribute('title')).toBe('Rose by 50 since the last poll');
+    });
+
+    it('keeps the table when every ticked VPN fails, one by one', async () => {
+        const { container } = await start({ managed: MANAGED });
+        await advance(1000);
+        svc.pollTarget.mockImplementation(async () => ({ ok: false, error: 'HTTP 503' }));
+        await advance(POLL_INTERVAL_MS + 3 * PAGE_DELAY_MS);
+
+        expect(names(container)).toHaveLength(4);
+        expect(el(container, '#qmon-warning').textContent).toContain('vpn-3: HTTP 503');
+    });
+
+    it('logs the outage once when it starts and once when a poll succeeds again, and nothing in between', async () => {
+        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
+        let fail = true;
+        svc.pollTarget.mockImplementation(async (vpn: string) => (fail ? { ok: false, error: 'HTTP 503' } : answer(vpn)));
+        await start();
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith('[QueueMonitor] Queue poll failed: Could not read the queues: HTTP 503');
+        await advance(2 * POLL_INTERVAL_MS);
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(info).not.toHaveBeenCalledWith('[QueueMonitor] Queue polls have recovered.');
+
+        fail = false;
+        await advance(POLL_INTERVAL_MS);
+        expect(info).toHaveBeenCalledWith('[QueueMonitor] Queue polls have recovered.');
+        await advance(POLL_INTERVAL_MS);
+        expect(info.mock.calls.filter(c => String(c[0]).includes('recovered'))).toHaveLength(1);
+        warn.mockRestore();
+        info.mockRestore();
+    });
+
+    it('names every failure in the one line logged when an outage starts', async () => {
+        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        svc.pollTarget.mockImplementation(async (vpn: string) => (vpn === 'vpn-1' || vpn === 'vpn-3' ? { ok: false, error: 'HTTP 503' } : answer(vpn)));
+        await start({ managed: MANAGED });
+        await advance(1000);
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith('[QueueMonitor] Queue poll failed: '
+            + 'vpn-1: HTTP 503. Its queues are left out until a poll succeeds.; '
+            + 'vpn-3: HTTP 503. Its queues are left out until a poll succeeds.');
+        warn.mockRestore();
+    });
+
+    it('logs a poll that throws, shows it in the warning and carries on with the next poll', async () => {
+        const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const fault = new Error('render choked');
+        const { container } = await start();
+        svc.pollTarget.mockImplementationOnce(() => { throw fault; });
+        await advance(POLL_INTERVAL_MS);
+
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(error).toHaveBeenCalledWith('[QueueMonitor] Queue poll threw', fault);
+        expect(el(container, '#qmon-warning').textContent).toBe('The poll failed: render choked');
+        expect(showToast).toHaveBeenCalledWith('The poll failed: render choked', 'error');
+        expect(status(container)).toBe('Updated 10:00:00. Next poll in 30 s.');
+
+        await advance(POLL_INTERVAL_MS);
+        expect(isHidden(el(container, '#qmon-warning'))).toBe(true);
+        error.mockRestore();
+        warn.mockRestore();
+    });
+});
+
+describe('QueueMonitorModule Refresh data lists the VPNs again', () => {
+    const refresh = async (c: HTMLElement): Promise<void> => {
+        el<HTMLButtonElement>(c, '#btn-qmon-refresh').click();
+        await flush();
+    };
+    const vpnBoxes = (c: HTMLElement): string[] =>
+        [...c.querySelectorAll<HTMLInputElement>('#qmon-pop-vpns input[value]')].map(b => `${b.value}:${b.checked}`);
+
+    it('shows a new VPN, ticked, and keeps polling every VPN with one request when all were ticked', async () => {
+        const { container } = await start();
+        svc.listVpns.mockResolvedValueOnce({ ok: true, vpns: [...VPNS, 'vpn-4'] });
+        await refresh(container);
+
+        expect(svc.listVpns).toHaveBeenCalledTimes(2);
+        expect(vpnBoxes(container)).toEqual(['vpn-1:true', 'vpn-2:true', 'vpn-3:true', 'vpn-4:true']);
+        expect(el(container, '#btn-qmon-vpns').textContent).toBe('All VPNs (4)');
+        expect(svc.pollTarget).toHaveBeenLastCalledWith('*', '', expect.any(AbortSignal));
+    });
+
+    it('leaves a new VPN unticked, and keeps the other ticks, when some VPNs were unticked', async () => {
+        const { container } = await start();
+        tickVpn(container, 'vpn-3', false);
+        await advance(INPUT_DEBOUNCE_MS + 1000);
+        svc.listVpns.mockResolvedValueOnce({ ok: true, vpns: [...VPNS, 'vpn-4'] });
+        svc.pollTarget.mockClear();
+        await refresh(container);
+        await advance(PAGE_DELAY_MS);
+
+        expect(vpnBoxes(container)).toEqual(['vpn-1:true', 'vpn-2:true', 'vpn-3:false', 'vpn-4:false']);
+        expect(el(container, '#btn-qmon-vpns').textContent).toBe('vpn-1, vpn-2');
+        expect(calledTargets()).toEqual(['vpn-1', 'vpn-2']);
+    });
+
+    it('drops a VPN that is gone, ticked or not', async () => {
+        const { container } = await start();
+        svc.listVpns.mockResolvedValueOnce({ ok: true, vpns: ['vpn-1', 'vpn-2'] });
+        await refresh(container);
+        expect(vpnBoxes(container)).toEqual(['vpn-1:true', 'vpn-2:true']);
+        expect(el(container, '#btn-qmon-vpns').textContent).toBe('All VPNs (2)');
+
+        tickVpn(container, 'vpn-2', false);
+        await advance(INPUT_DEBOUNCE_MS + 1000);
+        svc.listVpns.mockResolvedValueOnce({ ok: true, vpns: ['vpn-1', 'vpn-5'] });
+        await refresh(container);
+        expect(vpnBoxes(container)).toEqual(['vpn-1:true', 'vpn-5:false']);
+    });
+
+    it('lists the VPNs once for each press of Refresh data, and not for the Auto-refresh polls between', async () => {
+        const { container } = await start();
+        await advance(3 * POLL_INTERVAL_MS);
+        expect(svc.listVpns).toHaveBeenCalledTimes(1);
+
+        await refresh(container);
+        expect(svc.listVpns).toHaveBeenCalledTimes(2);
+        await advance(3 * POLL_INTERVAL_MS);
+        expect(svc.listVpns).toHaveBeenCalledTimes(2);
+    });
+
+    it('lists them again on a read of its own while Auto-refresh is off', async () => {
+        const { container, eventBus } = await setup();
+        activate(eventBus);
+        await refresh(container);
+        svc.listVpns.mockResolvedValueOnce({ ok: true, vpns: [...VPNS, 'vpn-4'] });
+        await refresh(container);
+
+        expect(svc.listVpns).toHaveBeenCalledTimes(2);
+        expect(vpnBoxes(container)).toContain('vpn-4:true');
+    });
+
+    it('keeps the list it has, warns, and tries again on the next read when the new list fails', async () => {
+        const { container } = await start();
+        svc.listVpns.mockResolvedValueOnce({ ok: false, error: 'boom' });
+        await refresh(container);
+
+        expect(el(container, '#qmon-warning').textContent).toBe('Could not list the VPNs: boom');
+        expect(vpnBoxes(container)).toEqual(['vpn-1:true', 'vpn-2:true', 'vpn-3:true']);
+
+        await advance(POLL_INTERVAL_MS);
+        expect(svc.listVpns).toHaveBeenCalledTimes(3);
+        expect(isHidden(el(container, '#qmon-warning'))).toBe(true);
     });
 });
 

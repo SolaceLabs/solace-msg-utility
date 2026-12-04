@@ -56,6 +56,7 @@ The image includes the Solace JavaScript API and JSZip, so you need no other fil
 
 ```bash
 docker run --rm -p 9443:9443 -v solace-data:/data -v solace-tls:/tls \
+  --read-only --cap-drop ALL --security-opt no-new-privileges=true \
   ghcr.io/solacelabs/solace-msg-utility:latest
 ```
 

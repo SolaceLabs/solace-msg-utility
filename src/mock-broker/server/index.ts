@@ -122,8 +122,8 @@ export interface MockServerOptions {
 }
 
 export function installMockServer({ passthrough, routes }: MockServerOptions): void {
-    window.fetch = async function mockFetch(input: any, init?: RequestInit): Promise<Response> {
-        const raw = typeof input === 'string' ? input : (input?.url ?? String(input));
+    window.fetch = async function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+        const raw = typeof input === 'string' ? input : ((input as { url?: string } | null | undefined)?.url ?? String(input));
         // Parsed against a fixed base, never the page origin — see ROUTE_BASE.
         const url = new URL(raw, ROUTE_BASE);
         const path = routePath(url);

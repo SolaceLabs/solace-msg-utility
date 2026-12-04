@@ -124,6 +124,43 @@ describe('queue-monitor/poller', () => {
             expect(run).toHaveBeenCalledTimes(2);
         });
 
+        it('reports a rejected run to onError once, then settles as after any poll', async () => {
+            const onError = vi.fn();
+            const { poller, runs } = setup({ onError });
+            const fault = new Error('render threw');
+            poller.start();
+            runs[0].reject(fault);
+            await flush();
+            expect(onError).toHaveBeenCalledTimes(1);
+            expect(onError).toHaveBeenCalledWith(fault);
+            expect(poller.state()).toMatchObject({ phase: 'waiting' });
+        });
+
+        it('goes to stopped after a rejected one-off read, having reported it', async () => {
+            const onError = vi.fn();
+            const { poller, runs } = setup({ onError });
+            poller.refresh();
+            runs[0].reject(new Error('parse threw'));
+            await flush();
+            expect(onError).toHaveBeenCalledTimes(1);
+            expect(poller.state()).toEqual({ phase: 'stopped' });
+        });
+
+        it('does not report a rejection that arrives after stop() or after a restart replaced the poll', async () => {
+            const onError = vi.fn();
+            const { poller, runs } = setup({ onError });
+            poller.start();
+            poller.stop();
+            runs[0].reject(new Error('late after stop'));
+            await flush();
+
+            poller.start();
+            poller.restart();
+            runs[1].reject(new Error('late after restart'));
+            await flush();
+            expect(onError).not.toHaveBeenCalled();
+        });
+
         it('reads the time from the injected clock', async () => {
             const { poller, runs } = setup({ now: () => 5000 });
             poller.start();

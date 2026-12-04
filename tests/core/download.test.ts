@@ -110,5 +110,15 @@ describe('core/download -- saveBlob', () => {
 
         await expect(saveBlob(blob(), 'a.bin')).rejects.toThrow('disk full');
         expect(URL.createObjectURL).not.toHaveBeenCalled();
+        // The half-written file is released, not left locked.
+        expect(picker.aborts).toBe(1);
+        expect(picker.closes).toBe(0);
+    });
+
+    it('still reports the write error when aborting the file fails too', async () => {
+        picker = stubSavePicker({ writeError: new Error('disk full'), abortError: new TypeError('stream closed') });
+
+        await expect(saveBlob(blob(), 'a.bin')).rejects.toThrow('disk full');
+        expect(picker.aborts).toBe(1);
     });
 });

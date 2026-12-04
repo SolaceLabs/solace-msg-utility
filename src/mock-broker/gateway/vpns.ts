@@ -7,7 +7,9 @@
  * for the saved connection the body names while its hostname, scheme, port,
  * URL path and username are the stored ones), then the broker. A broker that cannot be
  * reached or answers anything but a list is a `502 upstream_unavailable`; one
- * that refuses the account is a `502 upstream_auth`.
+ * that refuses the account is a `502 upstream_auth`. A broker holds at most
+ * 5000 Message VPNs, so one that still names a next page after MAX_PAGES pages
+ * is a `502 upstream_unavailable` too, never a partial list.
  *
  * When a test scripts the broker (`upstream`, the gateway contract does), its
  * answers are read page by page as vpns.go reads them, under the URL path the
@@ -35,7 +37,10 @@ const VPN_LOOKUP_NEEDS_PASSWORD =
     'Type the SEMP password. The stored one is used only for a saved connection whose hostname, scheme, port, URL path and username are unchanged.';
 
 const PAGE_SIZE = 100;
-const MAX_PAGES = 20;
+/** vpnLookupMaxVpns: the most Message VPNs a Solace broker holds. */
+const MAX_VPNS = 5000;
+/** vpnLookupMaxPages: a full broker whose last page still names a cursor is read whole. */
+const MAX_PAGES = MAX_VPNS / PAGE_SIZE + 1;
 /** The broker's own limit on a Message VPN name. */
 const MAX_NAME = 32;
 
@@ -121,7 +126,8 @@ export async function lookupVpns(body: VpnLookupBody, store: GatewayStore, unrea
 
     const seen = new Set<string>();
     let cursor = '';
-    for (let page = 0; page < MAX_PAGES; page++) {
+    for (let page = 0; ; page++) {
+        if (page === MAX_PAGES) return refuse(502, 'upstream_unavailable');
         // url.Values.Encode: the keys in order.
         const query = new URLSearchParams({ count: String(PAGE_SIZE) });
         if (cursor) query.set('cursor', cursor);

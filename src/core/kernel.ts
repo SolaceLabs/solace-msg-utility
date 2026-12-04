@@ -379,11 +379,13 @@ export function createKernel(registered: RegisteredModule[]): Kernel {
     async function sempFetch(path: string, options: RequestInit = {}): Promise<Response> {
         const defaults: RequestInit = { headers: {} };
         const creds = state.sempCredentials;
+        // Nothing to send to: a bare path would go to the page's own host.
+        if (!creds) throw new Error('SEMP is not connected.');
 
         let url = path;
-        if (creds?.relay) {
+        if (creds.relay) {
             url = creds.relay + path;
-        } else if (creds) {
+        } else {
             const { user, pass, protocol, host, port, urlPath } = creds;
             (defaults.headers as Record<string, string>)['Authorization'] = basicAuthHeader(user, pass);
             const fullPath = normalizeUrlPath(urlPath) + path;
@@ -402,12 +404,14 @@ export function createKernel(registered: RegisteredModule[]): Kernel {
         // Errors (network failures, timeouts, synchronous URL construction throws, etc.)
         // propagate to the caller unchanged -- no local logging or transformation adds value here.
         const response = await fetch(url, finalOptions);
-        if (response.status === 401) {
+        // Act on a 401 only for the connection that sent the request: a late
+        // answer from a broker the user has since left must not end the new session.
+        if (response.status === 401 && state.sempCredentials === creds) {
             logger.warn(`[Kernel] SEMP 401 Unauthorized from ${url} -- terminating connection`);
             appSetState('isSempConnected', false);
             appSetState('sempCredentials', null);
             eventBus.emit('semp:disconnected');
-            if (creds?.relay) eventBus.emit('rbac:sign-out-requested');
+            if (creds.relay) eventBus.emit('rbac:sign-out-requested');
         }
         return response;
     }

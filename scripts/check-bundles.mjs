@@ -126,10 +126,9 @@ export const NETWORK_MARKER = 'demo: network disabled';
 export const DEMO_MARKERS = [GATEWAY_MARKER, NETWORK_MARKER];
 
 /**
- * Calls a demo bundle must not hold: a captured real `fetch` (what demo.html's
- * passthrough once was) and the network APIs the demos' shims refuse. A
- * tripwire on the built text; tests/build/no-network-apis.test.ts keeps them
- * out of the app's source.
+ * Calls a demo bundle must not hold: a captured real `fetch` and the network APIs
+ * the demos' shims refuse. A tripwire on the built text;
+ * tests/build/no-network-apis.test.ts keeps them out of the app's source.
  */
 export const DEMO_FORBIDDEN = ['fetch.bind(', 'new WebSocket(', 'new EventSource(', 'new XMLHttpRequest('];
 

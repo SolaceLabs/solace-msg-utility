@@ -230,20 +230,25 @@ func TestVPNLookup_GivesUpAfterItsTimeout(t *testing.T) {
 	expect(t, rec, http.StatusBadGateway, "upstream_unavailable")
 }
 
-func TestVPNLookup_StopsAtItsPageCapAndAtAPageItCannotFollow(t *testing.T) {
-	// A broker that always names a next page is read vpnLookupMaxPages times.
+func TestVPNLookup_ABrokerThatNeverEndsItsPagingIs502AndAPageItCannotFollowEndsTheList(t *testing.T) {
+	// A broker that always names a next page is read vpnLookupMaxPages times
+	// and then refused: no partial list is answered.
 	e, fb := newRelayEnv(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"data":[{"msgVpnName":"v%s"}],"meta":{"paging":{"nextPageUri":"https://b/SEMP?cursor=n%d"}}}`,
 			r.URL.Query().Get("cursor"), len(r.URL.Query().Get("cursor")))
 	})
 	host, port := brokerAddr(t, fb)
 	c := e.cookie("admin", false)
-	expect(t, e.do("POST", vpnLookupRoute, lookupBody("", host, port, "mon", "pw"), c), http.StatusOK, "")
+	rec := e.do("POST", vpnLookupRoute, lookupBody("", host, port, "mon", "pw"), c)
+	expect(t, rec, http.StatusBadGateway, "upstream_unavailable")
+	if strings.Contains(rec.Body.String(), "vpns") {
+		t.Errorf("no partial list may be answered: %s", rec.Body.String())
+	}
 	if fb.hits() != vpnLookupMaxPages {
 		t.Errorf("want %d pages, got %d", vpnLookupMaxPages, fb.hits())
 	}
-	if logLine(e.log.String(), "level=WARN", "vpn lookup stopped at its page cap", "user=admin") == "" {
-		t.Errorf("want the cut list in the log, got:\n%s", e.log.String())
+	if logLine(e.log.String(), "level=WARN", "vpn lookup refused: the broker still names a next page", "user=admin", "pages=51") == "" {
+		t.Errorf("want the refusal in the log, got:\n%s", e.log.String())
 	}
 
 	// A next page whose address cannot be read ends the list at that page.
@@ -251,7 +256,7 @@ func TestVPNLookup_StopsAtItsPageCapAndAtAPageItCannotFollow(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":[{"msgVpnName":"only"}],"meta":{"paging":{"nextPageUri":"https://[bad"}}}`)
 	})
 	host, port = brokerAddr(t, fb)
-	rec := e.do("POST", vpnLookupRoute, lookupBody("", host, port, "mon", "pw"), e.cookie("admin", false))
+	rec = e.do("POST", vpnLookupRoute, lookupBody("", host, port, "mon", "pw"), e.cookie("admin", false))
 	expect(t, rec, http.StatusOK, "")
 	if got := strings.TrimSpace(rec.Body.String()); got != `{"vpns":["only"]}` || fb.hits() != 1 {
 		t.Errorf("body %s after %d requests", got, fb.hits())
@@ -304,4 +309,38 @@ func TestVPNLookup_IsAuditedOnlyWhileAccessIsOn(t *testing.T) {
 		Actor: "admin", Action: "vpns.lookup", Target: address, Outcome: "ok",
 		Msg: "admin read the message VPN names of " + address,
 	})
+}
+
+// The entry is written after the read, with what the read came to: ok on an
+// answer, refused with the code the browser got when the broker did not.
+func TestVPNLookup_AuditsTheOutcomeOfTheRead(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		code   string
+	}{
+		{"a refused credential", http.StatusUnauthorized, "upstream_auth"},
+		{"a broker error", http.StatusInternalServerError, "upstream_unavailable"},
+	} {
+		e, fb := newRelayEnv(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(tc.status) })
+		host, port := brokerAddr(t, fb)
+		au := e.withAudit(t, auditSettings{access: true})
+		expect(t, e.do("POST", vpnLookupRoute, lookupBody("", host, port, "mon", "pw"), e.cookie("admin", false)), http.StatusBadGateway, tc.code)
+		address := net.JoinHostPort(host, port)
+		au.expect(t, auditEntry{
+			Actor: "admin", Action: "vpns.lookup", Target: address, Outcome: "refused", Code: tc.code,
+			Msg: "admin could not read the message VPN names of " + address + ": " + tc.code,
+		})
+	}
+
+	// A broker that never ends its paging is a failed read, not an ok one.
+	e, fb := newRelayEnv(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"data":[],"meta":{"paging":{"nextPageUri":"https://b/SEMP?cursor=more"}}}`)
+	})
+	host, port := brokerAddr(t, fb)
+	au := e.withAudit(t, auditSettings{access: true})
+	expect(t, e.do("POST", vpnLookupRoute, lookupBody("", host, port, "mon", "pw"), e.cookie("admin", false)), http.StatusBadGateway, "upstream_unavailable")
+	if got := au.entries(t); len(got) != 1 || got[0].Outcome != "refused" || got[0].Code != "upstream_unavailable" {
+		t.Errorf("want one refused entry, got %+v", got)
+	}
 }

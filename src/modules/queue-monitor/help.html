@@ -26,10 +26,11 @@
     <h3>Reading the broker</h3>
     <p>The page reads nothing until you ask. <strong>Auto-refresh</strong> is <strong>Off</strong> each time you open the page.</p>
     <ul>
-        <li><strong>Refresh data</strong> reads the broker once. With Auto-refresh off, nothing more is read until you press it again. Pressing it while a read is under way does nothing.</li>
+        <li><strong>Refresh data</strong> lists the Message VPNs again and reads the broker once. With Auto-refresh off, nothing more is read until you press it again. Pressing it while a read is under way does nothing.</li>
         <li>Turn <strong>Auto-refresh</strong> on to read at once and then every 30 seconds. The wait is counted from the end of one read to the start of the next, so a slow broker is never asked for a second read while the first is still running.</li>
     </ul>
     <p>Auto-refresh goes off when you turn it off, when you leave the page and when SEMP disconnects. Turning it off stops a read that is under way; the table keeps the rows it has.</p>
+    <p>If a read cannot get anything from the broker, the table keeps the last figures and the time they were read, and a warning says why. The next successful read replaces them.</p>
     <p>While Auto-refresh is off, changing the VPNs or the queue name reads nothing. The next read uses them.</p>
     <p>After 5 minutes with no key press, click or scroll on the page, the page stops reading and shows <strong>Paused</strong>. Use the page, or press <strong>Refresh data</strong>, to carry on.</p>
     <p>While a queue's popup is open, the table is not read. Its status says <strong>Stopped while a queue is open</strong>. When the popup closes, the table is read at once if Auto-refresh is on.</p>
@@ -37,7 +38,7 @@
     <h3>Choosing what is read</h3>
     <p>Two controls narrow what the page asks of the broker, so each read fetches only what matches.</p>
     <ul>
-        <li><strong>VPNs</strong>: the drop-down chooses which Message VPNs are read. All of them are read to begin with.</li>
+        <li><strong>VPNs</strong>: the drop-down chooses which Message VPNs are read. All of them are read to begin with. A VPN created on the broker later appears in the drop-down when you press <strong>Refresh data</strong>. It is ticked if <strong>All VPNs</strong> was chosen, and left unticked if you had cleared any VPN. A VPN that is gone from the broker drops out of the drop-down.</li>
         <li><strong>Queue name</strong>: part of a name, or a pattern with <code>*</code>, which stands for any run of characters. <code>orders*</code> finds the queues whose names start with <code>orders</code>. The characters <code>&lt; &gt; &amp; ; ? '</code> are refused.</li>
     </ul>
     <p>If a VPN cannot be read, a warning names it, and its queues are left out of the table until a read of it succeeds.</p>

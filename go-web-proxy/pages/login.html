@@ -104,7 +104,7 @@
     <input type="hidden" name="step" value="confirm">
     <input type="hidden" name="next" value="{{.Next}}">
     <label for="code">Code</label>
-    <input id="code" name="code" autocomplete="one-time-code" inputmode="numeric" required autofocus maxlength="6" pattern="[0-9]{6}">
+    <input id="code" name="code" autocomplete="one-time-code" inputmode="numeric" required autofocus maxlength="32">
     <button type="submit">Turn on two-factor sign-in</button>
   </form>
   {{else if eq .Mode "recovery"}}

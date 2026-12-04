@@ -189,12 +189,38 @@ type auditor struct {
 	// succeeds clears it. gate reads it for audit.onFailure refuse.
 	failing atomic.Bool
 
-	// outMu orders the stdout copies, apart from mu: a slow or stuck reader
-	// of stdout never holds up the file, nor splits a line. stdoutFailing is
-	// true from a failed copy until one succeeds, so the failure is logged
-	// once.
-	outMu         sync.Mutex
+	// The stdout copy is written by one goroutine (drainStdout) from outQ, in
+	// the order of the records, so a slow or stuck reader of stdout never
+	// holds up the file, the writer's slot or another request, nor splits a
+	// line. A line that finds the queue full is dropped from the copy and
+	// counted in dropped; the next successful copy logs the count once.
+	// outMu guards outClosed and the sends on outQ against close; outDone
+	// is closed when the drainer has ended. stdoutFailing is true from a
+	// failed copy until one succeeds, so the failure is logged once.
+	outQ          chan stdoutItem
+	outDone       chan struct{}
+	outMu         sync.RWMutex
+	outClosed     bool
+	dropped       atomic.Int64
 	stdoutFailing atomic.Bool
+	// closeWait is how long close waits for the queued copies to be written.
+	closeWait time.Duration
+}
+
+// auditStdoutQueue is how many stdout copies wait for the drainer. A record is
+// a few hundred bytes and a busy gateway writes a few lines a second, so a
+// reader that stalls for several minutes is needed to fill it.
+const auditStdoutQueue = 1024
+
+// auditCloseWait bounds how long shutdown waits for a stdout that does not
+// take its queued lines.
+const auditCloseWait = 5 * time.Second
+
+// stdoutItem is one entry of the stdout queue: a line to write, or a flush
+// marker whose done channel is closed once everything before it was written.
+type stdoutItem struct {
+	line []byte
+	done chan struct{}
 }
 
 // openAuditor opens (creating, 0600) the audit log at path. A failure is
@@ -204,10 +230,12 @@ func openAuditor(path string, lv *live, stdout io.Writer, logger *slog.Logger) (
 	a := &auditor{
 		lv: lv, stdout: stdout, logger: logger, now: time.Now,
 		path: path, maxSize: auditMaxBytes, keep: auditKeepFiles,
+		outQ: make(chan stdoutItem, auditStdoutQueue), outDone: make(chan struct{}), closeWait: auditCloseWait,
 	}
 	if err := a.open(); err != nil {
 		return nil, fmt.Errorf("cannot open the audit log %q: %w. Provisioned mode always writes it. Fix: make the directory writable by the gateway user (UID 65532), e.g. mount a writable volume at /data", path, err)
 	}
+	go a.drainStdout()
 	return a, nil
 }
 
@@ -235,8 +263,8 @@ func auditFor(r *http.Request, action string) auditEntry {
 }
 
 // record appends e. It sets the time, drops an access entry while audit.access
-// is off and copies the line to stdout while audit.stdout is on, after the
-// file write and outside its lock (copyToStdout). A record that
+// is off and queues the line for the stdout copy while audit.stdout is on,
+// after the file write and outside its lock (copyToStdout). A record that
 // could not be written is logged at ERROR as "AUDIT RECORD LOST" with every
 // field of the entry (an entry never holds a secret), so the loss is in the
 // application log and the stdout copy; it never fails the caller's request.
@@ -269,19 +297,74 @@ func (a *auditor) record(cat auditCategory, e auditEntry) {
 	}
 }
 
-// copyToStdout writes the stdout copy of a line. The file already holds it, so
-// a failed copy loses nothing: it is logged once, until a copy succeeds again.
+// copyToStdout queues the stdout copy of a line and returns at once: record
+// runs under the writer's slot, so a stdout that stalls must not hold it. The
+// file already holds the line, so a copy dropped because the queue is full
+// loses nothing; it is counted and reported by the next copy that succeeds.
 func (a *auditor) copyToStdout(line []byte) {
-	a.outMu.Lock()
+	a.outMu.RLock()
+	defer a.outMu.RUnlock()
+	if a.outClosed {
+		return
+	}
+	select {
+	case a.outQ <- stdoutItem{line: line}:
+	default:
+		a.dropped.Add(1)
+	}
+}
+
+// drainStdout writes the queued copies in order until the queue is closed.
+func (a *auditor) drainStdout() {
+	defer close(a.outDone)
+	for it := range a.outQ {
+		if it.done != nil {
+			close(it.done)
+			continue
+		}
+		a.writeStdout(it.line)
+	}
+}
+
+// writeStdout writes one copy. A failed copy is logged once, until a copy
+// succeeds again; the first success after drops logs how many lines the copy
+// missed.
+func (a *auditor) writeStdout(line []byte) {
 	_, err := a.stdout.Write(line)
-	a.outMu.Unlock()
 	if err == nil {
 		a.stdoutFailing.Store(false)
+		if n := a.dropped.Swap(0); n > 0 {
+			a.logger.Warn("audit stdout copy dropped lines because stdout could not keep up; the audit log file still holds every entry", "dropped", n)
+		}
 		return
 	}
 	if !a.stdoutFailing.Swap(true) {
 		a.logger.Error("audit stdout copy failed; the audit log file still holds every entry", "err", err)
 	}
+}
+
+// flush returns once every stdout copy queued before it has been written (or
+// failed). A full queue behind a stdout that takes no lines is given closeWait
+// to make room, so flush never holds outMu, and with it close, for longer.
+// Nil-safe.
+func (a *auditor) flush() {
+	if a == nil {
+		return
+	}
+	done := make(chan struct{})
+	a.outMu.RLock()
+	if a.outClosed {
+		a.outMu.RUnlock()
+		return
+	}
+	select {
+	case a.outQ <- stdoutItem{done: done}:
+	case <-time.After(a.closeWait):
+		a.outMu.RUnlock()
+		return
+	}
+	a.outMu.RUnlock()
+	<-done
 }
 
 // gate is the writer's gate (writer.gate) for audit.onFailure: while the value
@@ -347,10 +430,23 @@ func (a *auditor) rotate() error {
 	return nil
 }
 
-// close releases the file at shutdown, after the last request. Nil-safe.
+// close writes what the stdout queue still holds, then releases the file, at
+// shutdown, after the last request. A stdout that takes no lines is given
+// closeWait and then left. Nil-safe; a second call finds nothing to do.
 func (a *auditor) close() error {
 	if a == nil {
 		return nil
+	}
+	a.outMu.Lock()
+	if !a.outClosed {
+		a.outClosed = true
+		close(a.outQ)
+	}
+	a.outMu.Unlock()
+	select {
+	case <-a.outDone:
+	case <-time.After(a.closeWait):
+		a.logger.Warn("audit stdout copy did not finish at shutdown; the audit log file holds every entry", "wait", a.closeWait)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()

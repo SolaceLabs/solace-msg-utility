@@ -1166,6 +1166,102 @@ describe('QueueDiscoveryModule', () => {
             expect(queueCalls).toBe(2);
         });
 
+        it('new access rules drop the picks and caches and list the VPNs again, as after a connect', async () => {
+            const container = createDiscoveryDOM();
+            document.body.appendChild(container);
+            const { ctx, appState, eventBus } = createTestContext(container);
+            appState.isSempConnected = true;
+            let vpnCalls = 0;
+            let queueCalls = 0;
+            (ctx.sempFetch as any).mockImplementation(async (url: string) => {
+                if (url.includes('/queues')) {
+                    queueCalls++;
+                    return { ok: true, json: async () => ({ data: [{ queueName: 'q1' }] }) };
+                }
+                vpnCalls++;
+                // The second read, after the change, no longer includes 'secret'.
+                const data = vpnCalls === 1 ? [{ msgVpnName: 'open' }, { msgVpnName: 'secret' }] : [{ msgVpnName: 'open' }];
+                return { ok: true, json: async () => ({ data }) };
+            });
+
+            await QueueDiscoveryModule.install(ctx);
+            await vi.waitFor(() => { expect(shownVpns(container)).toEqual(['open', 'secret']); });
+            const vpnInput = container.querySelector('#discovery-vpn-input') as HTMLInputElement;
+            const queueInput = container.querySelector('#discovery-queue-input') as HTMLInputElement;
+            const btnCopy = container.querySelector('#btn-copy-config') as HTMLButtonElement;
+            (container.querySelector('#discovery-vpn-list .dropdown-option') as HTMLElement).click();
+            await vi.waitFor(() => { expect(queueInput.disabled).toBe(false); });
+            (container.querySelector('#discovery-queue-list .dropdown-option') as HTMLElement).click();
+            expect(btnCopy.disabled).toBe(false);
+
+            eventBus.emit('rbac:changed');
+
+            expect([vpnInput.value, queueInput.value, queueInput.disabled, btnCopy.disabled]).toEqual(['', '', true, true]);
+            await vi.waitFor(() => { expect(shownVpns(container)).toEqual(['open']); });
+            expect(vpnCalls).toBe(2);
+            // The queue cache went too: picking the VPN again reads its queues.
+            (container.querySelector('#discovery-vpn-list .dropdown-option') as HTMLElement).click();
+            await vi.waitFor(() => { expect(queueCalls).toBe(2); });
+        });
+
+        it('a VPN or queue page that lands after new access rules is the old rules\': nothing of it is shown or cached', async () => {
+            const container = createDiscoveryDOM();
+            document.body.appendChild(container);
+            const { ctx, appState, eventBus } = createTestContext(container);
+            appState.isSempConnected = true;
+            const oldVpns = heldVpnPage(['open', 'secret']);
+            const oldQueue = vi.fn(async () => ({ data: [{ queueName: 'old-queue' }] }));
+            let releaseQueue!: () => void;
+            let vpnCalls = 0;
+            let queueCalls = 0;
+            (ctx.sempFetch as any).mockImplementation(async (url: string) => {
+                if (url.includes('/queues')) {
+                    queueCalls++;
+                    if (queueCalls === 1) return new Promise(resolve => { releaseQueue = () => resolve({ ok: true, json: oldQueue }); });
+                    return { ok: true, json: async () => ({ data: [{ queueName: 'new-queue' }] }) };
+                }
+                vpnCalls++;
+                if (vpnCalls === 2) return oldVpns.page;
+                return { ok: true, json: async () => ({ data: [{ msgVpnName: 'open' }] }) };
+            });
+
+            await QueueDiscoveryModule.install(ctx);
+            await vi.waitFor(() => { expect(shownVpns(container)).toEqual(['open']); });
+            (container.querySelector('#discovery-vpn-list .dropdown-option') as HTMLElement).click();
+            await vi.waitFor(() => { expect(queueCalls).toBe(1); });
+            (container.querySelector('#btn-refresh-vpns') as HTMLButtonElement).click();
+            await vi.waitFor(() => { expect(vpnCalls).toBe(2); });
+
+            // Both reads are in flight when the access rules change.
+            eventBus.emit('rbac:changed');
+            oldVpns.release();
+            releaseQueue();
+            await vi.waitFor(() => { expect(oldQueue).toHaveBeenCalledTimes(1); });
+            const vpnInput = container.querySelector('#discovery-vpn-input') as HTMLInputElement;
+            await vi.waitFor(() => { expect(vpnInput.placeholder).toBe('Select a Message VPN'); });
+
+            expect(vpnCalls).toBe(3);
+            expect(shownVpns(container)).toEqual(['open']);
+            const shownQueues = () => Array.from(container.querySelectorAll('#discovery-queue-list .dropdown-option'), o => o.textContent);
+            // The reset drew the queue list empty, and the late page did not fill it.
+            expect(shownQueues()).toEqual(['No items found']);
+            (container.querySelector('#discovery-vpn-list .dropdown-option') as HTMLElement).click();
+            await vi.waitFor(() => { expect(shownQueues()).toEqual(['new-queue']); });
+            expect(queueCalls).toBe(2);
+        });
+
+        it('new access rules while SEMP is disconnected read nothing', async () => {
+            const container = createDiscoveryDOM();
+            document.body.appendChild(container);
+            const { ctx, eventBus } = createTestContext(container);
+            await QueueDiscoveryModule.install(ctx);
+
+            eventBus.emit('rbac:changed');
+            await new Promise(resolve => setTimeout(resolve, 0));
+
+            expect(ctx.sempFetch).not.toHaveBeenCalled();
+        });
+
         it('refresh-vpns click invalidates VPN + queue caches', async () => {
             const container = createDiscoveryDOM();
             document.body.appendChild(container);

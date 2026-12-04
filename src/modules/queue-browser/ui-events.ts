@@ -7,6 +7,7 @@ import { showToast } from '../../core/toast';
 import { openModal } from '../../core/dom';
 import { logger } from '../../core/logger';
 import type { AppContext } from '../../core/types';
+import type { StoredMessage } from './types.js';
 
 const log = logger.withTag('queue-browser');
 
@@ -107,7 +108,7 @@ export function createUiEvents(ctx: AppContext, service: ReturnType<typeof creat
         const selectedIds = ui.getSelectedMessageIds();
         if (selectedIds.length === 0) return;
 
-        const messages = selectedIds.map((id: string) => state.displayedMessages.find((m: any) => m.id === id)).filter(Boolean);
+        const messages = selectedIds.map((id: string) => state.displayedMessages.find((m: StoredMessage) => m.id === id)).filter(Boolean);
         if (messages.length > 0) {
             ui.showForwardModal(messages);
         }

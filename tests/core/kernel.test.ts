@@ -802,34 +802,53 @@ describe('Kernel', () => {
             });
         });
 
-        it('sempFetch without credentials does not assemble or add auth header', async () => {
-            // Defensive path: a caller invoking sempFetch before connecting
-            // shouldn't crash. With no creds we have nothing to assemble from,
-            // so the path is passed to fetch unchanged and no Authorization
-            // header is added. The downstream fetch will fail naturally with
-            // whatever error a bare path produces — that's the caller's
-            // responsibility to handle.
+        it('sempFetch without credentials rejects and sends nothing', async () => {
             let capturedCtx: AppContext | null = null;
             const mod = createMockModule({
                 id: 'test-module',
                 install: vi.fn(async (ctx: AppContext) => { capturedCtx = ctx; })
             });
             setupDOM(['test-module']);
-            const kernel = createKernel([reg(mod)]);
-            await kernel.start();
+            await createKernel([reg(mod)]).start();
 
-            (globalThis.fetch as any).mockResolvedValue({ status: 200, ok: true });
-            await capturedCtx!.sempFetch('/SEMP');
+            await expect(capturedCtx!.sempFetch('/SEMP')).rejects.toThrow('SEMP is not connected.');
+            expect(globalThis.fetch).not.toHaveBeenCalled();
+        });
 
-            const callArgs = (globalThis.fetch as any).mock.calls[0];
-            expect(callArgs[0]).toBe('/SEMP');
-            expect(callArgs[1].headers.Authorization).toBeUndefined();
+        it('a late 401 after the credentials changed leaves the new connection up', async () => {
+            let capturedCtx: AppContext | null = null;
+            const mod = createMockModule({
+                id: 'test-module',
+                install: vi.fn(async (ctx: AppContext) => { capturedCtx = ctx; })
+            });
+            setupDOM(['test-module']);
+            await createKernel([reg(mod)]).start();
+            const ctx = capturedCtx!;
+            const broker = (host: string) => ({
+                user: 'admin', pass: 'admin', baseUrl: `http://${host}:8080`,
+                protocol: 'http', host, port: '8080', urlPath: '',
+            });
+            ctx.setState('sempCredentials', broker('a'));
+            ctx.setState('isSempConnected', true);
 
-            // A 401 with nothing connected tears down and asks nobody to sign out.
+            const disconnected = vi.fn();
             const signOut = vi.fn();
-            capturedCtx!.eventBus.on('rbac:sign-out-requested', signOut);
-            (globalThis.fetch as any).mockResolvedValue({ status: 401, ok: false });
-            await capturedCtx!.sempFetch('/SEMP');
+            ctx.eventBus.on('semp:disconnected', disconnected);
+            ctx.eventBus.on('rbac:sign-out-requested', signOut);
+
+            let answer!: (r: unknown) => void;
+            (globalThis.fetch as any).mockReturnValue(new Promise(resolve => { answer = resolve; }));
+            const pending = ctx.sempFetch('/SEMP');
+
+            ctx.setState('sempCredentials', broker('b'));
+            const current = ctx.appState.sempCredentials;
+            answer({ status: 401, ok: false });
+            const res = await pending;
+
+            expect(res.status).toBe(401);
+            expect(ctx.appState.isSempConnected).toBe(true);
+            expect(ctx.appState.sempCredentials).toBe(current);
+            expect(disconnected).not.toHaveBeenCalled();
             expect(signOut).not.toHaveBeenCalled();
         });
 

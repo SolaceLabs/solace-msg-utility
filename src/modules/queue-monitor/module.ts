@@ -3,10 +3,11 @@
  *
  * Polls the queues of the chosen VPNs over SEMP v1 and shows spool and
  * consumer figures in one table, with the numbers that moved since the last
- * poll marked. Nothing is read until the user asks: Refresh data reads once,
- * and the Auto-refresh switch turns polling on until it is turned off, the
- * page is left or SEMP disconnects. The poller (`poller.ts`) paces the polls
- * and pauses itself when the page is left alone; this module owns the DOM,
+ * poll marked. Nothing is read until the user asks: Refresh data lists the VPNs
+ * again and reads once, and the Auto-refresh switch turns polling on until it
+ * is turned off, the page is left or SEMP disconnects. The poller
+ * (`poller.ts`) paces the polls and pauses itself when the page is left
+ * alone; this module owns the DOM,
  * the VPN and name choice sent to the broker, and the column and filter choice
  * applied to the rows already fetched. A queue's name opens its popup
  * (`detail.ts`); the table is not polled while the popup is open, and with
@@ -28,7 +29,7 @@ import { createGate } from '../../core/components/module-gate';
 import { PAGE_DELAY_MS } from '../../core/services/semp-discovery';
 import { INPUT_DEBOUNCE_MS } from '../../core/timing';
 import { showToast } from '../../core/toast';
-import { escapeHtml, queueFilterProblem } from '../../core/utils';
+import { errMessage, escapeHtml, queueFilterProblem } from '../../core/utils';
 import { logger } from '../../core/logger';
 import type { AppContext } from '../../core/types';
 
@@ -129,6 +130,8 @@ export const QueueMonitorModule = {
         let updatedAt: Date | null = null;
         let failures: string[] = [];
         let hadFailures = false;
+        // Refresh data lists the VPNs again before it reads; cleared once a list has succeeded.
+        let relistPending = false;
 
         /* ---------------- status ---------------- */
 
@@ -352,26 +355,35 @@ export const QueueMonitorModule = {
 
         const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
-        // The first failure of a poll is shown once; a failure that carries on
-        // poll after poll adds no toast.
+        // The first failure of a poll is shown and logged once; a failure that carries on
+        // poll after poll adds no toast and no log line. The poll that ends the outage logs once.
         function recordFailures(next: string[]): void {
             failures = next;
             renderWarning();
-            if (next.length > 0 && !hadFailures) showToast(next[0], 'error');
+            if (next.length > 0 && !hadFailures) {
+                showToast(next[0], 'error');
+                log.warn(`Queue poll failed: ${next.join('; ')}`);
+            } else if (next.length === 0 && hadFailures) {
+                log.info('Queue polls have recovered.');
+            }
             hadFailures = next.length > 0;
         }
 
         async function run(signal: AbortSignal): Promise<void> {
-            if (!listLoaded) {
+            if (!listLoaded || relistPending) {
                 const result = await service.listVpns(signal);
                 if (signal.aborted) return;
                 if (!result.ok) {
                     recordFailures([`Could not list the VPNs: ${result.error}`]);
                     return;
                 }
+                // A choice of every VPN stays every VPN; otherwise the ticks of VPNs still listed
+                // stay, a new VPN is left unticked and a VPN that is gone drops out.
+                const wasAll = listed.every(v => selected.has(v));
+                selected = new Set(wasAll ? result.vpns : result.vpns.filter(v => selected.has(v)));
                 listed = result.vpns;
-                selected = new Set(result.vpns);
                 listLoaded = true;
+                relistPending = false;
                 renderVpnControl();
             }
 
@@ -392,6 +404,12 @@ export const QueueMonitorModule = {
                 else failed.push(`${target}: ${result.error}. Its queues are left out until a poll succeeds.`);
             }
 
+            // Nothing was read: the last good table, its time and its rise and fall baseline stay.
+            if (targets.length > 0 && failed.length === targets.length) {
+                recordFailures(failed);
+                return;
+            }
+
             deltas = diffRows(previous, gathered);
             previous = new Map(gathered.map(r => [rowKey(r), r]));
             rows = gathered;
@@ -400,10 +418,22 @@ export const QueueMonitorModule = {
             recordFailures(failed);
         }
 
-        const poller = createPoller({ run, intervalMs: POLL_INTERVAL_MS, idleMs: IDLE_PAUSE_MS, onState: onPollerState });
+        // A poll that throws is a fault in the module, not a broker answer: it is logged and shown in the warning.
+        function onPollError(error: unknown): void {
+            log.error('Queue poll threw', error);
+            recordFailures([`The poll failed: ${errMessage(error)}`]);
+        }
 
-        // With Auto-refresh off this reads once and the poller is stopped again.
-        btnRefresh.addEventListener('click', () => poller.refresh());
+        const poller = createPoller({
+            run, intervalMs: POLL_INTERVAL_MS, idleMs: IDLE_PAUSE_MS, onState: onPollerState, onError: onPollError,
+        });
+
+        // The next read lists the VPNs again. With Auto-refresh off this reads once and the poller is stopped again.
+        // A click during a poll changes nothing in the poller; the flag stays until a list succeeds.
+        btnRefresh.addEventListener('click', () => {
+            relistPending = true;
+            poller.refresh();
+        });
 
         inAuto.addEventListener('change', () => {
             auto = inAuto.checked;
@@ -451,6 +481,7 @@ export const QueueMonitorModule = {
 
         function forgetVpns(): void {
             listLoaded = false;
+            relistPending = false;
             listed = [];
             selected = new Set();
             renderVpnControl();

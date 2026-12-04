@@ -405,6 +405,78 @@ describe('QueueSubscriptionExplorerModule', () => {
         expect(ctx.sempFetch).not.toHaveBeenCalled();
     });
 
+    it('new access rules clear the loaded rows and the filters and ask for Load again', async () => {
+        const container = createDOM();
+        const { ctx, eventBus } = createTestContext(container);
+        (ctx.sempFetch as any).mockResolvedValueOnce(textRes(PAGE_OK));
+        await QueueSubscriptionExplorerModule.install(ctx);
+        const btn = container.querySelector('#btn-subexp-load') as HTMLButtonElement;
+        const fVpn = container.querySelector('#subexp-filter-vpn') as HTMLInputElement;
+        const tbody = container.querySelector('#subexp-tbody')!;
+        btn.click();
+        await vi.waitFor(() => { expect(btn.textContent).toBe('Refresh'); });
+        fVpn.value = 'default';
+        fVpn.dispatchEvent(new Event('input'));
+        await vi.waitFor(() => { expect(tbody.textContent).toContain('BULKQ-001'); });
+
+        eventBus.emit('rbac:changed');
+
+        expect(btn.textContent).toBe('Load');
+        expect(fVpn.value).toBe('');
+        expect(tbody.textContent).toMatch(/Click/);
+        expect(tbody.textContent).not.toContain('BULKQ-001');
+        expect(container.querySelector('#subexp-counter')!.textContent).toBe('');
+        // The page stays shown and reads nothing by itself.
+        expect(container.querySelector('#subexp-table-card')!.classList.contains('hidden')).toBe(false);
+        expect(ctx.sempFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('a load that finishes after new access rules does not paint the old rows', async () => {
+        const container = createDOM();
+        const toasts = document.createElement('div');
+        toasts.id = 'toast-container';
+        document.body.appendChild(toasts);
+        try {
+            const { ctx, eventBus } = createTestContext(container);
+            let resolveFetch: (v: any) => void = () => {};
+            (ctx.sempFetch as any).mockReturnValueOnce(new Promise((r) => { resolveFetch = r; }));
+            await QueueSubscriptionExplorerModule.install(ctx);
+            const btn = container.querySelector('#btn-subexp-load') as HTMLButtonElement;
+            btn.click();
+            for (let i = 0; i < 5; i++) await Promise.resolve();
+
+            eventBus.emit('rbac:changed');
+            expect(btn.textContent).toBe('Load');
+            expect(btn.disabled).toBe(false);
+
+            const late = { ...textRes(PAGE_OK), text: vi.fn(async () => PAGE_OK) };
+            resolveFetch(late);
+            await vi.waitFor(() => expect(late.text).toHaveBeenCalledTimes(1));
+            await new Promise(r => setTimeout(r, 0));
+
+            const tbody = container.querySelector('#subexp-tbody')!;
+            expect(btn.textContent).toBe('Load');
+            expect(tbody.textContent).not.toContain('BULKQ-001');
+            expect(tbody.textContent).toMatch(/Click/);
+            expect(toasts.querySelector('.toast')).toBeNull();
+        } finally {
+            toasts.remove();
+        }
+    });
+
+    it('new access rules while SEMP is disconnected change nothing', async () => {
+        const container = createDOM();
+        const { ctx, eventBus } = createTestContext(container, { isSempConnected: false });
+        await QueueSubscriptionExplorerModule.install(ctx);
+        const fVpn = container.querySelector('#subexp-filter-vpn') as HTMLInputElement;
+        fVpn.value = 'kept';
+
+        eventBus.emit('rbac:changed');
+
+        expect(fVpn.value).toBe('kept');
+        expect(ctx.sempFetch).not.toHaveBeenCalled();
+    });
+
     it('ignores non-isSempConnected state changes', async () => {
         const container = createDOM();
         const { ctx, eventBus } = createTestContext(container, { isSempConnected: false });

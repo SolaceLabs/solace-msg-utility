@@ -399,6 +399,10 @@ func TestRelay_RefusesCrossSiteUpgradesAndForcedChange(t *testing.T) {
 	path := "/managed/relay/b1/SEMP/v2/monitor/about"
 	for _, site := range []string{"cross-site", "same-site", "none"} {
 		expect(t, e.do("GET", path, "", e.cookie("viewer", false), "Sec-Fetch-Site", site), http.StatusForbidden, "cross_origin")
+		// Each refusal is a WARN naming the account and where the read came from.
+		if logLine(e.log.String(), "level=WARN", "semp relay refused a cross-site read", "user=viewer", "sec_fetch_site="+site) == "" {
+			t.Errorf("%s: want the refusal logged, got:\n%s", site, e.log.String())
+		}
 	}
 	expect(t, e.do("GET", path, "", e.cookie("viewer", false), "Connection", "Upgrade", "Upgrade", "websocket"), http.StatusBadRequest, "bad_request")
 	expect(t, e.do("GET", path, "", e.cookie("viewer", true)), http.StatusForbidden, "password_change_required")

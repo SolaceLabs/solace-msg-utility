@@ -5,6 +5,7 @@ import type { DetailResult, TopicsResult } from '../../../src/modules/queue-moni
 import type { QueueDetail } from '../../../src/modules/queue-monitor/parse';
 import { PAGE_DELAY_MS } from '../../../src/core/services/semp-discovery';
 import { required } from '../../../src/core/dom';
+import { logger } from '../../../src/core/logger';
 import { loadModuleDOM } from '../../helpers/loadModuleDOM';
 import { makeDetail } from './fixtures';
 
@@ -210,6 +211,24 @@ describe('queue-monitor/detail polling', () => {
         await flush();
 
         expect(service.readQueue).toHaveBeenCalledTimes(reads + 1);
+    });
+
+    it('logs a poll that throws, shows it on the status line and keeps the values and the cycle going', async () => {
+        const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+        await openAndSettle();
+        const fault = new Error('render choked');
+        service.readQueue.mockImplementationOnce(() => { throw fault; });
+        await advance(POLL_INTERVAL_MS);
+
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(error).toHaveBeenCalledWith('[QueueMonitor] Queue poll of vpn-1/orders.new threw', fault);
+        expect(status()).toContain('Could not read the queue: render choked');
+        expect(body()).toContain('Incoming');
+
+        await advance(POLL_INTERVAL_MS);
+        expect(service.readQueue).toHaveBeenCalledTimes(3);
+        expect(status()).not.toContain('Could not read the queue');
+        error.mockRestore();
     });
 
     it('marks the figures that rose and fell since the previous poll of the popup', async () => {

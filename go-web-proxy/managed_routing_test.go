@@ -64,6 +64,7 @@ func TestNewManagedRouting_Enabled(t *testing.T) {
 		t.Errorf("the settings must share the store's writer, and the auditor must be its gate: %+v", h.store.wr)
 	}
 	routes.audit.record(auditAdmin, auditEntry{Actor: "admin", Action: auditUserCreate, Outcome: auditOK, Msg: "admin created user bob"})
+	routes.audit.flush()
 	if got := fileLines(t, cfg.auditFile); len(got) != 1 || auditOut.String() != got[0]+"\n" {
 		t.Errorf("audit log %q, stdout copy %q", got, auditOut.String())
 	}

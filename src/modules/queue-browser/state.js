@@ -1,12 +1,19 @@
 import { DEFAULT_MAX_MESSAGES_PER_QUEUE, MAX_STORED_BYTES_PER_QUEUE } from './constants.js';
 
 /**
- * A stored message as service-events.ts's ingest builds it: `id`, `content`
- * (text, or a size placeholder when `binary`), `bytes` (payload flavor),
- * `type`, `dateMs`, `msgProperties`, `appProperties` and `_originalMsg` (the
- * SDK message). The shape is owned by that TypeScript ingest, so here it is
- * an open record rather than a second declaration that could drift.
- * @typedef {Record<string, any>} StoredMessage
+ * A stored message as service-events.ts's ingest builds it (see types.ts).
+ * @typedef {import('./types.js').StoredMessage} StoredMessage
+ */
+/** @typedef {import('./types.js').SdkBrowser} SdkBrowser */
+/**
+ * What the message store reads of a message: its id and size. Any more of a
+ * stored message may be present.
+ * @typedef {Pick<StoredMessage, 'id'> & Partial<StoredMessage>} StoredMessageStub
+ */
+/**
+ * What the filters read of a message. Its size, date and payload fields may be
+ * absent (the payload fields always are in the no-payload flavor).
+ * @typedef {Pick<StoredMessage, 'id' | 'type' | 'msgProperties' | 'appProperties' | '_originalMsg'> & Partial<StoredMessage>} FilterableMessage
  */
 
 /**
@@ -53,7 +60,7 @@ export function getBrowser(queueName) {
 
 /**
  * @param {string} queueName
- * @param {any} browser the SDK's QueueBrowser (the SDK ships no types)
+ * @param {SdkBrowser} browser the SDK's QueueBrowser
  */
 export function setBrowser(queueName, browser) {
     state.browserInstances.set(queueName, browser);
@@ -71,7 +78,7 @@ export function getMessages(queueName) {
 
 /**
  * @param {string} queueName
- * @param {StoredMessage[]} messages
+ * @param {StoredMessageStub[]} messages
  */
 export function setMessages(queueName, messages) {
     state.messageStore.set(queueName, messages);
@@ -79,7 +86,7 @@ export function setMessages(queueName, messages) {
 
 /**
  * @param {string} queueName
- * @param {StoredMessage} message
+ * @param {StoredMessageStub} message
  */
 export function addMessage(queueName, message) {
     const store = state.messageStore.get(queueName);
@@ -109,11 +116,11 @@ export function wireIngestUi(removeRow) {
  * messages already shown arrive again with the same guaranteed id: one already
  * in the window is kept once. A message with no id ('N/A') is always taken.
  * @param {string} queueName
- * @param {StoredMessage} message
+ * @param {StoredMessageStub} message
  * @returns {boolean} whether the message was taken (false: no such queue, or already held)
  */
 export function ingestMessage(queueName, message) {
-    const store = /** @type {StoredMessage[] | undefined} */ (state.messageStore.get(queueName));
+    const store = /** @type {StoredMessageStub[] | undefined} */ (state.messageStore.get(queueName));
     if (!store) return false;
     if (message.id !== 'N/A' && store.some(m => m.id === message.id)) return false;
 
@@ -122,7 +129,7 @@ export function ingestMessage(queueName, message) {
     // even one larger than the byte cap on its own.
     let bytes = store.reduce((n, m) => n + (m.size || 0), 0);
     while (store.length > 0 && (store.length >= state.maxMessagesPerQueue || bytes + (message.size || 0) > MAX_STORED_BYTES_PER_QUEUE)) {
-        const dropped = /** @type {StoredMessage} */ (store.shift()); // the loop runs only while the store holds one
+        const dropped = /** @type {StoredMessageStub} */ (store.shift()); // the loop runs only while the store holds one
         bytes -= dropped.size || 0;
         if (state.currentQueue === queueName) {
             // state.allMessages points at `store` by reference — the shift() above
@@ -148,7 +155,7 @@ import { matchString } from '../../core/utils';
 export { matchString };
 
 // Logic extracted from ui-events to be shared with service-events
-/** @param {StoredMessage} msg */
+/** @param {FilterableMessage} msg */
 export function shouldShowMessage(msg) {
     // Current Active Filters - DO NOT lower() here, let matchString handle casing
     const fContent = state.activeFilters.content;
@@ -166,7 +173,7 @@ export function shouldShowMessage(msg) {
         // Use 'Contains' matching for content/body as per user request. A true binary
         // payload holds no text (its content is a size placeholder), so it never matches.
         //if (!fContent.includes('*')) {
-        const match = !msg.binary && msg.content.toLowerCase().includes(fContent.toLowerCase());
+        const match = !msg.binary && /** @type {string} */ (msg.content).toLowerCase().includes(fContent.toLowerCase());
         conditions.push({ active: true, match });
         //} else {
         // Fallback to matchString for wildcards

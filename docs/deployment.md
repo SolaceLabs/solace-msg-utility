@@ -132,10 +132,11 @@ The image serves the app over HTTPS and connects to your brokers for it: browser
 SMU_VERSION=4.0.0 docker compose -f compose.gateway.yaml up -d
 ```
 
-Or with `docker run`:
+Or with `docker run`. The flags after `-p` give the container a read-only root filesystem (the gateway writes only `/data` and `/tls`, which are volumes), drop every Linux capability and stop it gaining privileges, as the compose files do:
 
 ```bash
 docker run --rm -p 9443:9443 \
+  --read-only --cap-drop ALL --security-opt no-new-privileges=true \
   -v solace-data:/data \
   -v solace-tls:/tls \
   ghcr.io/solacelabs/solace-msg-utility:4.0.0
@@ -341,6 +342,7 @@ With `docker run`, use `--mount`: it stops with an error when the host file does
 
 ```bash
 docker run --rm -p 9443:9443 \
+  --read-only --cap-drop ALL --security-opt no-new-privileges=true \
   -v solace-data:/data \
   -v solace-tls:/tls \
   --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/etc/ssl/certs/ca-certificates.crt,readonly \
@@ -371,7 +373,7 @@ The gateway keeps its settings in `/data/config.yaml`, a file it writes itself: 
 | `SMU_DEFAULT_CONN` | `direct` | Which tab opens first under `both`: `direct` or `provisioned`. |
 | `SMU_SSL_STANDARD_ROOTS` | `true` | `true` also trusts the standard root CAs the image carries when it verifies a broker (the `tls.standardRoots` setting); `false` trusts only the CA files in `/tls/trust`. A live setting: in Provisioned mode it changes on Gateway Settings and applies at once, with no restart. Any value other than `true` or `false` stops the start. |
 | `SMU_SSL_SKIP_CERT_VERIFY` | `false` | `true` skips verifying brokers' certificates (the `tls.insecureSkipVerify` setting), with a warning whenever it becomes true. Lab use only. A live setting: in Provisioned mode it changes on Gateway Settings and applies at once, with no restart. Any value other than `true` or `false` stops the start. |
-| `SMU_SHOW_AUDIT` | `false` | Provisioned mode: `true` also copies each audit line to standard output (the `audit.stdout` setting). The audit trail itself is always written to `/data/audit.log` and never filtered by `LOG_LEVEL`; see [provisioned-mode.md](provisioned-mode.md#audit-trail). Any value other than `true` or `false` stops the start. |
+| `SMU_SHOW_AUDIT` | `false` | Provisioned mode: `true` also copies each audit line to standard output (the `audit.stdout` setting). The audit trail itself is always written to `/data/audit.log` and never filtered by `LOG_LEVEL`; see [provisioned-mode.md](provisioned-mode.md#audit-trail). The copy never holds up the gateway: if standard output cannot keep up, lines are dropped from that copy only and a warning counts them; the audit file keeps every line. Any value other than `true` or `false` stops the start. |
 | `LOG_LEVEL` | `warn` | `debug`, `info`, `warn` or `error`. See [Logs](#logs). |
 
 The client access list and the trusted reverse proxies have no variable: an administrator sets them on Gateway Settings, in Provisioned mode. Gateway mode has no page to set them on, so limit who can reach a Gateway-mode gateway with your network (a firewall, or a reverse proxy in front of it). A list the gateway's settings already hold is enforced in either mode.

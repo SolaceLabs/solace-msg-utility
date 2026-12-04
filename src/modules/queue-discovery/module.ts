@@ -218,10 +218,11 @@ export const QueueDiscoveryModule = {
         });
 
         // Event Listeners
-        btnRefreshVpns.addEventListener('click', () => {
-            // Explicit refresh — invalidate all cached discovery data, including
-            // per-VPN queue lists which may no longer exist if the VPN was renamed
-            // or removed on the broker since the last fetch.
+        // Drop everything discovered and read the VPN list again: the Refresh
+        // button, and the page's state right after SEMP connects. A fetch still
+        // in flight is the older list's, so it must not land.
+        function resetAndFetchVpns() {
+            fetchQueuesGen++;
             vpnCache = null;
             queueCache.clear();
             selectedVpn = null;
@@ -233,7 +234,12 @@ export const QueueDiscoveryModule = {
             ui.renderOptions(vpnList, [], handleVpnSelect);
             ui.renderOptions(queueList, [], handleQueueSelect);
             fetchVpns();
-        });
+        }
+
+        // Explicit refresh -- invalidate all cached discovery data, including
+        // per-VPN queue lists which may no longer exist if the VPN was renamed
+        // or removed on the broker since the last fetch.
+        btnRefreshVpns.addEventListener('click', resetAndFetchVpns);
 
         btnRefreshQueues.addEventListener('click', () => {
             if (!selectedVpn) return;
@@ -291,6 +297,13 @@ export const QueueDiscoveryModule = {
                     ui.clearInputs(null, queueInput, btnCopy);
                 }
             }
+        });
+
+        // New access rules change which VPNs and queues may be listed, so what
+        // was cached is dropped and the lists are read again, as after a
+        // connect. While disconnected the disconnect reset has already run.
+        eventBus.on('rbac:changed', () => {
+            if (appState.isSempConnected) resetAndFetchVpns();
         });
 
         log.info('Module setup complete');

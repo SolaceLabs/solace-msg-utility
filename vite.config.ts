@@ -65,7 +65,7 @@ function injectModuleTemplates(variant: string | undefined, demo: boolean): Plug
  * `./variants/<variant>.ts`. The default re-export inside `_active.ts` (which
  * points at `./standard`) handles the no-flag case so dev/prod builds Just Work.
  *
- * Driven from `defineConfig` via the `--variant` CLI flag — see `readBuildInput`.
+ * Driven from `defineConfig` via the `--variant` CLI flag -- see `readBuildInput`.
  * The named variant file must exist under `src/variants/`.
  */
 function variantRedirect(variant: string | undefined): PluginOption {
@@ -124,8 +124,9 @@ function demoRedirects(variant: string | undefined): DemoRedirect[] {
         // Everything downstream then runs the REAL code: solace-client, semp-client,
         // solace-publisher, semp-discovery, queue-copy's verify + copy engines and
         // the subscription parser all talk to the emulator exactly as they talk to a
-        // broker. That is deliberate — the seven canned `*-mock` files this replaced
-        // could each drift from the code they stood in for, and two of them had.
+        // broker. That is deliberate: the demo boot is the one seam, so every real
+        // service runs unmodified against the emulator and nothing can drift from
+        // the code it stands in for.
         { from: './core/boot', to: (variant && DEMO_BOOTS[variant]) || './mock-broker/boot' },
     ];
 }

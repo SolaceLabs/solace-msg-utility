@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated": "2026-11-16",
-  "next_id": 205,
+  "updated": "2026-12-03",
+  "next_id": 220,
   "runs": [
     {
       "date": "2026-11-10",
@@ -26,6 +26,19 @@
       "new": 69,
       "open": 14,
       "fixed": 114,
+      "reopened": 0,
+      "accepted": 0
+    },
+    {
+      "date": "2026-12-03",
+      "commit": "bfe7411",
+      "report": "docs/review/2026-12-03-critical-review.md",
+      "areas": [
+        "all"
+      ],
+      "new": 15,
+      "open": 5,
+      "fixed": 75,
       "reopened": 0,
       "accepted": 0
     }
@@ -304,7 +317,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/keyfile.go:96-110",
         "go-web-proxy/backup.go:786-792",
@@ -322,9 +335,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
-        "2026-11-16: title was 'Store, key, backup and TLS writes are not crash-durable: no directory fsync after rename or create; writePEM ignores Close and never syncs'"
+        "2026-11-16: title was 'Store, key, backup and TLS writes are not crash-durable: no directory fsync after rename or create; writePEM ignores Close and never syncs'",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -335,7 +352,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/tls.go:51-61",
         "go-web-proxy/tls.go:35"
@@ -348,9 +365,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
-        "2026-11-16: title was 'Generated self-signed certificate expires after 365 days and is never renewed or warned about'"
+        "2026-11-16: title was 'Generated self-signed certificate expires after 365 days and is never renewed or warned about'",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -555,7 +576,7 @@
       "area": "design",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-copy/module.ts:20-21",
         "src/modules/queue-browser/module.ts:5",
@@ -571,10 +592,14 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
         "2026-11-16: severity minor -> nit",
-        "2026-11-16: title was 'docs/architecture.md (and matching code comments) describe mechanisms the code no longer has'"
+        "2026-11-16: title was 'docs/architecture.md (and matching code comments) describe mechanisms the code no longer has'",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -585,7 +610,7 @@
       "area": "design",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/core/components/queue-picker/index.ts:89",
         "src/core/components/queue-picker/index.ts:98-100",
@@ -601,9 +626,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
-        "2026-11-16: title was 'Core keeps runtime-written module-level singletons (hosted mode, queue-picker cache/state) instead of AppContext state'"
+        "2026-11-16: title was 'Core keeps runtime-written module-level singletons (hosted mode, queue-picker cache/state) instead of AppContext state'",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -1883,7 +1912,7 @@
       "area": "quality",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/user-management/module.ts:170-188",
         "src/modules/connection-management/module.ts:126-144",
@@ -1899,9 +1928,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
-        "2026-11-16: title was 'Admin list plumbing is copy-pasted between connection-management and user-management, and setError exists six times'"
+        "2026-11-16: title was 'Admin list plumbing is copy-pasted between connection-management and user-management, and setError exists six times'",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -1912,7 +1945,7 @@
       "area": "quality",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-copy/module.ts:363-368"
       ],
@@ -1924,10 +1957,14 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
         "2026-11-16: severity minor -> nit",
-        "2026-11-16: title was 'Protocol limits and connection defaults are repeated as literals in several places'"
+        "2026-11-16: title was 'Protocol limits and connection defaults are repeated as literals in several places'",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -1938,7 +1975,7 @@
       "area": "quality",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "tests/core/kernel.test.ts:71",
         "tests/core/kernel.test.ts:1068-1070",
@@ -1969,9 +2006,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
-        "2026-11-16: title was 'Comments point at files, lines or siblings that no longer exist'"
+        "2026-11-16: title was 'Comments point at files, lines or siblings that no longer exist'",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -2011,7 +2052,7 @@
       "area": "quality",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-browser/styles.css:70-72",
         "src/css/components.css:216-222",
@@ -2025,9 +2066,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
-        "2026-11-16: title was 'Redundant !important declarations on hover rules and module-only selectors kept in the shared stylesheet'"
+        "2026-11-16: title was 'Redundant !important declarations on hover rules and module-only selectors kept in the shared stylesheet'",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -2470,7 +2515,7 @@
       "area": "conventions",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "docs/provisioned-mode.md:82",
         ".github/workflows/tag.yml:82",
@@ -2484,9 +2529,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
-        "2026-11-16: title was 'README and deployment.md quick starts give operators commands that fail or skip a required step (no SMU_VERSION, wrong file path, no backup dir, `:latest`)'"
+        "2026-11-16: title was 'README and deployment.md quick starts give operators commands that fail or skip a required step (no SMU_VERSION, wrong file path, no backup dir, `:latest`)'",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -2497,7 +2546,7 @@
       "area": "cicd",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         ".github/workflows/tag.yml:355",
         ".github/workflows/ci.yml:76-83",
@@ -2511,10 +2560,14 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
       "history": [
         "2026-11-16: severity minor -> nit",
-        "2026-11-16: title was \"Release artifacts are rebuilt in each stage instead of promoted; the image's own index.html and provisioned.html never pass check:bundles\""
+        "2026-11-16: title was \"Release artifacts are rebuilt in each stage instead of promoted; the image's own index.html and provisioned.html never pass check:bundles\"",
+        "2026-12-03: fixed"
       ],
       "notes": ""
     },
@@ -2831,62 +2884,61 @@
     },
     {
       "id": "CR-0091",
-      "fingerprint": "9c20f08546c5",
-      "title": "`any` is used outside the Solace SDK boundary for DOM nodes, config objects and the jszipLoaded window global in queue-browser, connections and kernel",
+      "fingerprint": "6a3503b6df5b",
+      "title": "`any` is still used for the app's own message records and DOM-side objects in queue-browser (kernel and connections are clean)",
       "area": "conventions",
       "severity": "minor",
       "confidence": "verified",
       "status": "open",
       "locations": [
-        "src/modules/queue-browser/ui-table.ts:78-99",
-        "src/modules/queue-browser/ui-details.ts:79",
-        "src/modules/queue-browser/ui-events.ts:210",
-        "src/modules/queue-browser/module.ts:173",
-        "src/modules/connections/module.ts:231",
-        "src/modules/connections/module.ts:558-561",
-        "src/modules/queue-browser/service.ts:187-215",
-        "src/core/kernel.ts:133"
+        "src/modules/queue-browser/ui-table.ts:83-94",
+        "src/modules/queue-browser/ui-details.ts:37-78",
+        "src/modules/queue-browser/ui-events.ts:110",
+        "src/modules/queue-browser/service.ts:31-32",
+        "src/modules/queue-browser/service.ts:187-215"
       ],
       "first_seen": {
         "date": "2026-11-10",
         "commit": "d2751b1"
       },
       "last_seen": {
-        "date": "2026-11-16",
-        "commit": "5cbdc2d"
+        "date": "2026-12-03",
+        "commit": "bfe7411"
       },
       "resolved": null,
       "history": [
-        "2026-11-16: title was '`any` used outside the Solace SDK boundary in core (managed-semp-filter, event-bus, queue-picker, semp-discovery, semp-client)'"
+        "2026-11-16: title was '`any` used outside the Solace SDK boundary in core (managed-semp-filter, event-bus, queue-picker, semp-discovery, semp-client)'",
+        "2026-12-03: title was '`any` is used outside the Solace SDK boundary for DOM nodes, config objects and the jszipLoaded window global in queue-browser, connections and kernel'"
       ],
       "notes": ""
     },
     {
       "id": "CR-0092",
-      "fingerprint": "ca6b8ecf2c63",
-      "title": "Non-ASCII glyphs were added on lines changed since d2751b1 (CLAUDE.md, two test comments)",
+      "fingerprint": "8214529e3d75",
+      "title": "Non-ASCII glyphs on lines added or changed since 5cbdc2d (new ones in two test files; edited lines elsewhere kept theirs)",
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
       "status": "open",
       "locations": [
-        "CLAUDE.md:41",
-        "CLAUDE.md:66",
-        "CLAUDE.md:84",
-        "tests/mock-broker/gateway/throttle.test.ts:11",
-        "tests/setup.ts:265"
+        "tests/core/services/semp-subscriptions.test.ts:88",
+        "tests/mock-broker/gateway/error-codes.test.ts:32",
+        "src/modules/queue-copy/ui.ts:85",
+        "src/modules/connections/managed-panel.ts:448",
+        "vite.config.ts:68"
       ],
       "first_seen": {
         "date": "2026-11-10",
         "commit": "d2751b1"
       },
       "last_seen": {
-        "date": "2026-11-16",
-        "commit": "5cbdc2d"
+        "date": "2026-12-03",
+        "commit": "bfe7411"
       },
       "resolved": null,
       "history": [
-        "2026-11-16: title was 'Lines edited in recent commits kept non-ASCII em dashes (docs)'"
+        "2026-11-16: title was 'Lines edited in recent commits kept non-ASCII em dashes (docs)'",
+        "2026-12-03: title was 'Non-ASCII glyphs were added on lines changed since d2751b1 (CLAUDE.md, two test comments)'"
       ],
       "notes": ""
     },
@@ -4222,7 +4274,7 @@
       "area": "design",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/proxy.go:109-111",
         "go-web-proxy/proxy.go:199-200"
@@ -4235,8 +4287,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4246,7 +4303,7 @@
       "area": "correctness",
       "severity": "major",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/connections/managed-panel.ts:196-203",
         "src/modules/connections/managed-panel.ts:368-376",
@@ -4260,8 +4317,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4271,7 +4333,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/pages.go:609-669",
         "go-web-proxy/pages.go:728-749",
@@ -4285,8 +4347,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4296,7 +4363,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/throttle.go:273-278",
         "go-web-proxy/pages.go:172-177",
@@ -4310,8 +4377,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4321,7 +4393,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/writer.go:118-122",
         "go-web-proxy/pages.go:548-554",
@@ -4343,8 +4415,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4354,7 +4431,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/proxy.go:275-280",
         "go-web-proxy/proxy.go:249",
@@ -4368,8 +4445,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4379,7 +4461,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/tls.go:464",
         "go-web-proxy/tls.go:956-967",
@@ -4395,8 +4477,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4406,7 +4493,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/tls_api.go:104-112",
         "go-web-proxy/restart.go:26-31",
@@ -4421,8 +4508,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4432,7 +4524,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/core/services/semp-client.ts:93-96",
         "src/modules/queue-copy/module.ts:317-325",
@@ -4446,8 +4538,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4457,7 +4554,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-browser/service-events.ts:70-74",
         "src/modules/queue-browser/ui-details.ts:33-34",
@@ -4472,8 +4569,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4483,7 +4585,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-discovery/module.ts:76-99",
         "src/modules/queue-discovery/module.ts:213-228",
@@ -4497,8 +4599,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4508,7 +4615,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/backup/module.ts:423-431",
         "src/modules/backup/module.ts:149-161"
@@ -4521,8 +4628,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4532,7 +4644,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/mock-broker/gateway/index.ts:305",
         "go-web-proxy/pages.go:871-872",
@@ -4547,8 +4659,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4558,7 +4675,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/mock-broker/broker/store.ts:196-201",
         "src/mock-broker/sdk/browser.ts:101-104",
@@ -4572,8 +4689,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4583,7 +4705,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/pages.go:548-554",
         "go-web-proxy/totp.go:115-125",
@@ -4597,8 +4719,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4608,7 +4735,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "suspected",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-browser/ui-details.ts:26-36",
         "src/core/download.ts:12-25"
@@ -4621,8 +4748,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4632,7 +4764,7 @@
       "area": "correctness",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/core/rbac.ts:47-53",
         "src/core/utils.ts:45-54",
@@ -4646,8 +4778,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4657,7 +4794,7 @@
       "area": "correctness",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/user-management/module.ts:442-442",
         "src/modules/user-management/module.ts:137-142",
@@ -4673,8 +4810,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4684,7 +4826,7 @@
       "area": "correctness",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/mock-broker/gateway/index.ts:155-167",
         "src/mock-broker/gateway/backup.ts:612-613",
@@ -4699,8 +4841,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4710,7 +4857,7 @@
       "area": "correctness",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/mock-broker/gateway/settings.ts:265-294",
         "go-web-proxy/settings.go:228-232"
@@ -4723,32 +4870,40 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
       "id": "CR-0156",
-      "fingerprint": "2545dd2ad15c",
-      "title": "The audit copy to stdout is written while holding the audit mutex, which is taken under the writer lock, so a blocked stdout stalls every change and recovery-code sign-in",
+      "fingerprint": "94609737c894",
+      "title": "The audit stdout copy is written on the goroutine that holds the writer slot, so a blocked stdout stalls every store change behind it",
       "area": "resilience",
       "severity": "minor",
       "confidence": "suspected",
       "status": "open",
       "locations": [
-        "go-web-proxy/audit.go:243-257",
-        "go-web-proxy/writer.go:36-40"
+        "go-web-proxy/audit.go:267-282",
+        "go-web-proxy/managed.go:303-313",
+        "go-web-proxy/writer.go:138-141"
       ],
       "first_seen": {
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
       "last_seen": {
-        "date": "2026-11-16",
-        "commit": "5cbdc2d"
+        "date": "2026-12-03",
+        "commit": "bfe7411"
       },
       "resolved": null,
-      "history": [],
+      "history": [
+        "2026-12-03: title was 'The audit copy to stdout is written while holding the audit mutex, which is taken under the writer lock, so a blocked stdout stalls every change and recovery-code sign-in'"
+      ],
       "notes": ""
     },
     {
@@ -4758,7 +4913,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/main.go:391-403",
         "go-web-proxy/main.go:585-593"
@@ -4771,8 +4926,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4782,7 +4942,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/sockets.go:23",
         "go-web-proxy/smf.go:82-103",
@@ -4796,8 +4956,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4807,7 +4972,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/main.go:538-550",
         "go-web-proxy/pages.go:129",
@@ -4821,8 +4986,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4832,7 +5002,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "suspected",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-browser/state.js:111-129",
         "src/modules/queue-browser/service-events.ts:261",
@@ -4846,8 +5016,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4857,7 +5032,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/core/services/managed-api.ts:81-88",
         "src/core/services/managed-api.ts:123-123",
@@ -4871,8 +5046,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4882,7 +5062,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-subscription-explorer/ui.ts:24-40",
         "src/modules/queue-subscription-explorer/module.ts:112-119"
@@ -4895,8 +5075,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4906,7 +5091,7 @@
       "area": "resilience",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/core/timing.ts:44-48",
         "src/core/services/queue-source.ts:92-96",
@@ -4920,8 +5105,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4931,7 +5121,7 @@
       "area": "resilience",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-browser/payload.ts:46-56",
         "src/modules/queue-browser/state.js:116"
@@ -4944,8 +5134,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4955,7 +5150,7 @@
       "area": "resilience",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "scripts/e2e.mjs:2120-2121",
         "docs/testing.md:411",
@@ -4969,8 +5164,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -4980,7 +5180,7 @@
       "area": "resilience",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "scripts/e2e.mjs:333",
         "scripts/e2e.mjs:556-559",
@@ -4994,8 +5194,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5005,7 +5210,7 @@
       "area": "resilience",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "scripts/e2e.mjs:718-721",
         "scripts/e2e.mjs:347-349",
@@ -5019,8 +5224,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5030,7 +5240,7 @@
       "area": "quality",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/main.go:224-260",
         "go-web-proxy/configfile.go:287-312",
@@ -5044,8 +5254,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5055,7 +5270,7 @@
       "area": "quality",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/mock-broker/sdk/index.ts:16",
         "src/mock-broker/sdk/index.ts:44"
@@ -5068,8 +5283,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5079,7 +5299,7 @@
       "area": "tests",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/tls.go:486-498",
         "go-web-proxy/tls_test.go:1159-1207",
@@ -5093,8 +5313,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5104,7 +5329,7 @@
       "area": "tests",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-browser/service.ts:57-66",
         "tests/modules/queue-browser/service.test.ts:139-150"
@@ -5117,8 +5342,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5128,7 +5358,7 @@
       "area": "tests",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-subscription-explorer/module.ts:159-168",
         "tests/modules/queue-discovery/module.test.ts:991-1010"
@@ -5141,8 +5371,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5152,7 +5387,7 @@
       "area": "tests",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "tests/mock-broker/gateway/contract.test.ts:27-38",
         "tests/mock-broker/gateway/contract.test.ts:149-170",
@@ -5166,8 +5401,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5177,7 +5417,7 @@
       "area": "tests",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "tests/mock-broker/gateway/error-codes.test.ts:21",
         "tests/mock-broker/gateway/error-codes.test.ts:98-103",
@@ -5191,8 +5431,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5202,7 +5447,7 @@
       "area": "tests",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "scripts/dev.sh:20",
         "scripts/dev.ps1:22",
@@ -5217,8 +5462,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5228,7 +5478,7 @@
       "area": "tests",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "scripts/e2e.mjs:980-988",
         "scripts/e2e.mjs:1430-1431",
@@ -5242,8 +5492,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5253,7 +5508,7 @@
       "area": "tests",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/writer_test.go:657-682",
         "go-web-proxy/managed_test.go:1070-1086"
@@ -5266,8 +5521,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5277,7 +5537,7 @@
       "area": "tests",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "tests/core/components/queue-picker/picker.test.ts:202-217",
         "tests/core/components/queue-picker/picker.test.ts:1374-1390"
@@ -5290,8 +5550,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5301,7 +5566,7 @@
       "area": "tests",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "tests/modules/queue-copy/service-copy.test.ts:999-1038",
         "tests/mock-broker/copy-flow.test.ts:121-135"
@@ -5314,8 +5579,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5325,7 +5595,7 @@
       "area": "tests",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "tests/modules/queue-browser/service.test.ts:371-387",
         "tests/modules/queue-browser/ui-table.test.ts:431-455",
@@ -5340,8 +5610,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5351,7 +5626,7 @@
       "area": "tests",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "scripts/e2e.mjs:1008",
         "scripts/e2e.mjs:1101",
@@ -5365,8 +5640,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5376,7 +5656,7 @@
       "area": "tests",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "scripts/e2e.mjs:1436",
         "scripts/e2e.mjs:1452-1455",
@@ -5391,8 +5671,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5402,7 +5687,7 @@
       "area": "cicd",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         ".github/workflows/tag.yml:445-452",
         ".github/workflows/tag.yml:209",
@@ -5418,8 +5703,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5429,7 +5719,7 @@
       "area": "cicd",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "scripts/dev.sh:193-198",
         "scripts/dev.ps1:257-268"
@@ -5442,8 +5732,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5453,7 +5748,7 @@
       "area": "build",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "scripts/dev.ps1:442",
         "scripts/dev.ps1:91-106"
@@ -5466,8 +5761,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5477,7 +5777,7 @@
       "area": "build",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "docker/Dockerfile.dockerignore:23-28",
         "docker/docker-compose.yaml:31-32",
@@ -5491,8 +5791,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5502,7 +5807,7 @@
       "area": "build",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "docker/Dockerfile:90-96"
       ],
@@ -5514,8 +5819,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5525,7 +5835,7 @@
       "area": "interfaces",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/core/services/managed-api.ts:110-110",
         "src/modules/tls-certificates/module.ts:296-301",
@@ -5539,8 +5849,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5550,7 +5865,7 @@
       "area": "interfaces",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/tls-certificates/module.ts:229-233",
         "go-web-proxy/managed.go:18-18",
@@ -5566,8 +5881,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5577,7 +5897,7 @@
       "area": "interfaces",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/backup_api.go:122"
       ],
@@ -5589,32 +5909,41 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
       "id": "CR-0191",
-      "fingerprint": "d6f2db531753",
-      "title": "A cross-origin refusal on the authenticated admin API is neither logged nor audited, although the same refusal on the SMF socket is a WARN with the user",
+      "fingerprint": "7f1e3de8ec77",
+      "title": "The SEMP relay's own cross-site refusal is not logged, unlike the same refusal on the admin API and the SMF socket",
       "area": "observability",
-      "severity": "minor",
+      "severity": "nit",
       "confidence": "verified",
       "status": "open",
       "locations": [
-        "go-web-proxy/managed.go:98-102",
-        "go-web-proxy/smf.go:64-65"
+        "go-web-proxy/relay.go:86-90",
+        "go-web-proxy/managed.go:100-106",
+        "go-web-proxy/smf.go:64-67"
       ],
       "first_seen": {
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
       "last_seen": {
-        "date": "2026-11-16",
-        "commit": "5cbdc2d"
+        "date": "2026-12-03",
+        "commit": "bfe7411"
       },
       "resolved": null,
-      "history": [],
+      "history": [
+        "2026-12-03: severity minor -> nit",
+        "2026-12-03: title was 'A cross-origin refusal on the authenticated admin API is neither logged nor audited, although the same refusal on the SMF socket is a WARN with the user'"
+      ],
       "notes": ""
     },
     {
@@ -5653,7 +5982,7 @@
       "area": "observability",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/store.go:1469-1470",
         "docs/developer-guide.md:588"
@@ -5666,8 +5995,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5677,7 +6011,7 @@
       "area": "observability",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/logging.go:99-100",
         "go-web-proxy/writer.go:132",
@@ -5691,8 +6025,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5702,7 +6041,7 @@
       "area": "observability",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/dial.go:69",
         "go-web-proxy/dial.go:74",
@@ -5720,8 +6059,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5731,7 +6075,7 @@
       "area": "observability",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/main.go:437",
         "go-web-proxy/main.go:412",
@@ -5747,8 +6091,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5758,7 +6107,7 @@
       "area": "conventions",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "docs/provisioned-mode.md:174",
         "docs/provisioned-mode.md:183",
@@ -5775,8 +6124,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5786,7 +6140,7 @@
       "area": "conventions",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "docs/provisioned-mode.md:435",
         "go-web-proxy/backup_api.go:36-37",
@@ -5803,8 +6157,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5814,7 +6173,7 @@
       "area": "conventions",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "README.md:53-58",
         "docs/deployment.md:172",
@@ -5828,8 +6187,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5839,7 +6203,7 @@
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "docs/user-guide.md:150",
         "src/modules/connections/module.ts:387-409"
@@ -5852,44 +6216,40 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
       "id": "CR-0201",
-      "fingerprint": "a7489542efe7",
-      "title": "History wording, a plan reference and misplaced comment blocks remain in code comments and test titles",
+      "fingerprint": "a1cbc8604e77",
+      "title": "Three code comments still tell history, which CLAUDE.md bans in comments",
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
       "status": "open",
       "locations": [
-        "src/modules/queue-copy/service-copy.ts:376",
-        "src/modules/queue-copy/service-copy.ts:451",
-        "src/modules/queue-copy/service-copy.ts:18",
-        "src/modules/queue-copy/ui-modal.ts:285-297",
-        "src/modules/queue-copy/module.ts:516-521",
-        "src/mock-broker/gateway/index.ts:85-92",
-        "src/mock-broker/gateway/backup.ts:400",
-        "src/mock-broker/gateway/settings.ts:56",
-        "src/mock-broker/gateway/settings.ts:125",
-        "src/mock-broker/gateway/settings.ts:341",
-        "tests/mock-broker/gateway/restart.test.ts:134-142",
-        "tests/mock-broker/gateway/restart.test.ts:9-12",
-        "src/modules/queue-browser/ui-events.ts:185",
-        "tests/core/components/queue-picker/picker.test.ts:732-733"
+        "vite.config.ts:127-128",
+        "scripts/check-bundles.mjs:129-130",
+        "scripts/e2e-lib.mjs:299-301"
       ],
       "first_seen": {
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
       "last_seen": {
-        "date": "2026-11-16",
-        "commit": "5cbdc2d"
+        "date": "2026-12-03",
+        "commit": "bfe7411"
       },
       "resolved": null,
-      "history": [],
+      "history": [
+        "2026-12-03: title was 'History wording, a plan reference and misplaced comment blocks remain in code comments and test titles'"
+      ],
       "notes": ""
     },
     {
@@ -5899,7 +6259,7 @@
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "docs/provisioned-mode.md:166-168",
         "docs/user-guide.md:463",
@@ -5919,8 +6279,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5930,7 +6295,7 @@
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/core/kernel.ts:24",
         "docs/developer-guide.md:500",
@@ -5944,8 +6309,13 @@
         "date": "2026-11-16",
         "commit": "5cbdc2d"
       },
-      "resolved": null,
-      "history": [],
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
       "notes": ""
     },
     {
@@ -5955,7 +6325,7 @@
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/variants/no-queue-copy.ts:5-6",
         "docs/architecture.md:566",
@@ -5969,6 +6339,376 @@
       "last_seen": {
         "date": "2026-11-16",
         "commit": "5cbdc2d"
+      },
+      "resolved": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "history": [
+        "2026-12-03: fixed"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "CR-0205",
+      "fingerprint": "755f1aeb558e",
+      "title": "A late 401 clears whatever SEMP credentials are current, not the ones the request used, and sempFetch with no credentials fetches the bare path from the page's own origin",
+      "area": "correctness",
+      "severity": "minor",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "src/core/kernel.ts:379-413"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0206",
+      "fingerprint": "74e8f2111731",
+      "title": "The two-factor set-up confirm field takes only 6 digits, so a code pasted as an app shows it ('123 456') is cut and refused, unlike the sign-in code step",
+      "area": "correctness",
+      "severity": "nit",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "go-web-proxy/pages/login.html:107",
+        "go-web-proxy/pages.go:911-919",
+        "go-web-proxy/pages.go:549-557"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0207",
+      "fingerprint": "664074e7478e",
+      "title": "Retrieve VPNs answers 200 with a list silently cut at 20 pages (2000 VPNs), and its audit entry says the names were read before the read runs",
+      "area": "correctness",
+      "severity": "minor",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "go-web-proxy/vpns.go:155-160",
+        "go-web-proxy/vpns.go:93-104",
+        "go-web-proxy/vpns.go:35-36"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0208",
+      "fingerprint": "af7262a6e05f",
+      "title": "A Queue Monitor poll in which every read failed empties the table, says the broker returned no queue, stamps 'Updated' and drops the change baseline",
+      "area": "correctness",
+      "severity": "minor",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "src/modules/queue-monitor/module.ts:364-401",
+        "src/modules/queue-monitor/module.ts:188-194"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0209",
+      "fingerprint": "fa2f4afcaebc",
+      "title": "Queue Subscription Explorer and Queue Discovery ignore rbac:changed, so rows and lists filtered by the old entitlements stay on screen after a Provisioned refresh",
+      "area": "correctness",
+      "severity": "minor",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "src/modules/queue-subscription-explorer/module.ts:200-218",
+        "src/modules/queue-discovery/module.ts:273-291",
+        "src/modules/queue-monitor/module.ts:494-504",
+        "src/modules/connections/managed-panel.ts:461"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0210",
+      "fingerprint": "5d3eb07ba2fa",
+      "title": "Queue Monitor reads the VPN list once per connection, so a VPN created later never appears in the VPN menu and drops out of the poll once any VPN is unticked",
+      "area": "correctness",
+      "severity": "minor",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "src/modules/queue-monitor/module.ts:365-376",
+        "src/modules/queue-monitor/module.ts:452-457",
+        "src/modules/queue-monitor/service.ts:41-45"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0211",
+      "fingerprint": "ce754d0e8e94",
+      "title": "saveBlob leaves the file stream open when a write fails after the user chose a file",
+      "area": "resilience",
+      "severity": "nit",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "src/core/download.ts:60-62"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0212",
+      "fingerprint": "e6b113c11567",
+      "title": "The poller treats a rejected poll as settled with no log, so an exception in a run leaves old figures under a running countdown",
+      "area": "resilience",
+      "severity": "minor",
+      "confidence": "suspected",
+      "status": "open",
+      "locations": [
+        "src/modules/queue-monitor/poller.ts:81-90",
+        "src/modules/queue-monitor/module.ts:364-401"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0213",
+      "fingerprint": "552af5890046",
+      "title": "Queue Monitor poll failures are shown in a banner and one toast per outage but never logged",
+      "area": "observability",
+      "severity": "minor",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "src/modules/queue-monitor/module.ts:354-361",
+        "src/core/services/semp-v1.ts:63-100"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0214",
+      "fingerprint": "c658ac50a3a8",
+      "title": "readQueue waits out its pause between the detail and rates reads after an abort, though the comment says both reads honour the signal",
+      "area": "quality",
+      "severity": "nit",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "src/modules/queue-monitor/service.ts:88-94",
+        "src/modules/queue-monitor/service.ts:137-141"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0215",
+      "fingerprint": "c80660e24fdb",
+      "title": "developer-guide.md says npm requirements are pinned exactly, but seven devDependencies use caret ranges",
+      "area": "build",
+      "severity": "minor",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "package.json:30-42",
+        "docs/developer-guide.md:143"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0216",
+      "fingerprint": "4c004d87dd19",
+      "title": "The docker run examples in README.md and deployment.md carry none of the hardening the compose files and the Kubernetes example state",
+      "area": "build",
+      "severity": "minor",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "README.md:57-60",
+        "docs/deployment.md:136-141",
+        "docker/compose.gateway.yaml:20-27",
+        "docs/deployment.md:252-257"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0217",
+      "fingerprint": "fd56603db5fb",
+      "title": "The Dockerfile's variable list says the TLS path variables only seed config.yaml, and leaves out SMU_SSL_STANDARD_ROOTS",
+      "area": "conventions",
+      "severity": "nit",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "docker/Dockerfile:42-56",
+        "docs/deployment.md:364",
+        "go-web-proxy/configfile.go:319-327"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0218",
+      "fingerprint": "d5b056b0f123",
+      "title": "contributing.md gives a count of node-environment test files that has drifted (45 stated, 55 found)",
+      "area": "conventions",
+      "severity": "nit",
+      "confidence": "verified",
+      "status": "open",
+      "locations": [
+        "docs/contributing.md:68"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "resolved": null,
+      "history": [],
+      "notes": ""
+    },
+    {
+      "id": "CR-0219",
+      "fingerprint": "a8391385add2",
+      "title": "Queue Browser's .filter-active uses !important to beat the shared button colour",
+      "area": "conventions",
+      "severity": "nit",
+      "confidence": "suspected",
+      "status": "open",
+      "locations": [
+        "src/modules/queue-browser/styles.css:140-142",
+        "src/modules/queue-browser/ui-events.ts:291"
+      ],
+      "first_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
+      },
+      "last_seen": {
+        "date": "2026-12-03",
+        "commit": "bfe7411"
       },
       "resolved": null,
       "history": [],

@@ -85,7 +85,7 @@ describe('core/services/semp-subscriptions', () => {
         });
 
         it('skips queues missing <info><message-vpn>', () => {
-            // Defensive parse — broker quirk where <info> is absent. We can't
+            // Defensive parse -- broker quirk where <info> is absent. We can't
             // attribute the queue to a VPN, so the whole queue is dropped
             // rather than emitting rows with blank vpn.
             const xml = `<rpc-reply>

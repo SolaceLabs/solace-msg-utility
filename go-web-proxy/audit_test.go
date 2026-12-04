@@ -137,12 +137,14 @@ func TestAudit_StdoutCopyOnlyWhileEnabled(t *testing.T) {
 	}
 	e.setAudit(auditSettings{stdout: true})
 	e.rec("second")
+	e.a.flush()
 	lines := fileLines(t, e.path)
 	if got := e.stdout.String(); got != lines[1]+"\n" {
 		t.Errorf("stdout must carry the bare JSON line:\n%q\nwant %q", got, lines[1]+"\n")
 	}
 	e.setAudit(auditSettings{})
 	e.rec("third")
+	e.a.flush()
 	if got := e.stdout.String(); got != lines[1]+"\n" {
 		t.Errorf("audit.stdout off again: stdout grew: %q", got)
 	}
@@ -260,6 +262,7 @@ func TestAudit_ALostRecordIsLoggedLoudlyWithItsFields(t *testing.T) {
 		Changed: []string{"password"}, Wrote: []auditWrote{{File: "users.yaml", Seq: 43}}, Msg: "alice created user bob",
 	})
 	e.rec("second")
+	e.a.flush()
 	log := e.log.String()
 	if strings.Count(log, "level=ERROR") != 2 || strings.Count(log, `msg="AUDIT RECORD LOST"`) != 2 {
 		t.Fatalf("want one ERROR per lost record: %s", log)
@@ -352,8 +355,8 @@ func (g *gatedWriter) Write(p []byte) (int, error) {
 }
 
 // A stdout copy that cannot be written (a log pipe under back-pressure) holds
-// up neither the audit file nor the next record's file line: the file gets
-// both while the first copy is still stuck. Once stdout drains, both copies go
+// up neither the audit file nor the caller: both records return and reach the
+// file while the first copy is still stuck. Once stdout drains, both copies go
 // out. A copy that fails is logged once, not per line, and logged again only
 // after a copy has succeeded in between.
 func TestAudit_StuckOrFailingStdoutNeverHoldsUpTheFile(t *testing.T) {
@@ -361,15 +364,13 @@ func TestAudit_StuckOrFailingStdoutNeverHoldsUpTheFile(t *testing.T) {
 	out := &gatedWriter{open: make(chan struct{})}
 	e.a.stdout = out
 
-	first := make(chan struct{})
-	go func() { e.rec("first"); close(first) }()
-	waitFor(t, func() bool { return len(fileLines(t, e.path)) == 1 }, "the first line in the file while its stdout copy is stuck")
-	second := make(chan struct{})
-	go func() { e.rec("second"); close(second) }()
-	waitFor(t, func() bool { return len(fileLines(t, e.path)) == 2 }, "the second line in the file while the first copy is still stuck")
+	e.rec("first")
+	e.rec("second")
+	if got := len(fileLines(t, e.path)); got != 2 {
+		t.Fatalf("both lines are in the file while stdout is stuck, got %d", got)
+	}
 	close(out.open)
-	<-first
-	<-second
+	e.a.flush()
 	if out.lines != 2 {
 		t.Errorf("both copies go out once stdout drains, got %d", out.lines)
 	}
@@ -377,18 +378,133 @@ func TestAudit_StuckOrFailingStdoutNeverHoldsUpTheFile(t *testing.T) {
 	out.fail.Store(true)
 	e.rec("third")
 	e.rec("fourth")
+	e.a.flush()
 	if n := strings.Count(e.log.String(), "audit stdout copy failed"); n != 1 {
 		t.Errorf("a failing stdout is logged once, got %d:\n%s", n, e.log)
 	}
 	out.fail.Store(false)
 	e.rec("fifth")
+	e.a.flush()
 	out.fail.Store(true)
 	e.rec("sixth")
+	e.a.flush()
 	if n := strings.Count(e.log.String(), "audit stdout copy failed"); n != 2 {
 		t.Errorf("a new failure after a copy succeeded is logged again, got %d:\n%s", n, e.log)
 	}
 	if got := len(fileLines(t, e.path)); got != 6 || e.a.failing.Load() {
 		t.Errorf("the file holds every line (%d of 6) and is not failing: %v", got, e.a.failing.Load())
+	}
+}
+
+// A stdout that stays stuck fills the queue: the lines beyond it are dropped
+// from the copy only, the file keeps them all, and the first copy written
+// after stdout recovers logs one warning with the count.
+func TestAudit_FullStdoutQueueDropsCopiesAndCountsThem(t *testing.T) {
+	e := newAuditEnv(t, auditSettings{stdout: true})
+	out := &gatedWriter{open: make(chan struct{})}
+	e.a.stdout = out
+	e.rec("taken")
+	waitFor(t, func() bool { return len(e.a.outQ) == 0 }, "the drainer to take the first copy")
+	const extra = 7
+	for i := 0; i < auditStdoutQueue+extra; i++ {
+		e.rec(fmt.Sprintf("line %d", i))
+	}
+	if got := len(fileLines(t, e.path)); got != 1+auditStdoutQueue+extra {
+		t.Fatalf("the file keeps every line, got %d", got)
+	}
+	if got := e.a.dropped.Load(); got != extra {
+		t.Fatalf("want %d copies dropped, got %d", extra, got)
+	}
+	close(out.open)
+	e.a.flush()
+	if out.lines != 1+auditStdoutQueue {
+		t.Errorf("want the first copy and a full queue written, got %d", out.lines)
+	}
+	if n := strings.Count(e.log.String(), "audit stdout copy dropped lines"); n != 1 || logLine(e.log.String(), "level=WARN", "dropped=7") == "" {
+		t.Errorf("want one WARN with the count, got %d:\n%s", n, e.log)
+	}
+	e.rec("after")
+	e.a.flush()
+	if n := strings.Count(e.log.String(), "audit stdout copy dropped lines"); n != 1 || e.a.dropped.Load() != 0 {
+		t.Errorf("the count resets once reported: %d warnings, %d dropped", n, e.a.dropped.Load())
+	}
+}
+
+// close writes what the queue holds, and a copy recorded after it is dropped
+// without a panic; a stdout that never answers cannot hold the shutdown past
+// closeWait.
+func TestAudit_CloseFlushesTheQueueAndGivesUpOnAStuckStdout(t *testing.T) {
+	e := newAuditEnv(t, auditSettings{stdout: true})
+	e.rec("one")
+	e.rec("two")
+	if err := e.a.close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(e.stdout.String(), "\n"); got != 2 {
+		t.Errorf("close writes the queued copies, got %q", e.stdout)
+	}
+	e.rec("late") // after close the copy is not queued
+	e.a.flush()
+	if err := e.a.close(); err != nil {
+		t.Errorf("a second close is harmless: %v", err)
+	}
+
+	stuck := newAuditEnv(t, auditSettings{stdout: true})
+	out := &gatedWriter{open: make(chan struct{})}
+	t.Cleanup(func() { close(out.open) })
+	stuck.a.stdout, stuck.a.closeWait = out, 20*time.Millisecond
+	stuck.rec("stuck")
+	_ = stuck.a.close()
+	if !strings.Contains(stuck.log.String(), "did not finish at shutdown") {
+		t.Errorf("want the shutdown warning, got:\n%s", stuck.log)
+	}
+}
+
+// flush behind a stdout that takes no lines and a full queue gives up after
+// closeWait, so it never holds close for longer.
+func TestAudit_FlushGivesUpOnAFullQueueBehindAStuckStdout(t *testing.T) {
+	e := newAuditEnv(t, auditSettings{stdout: true})
+	out := &gatedWriter{open: make(chan struct{})}
+	t.Cleanup(func() { close(out.open) })
+	e.a.stdout, e.a.closeWait = out, 20*time.Millisecond
+	e.rec("taken")
+	waitFor(t, func() bool { return len(e.a.outQ) == 0 }, "the drainer to take the first copy")
+	for i := 0; i < auditStdoutQueue; i++ {
+		e.rec(fmt.Sprintf("line %d", i))
+	}
+	done := make(chan struct{})
+	go func() { e.a.flush(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("flush held on behind a full queue")
+	}
+}
+
+// record runs under the writer's slot, so a stdout that stalls must not hold
+// the store: while the first save's copy is stuck, a second save completes.
+func TestAudit_StuckStdoutDoesNotHoldTheWriterSlot(t *testing.T) {
+	e := newManagedEnv(t, nil)
+	e.setAudit(auditSettings{stdout: true})
+	a, _ := newTestAuditor(t, e.live)
+	out := &gatedWriter{open: make(chan struct{})}
+	t.Cleanup(func() { close(out.open) })
+	a.stdout = out
+	e.routes.setAuditor(a)
+	admin := e.cookie("admin", false)
+
+	done := make(chan *httptest.ResponseRecorder, 2)
+	go func() {
+		done <- e.putUserAs(admin, "bob", `{"password":"bob-password-1"}`)
+		done <- e.putUserAs(admin, "carol", `{"password":"carol-password-1"}`)
+	}()
+	for i := 0; i < 2; i++ {
+		select {
+		case rec := <-done:
+			expect(t, rec, http.StatusOK, "")
+		case <-time.After(5 * time.Second):
+			t.Fatalf("save %d did not finish: a stuck stdout holds the writer's slot", i+1)
+		}
 	}
 }
 
@@ -407,6 +523,7 @@ func TestAudit_ConcurrentRecordsAreWholeLines(t *testing.T) {
 		}(w)
 	}
 	wg.Wait()
+	e.a.flush()
 	for name, lines := range map[string][]string{"file": fileLines(t, e.path), "stdout": strings.Split(strings.TrimSuffix(e.stdout.String(), "\n"), "\n")} {
 		if len(lines) != writers*each {
 			t.Fatalf("%s: want %d lines, got %d", name, writers*each, len(lines))
@@ -425,11 +542,12 @@ func TestAudit_ConcurrentRecordsAreWholeLines(t *testing.T) {
 	}
 }
 
-// Gateway mode has no auditor; a nil one records nothing and closes cleanly,
-// so a handler never checks for it.
+// Gateway mode has no auditor; a nil one records nothing, flushes and closes
+// cleanly, so a handler never checks for it.
 func TestAuditor_NilRecordsNothing(t *testing.T) {
 	var a *auditor
 	a.record(auditAdmin, auditEntry{Action: auditUserCreate})
+	a.flush()
 	if err := a.close(); err != nil {
 		t.Errorf("close on nil: %v", err)
 	}

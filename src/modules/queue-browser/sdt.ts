@@ -7,6 +7,7 @@
  * either. The payload flavor only.
  */
 import { attachmentBytes, bytesToBase64 } from './payload.js';
+import type { SdkField } from './types.js';
 
 /** One decoded SDT value. An integer beyond 2^53 is kept as its decimal text. */
 export type SdtNode =
@@ -40,7 +41,7 @@ function integer(value: unknown): number | string {
  * an SdtNode. A field type the decoder does not know is kept as `unsupported`
  * with the SDK's name for it, so the rest of the container still shows.
  */
-export function decodeSdt(field: any, enums: SdtEnums): SdtNode {
+export function decodeSdt(field: SdkField, enums: SdtEnums): SdtNode {
     const T = enums.SDTFieldType;
     const type: number = field.getType();
     const name = Object.keys(T).find(k => T[k] === type) ?? String(type);

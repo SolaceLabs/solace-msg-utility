@@ -944,7 +944,7 @@ Find out which queues subscribe to a topic. The page lists every topic subscript
 
 Queue Subscriptions needs the **SEMP connection** from the Connections page. Until SEMP is connected, the page shows **Connection Required** in place of everything below.
 
-The list holds one row for each subscription: the Message VPN, the queue, and the topic the queue subscribes to. A queue with no topic subscription is not listed. If you signed in to a gateway, the list holds only the queues you are entitled to see, in the Message VPNs you can pick for the broker you are connected to.
+The list holds one row for each subscription: the Message VPN, the queue, and the topic the queue subscribes to. A queue with no topic subscription is not listed. If you signed in to a gateway, the list holds only the queues you are entitled to see, in the Message VPNs you can pick for the broker you are connected to. When the gateway refreshes your access, the page clears and you press **Load** again.
 
 ### Finding a subscription
 
@@ -1020,10 +1020,12 @@ Each column keeps its width. A long VPN or queue name wraps onto further lines a
 
 The page reads nothing until you ask. **Auto-refresh** is **Off** each time you open the page.
 
-- **Refresh data** reads the broker once. With Auto-refresh off, nothing more is read until you press it again. Pressing it while a read is under way does nothing.
+- **Refresh data** lists the Message VPNs again and reads the broker once. With Auto-refresh off, nothing more is read until you press it again. Pressing it while a read is under way does nothing.
 - Turn **Auto-refresh** on to read at once and then every 30 seconds. The wait is counted from the end of one read to the start of the next, so a slow broker is never asked for a second read while the first is still running.
 
 Auto-refresh goes off when you turn it off, when you leave the page and when SEMP disconnects. Turning it off stops a read that is under way; the table keeps the rows it has.
+
+If a read cannot get anything from the broker, the table keeps the last figures and the time they were read, and a warning says why. The next successful read replaces them.
 
 While Auto-refresh is off, changing the VPNs or the queue name reads nothing. The next read uses them.
 
@@ -1035,7 +1037,7 @@ While a queue's popup is open, the table is not read. Its status says **Stopped 
 
 Two controls narrow what the page asks of the broker, so each read fetches only what matches.
 
-- **VPNs**: the drop-down chooses which Message VPNs are read. All of them are read to begin with.
+- **VPNs**: the drop-down chooses which Message VPNs are read. All of them are read to begin with. A VPN created on the broker later appears in the drop-down when you press **Refresh data**. It is ticked if **All VPNs** was chosen, and left unticked if you had cleared any VPN. A VPN that is gone from the broker drops out of the drop-down.
 - **Queue name**: part of a name, or a pattern with `*`, which stands for any run of characters. `orders*` finds the queues whose names start with `orders`. The characters `< > & ; ? '` are refused.
 
 If a VPN cannot be read, a warning names it, and its queues are left out of the table until a read of it succeeds.

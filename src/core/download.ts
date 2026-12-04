@@ -28,7 +28,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
 /** The File System Access API's save dialog, where the browser has it (Chrome, Edge). */
 interface SaveFilePickerWindow {
     showSaveFilePicker?: (opts: { suggestedName: string }) => Promise<{
-        createWritable(): Promise<{ write(data: Blob): Promise<void>; close(): Promise<void> }>;
+        createWritable(): Promise<{ write(data: Blob): Promise<void>; close(): Promise<void>; abort(): Promise<void> }>;
     }>;
 }
 
@@ -58,6 +58,12 @@ export async function saveBlob(blob: Blob, suggestedName: string): Promise<void>
         return;
     }
     const writable = await handle.createWritable();
-    await writable.write(blob);
-    await writable.close();
+    try {
+        await writable.write(blob);
+        await writable.close();
+    } catch (e) {
+        // Release the lock and drop the swap file; the write error is the one to report.
+        await writable.abort().catch(() => { /* the stream is already closed */ });
+        throw e;
+    }
 }

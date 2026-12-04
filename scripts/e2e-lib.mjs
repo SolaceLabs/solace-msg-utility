@@ -297,8 +297,8 @@ export function parseDetailsFile(text, name) {
  * { values, missing, errors }. `values` is keyed by field key; `missing`
  * lists the fields neither gives, each with the answer to offer (an optional
  * one takes its fallback instead); `errors`
- * names where each refused value came from, and each renamed variable the
- * environment still sets under its old name.
+ * names where each refused value came from, and each variable the environment
+ * sets under a name the script refuses.
  */
 export function resolveDetails(env, file = { values: {}, lines: {} }, fileName = 'the details file') {
     /** @type {Record<string, string>} */

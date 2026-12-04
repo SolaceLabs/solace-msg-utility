@@ -14,13 +14,22 @@ export type PollerState =
     | { phase: 'paused' };
 
 export interface PollerOptions {
-    /** One poll. Resolves when it has finished, whether it succeeded or not. */
+    /**
+     * One poll. Resolves when it has finished, whether it succeeded or not.
+     * A rejection is a fault in the poll itself: `onError` hears of it.
+     */
     run: (signal: AbortSignal) => Promise<void>;
     /** Time from the end of one poll to the start of the next. */
     intervalMs: number;
     /** With no input for this long, the next due poll pauses instead. */
     idleMs: number;
     onState: (state: PollerState) => void;
+    /**
+     * Called once when a poll rejects, if that poll is still the current one
+     * (a poll that was stopped or replaced is not reported). The poller then
+     * carries on as after any poll that ends.
+     */
+    onError?: (error: unknown) => void;
     now?: () => number;
 }
 
@@ -45,7 +54,7 @@ export interface Poller {
 }
 
 export function createPoller(options: PollerOptions): Poller {
-    const { run, intervalMs, idleMs, onState } = options;
+    const { run, intervalMs, idleMs, onState, onError } = options;
     const now = options.now ?? (() => Date.now());
     let current: PollerState = { phase: 'stopped' };
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -87,7 +96,14 @@ export function createPoller(options: PollerOptions): Poller {
             setState({ phase: 'waiting', nextAt: now() + intervalMs });
             timer = setTimeout(onTimer, intervalMs);
         };
-        run(mine.signal).then(settled, settled);
+        const failed = (error: unknown): void => {
+            try {
+                if (myGen === gen) onError?.(error);
+            } finally {
+                settled();
+            }
+        };
+        run(mine.signal).then(settled, failed);
     }
 
     function onTimer(): void {

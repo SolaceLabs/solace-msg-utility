@@ -29,7 +29,7 @@ const REASON_ONLY = 'invalid';
 
 /**
  * Every code the real gateway can send, read from its handlers by
- * go-web-proxy/contract_test.go › TestContract_ErrorCodes.
+ * go-web-proxy/contract_test.go > TestContract_ErrorCodes.
  */
 const SENT: string[] = JSON.parse(readFileSync(path.join(CONTRACT_DIR, 'error-codes.json'), 'utf-8'));
 
