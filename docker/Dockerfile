@@ -133,7 +133,7 @@ RUN mkdir -p /staging/licenses/go /staging/licenses/gopkg.in-yaml.v3 /staging/li
 # ---- Stage 2: build the PWA bundle ------------------------------------------
 # Builds every dist/*.html variant from source so the runtime image doesn't
 # depend on whatever happens to be in the host's dist/ at `docker build` time.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS pwa-builder
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS pwa-builder
 WORKDIR /pwa
 # Copy lockfile + manifest first so `npm ci` layer caches when source changes.
 COPY package.json package-lock.json ./
