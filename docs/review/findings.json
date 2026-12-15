@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-03",
+  "updated": "2026-12-04",
   "next_id": 220,
   "runs": [
     {
@@ -2889,7 +2889,7 @@
       "area": "conventions",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-browser/ui-table.ts:83-94",
         "src/modules/queue-browser/ui-details.ts:37-78",
@@ -2905,12 +2905,16 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
       "history": [
         "2026-11-16: title was '`any` used outside the Solace SDK boundary in core (managed-semp-filter, event-bus, queue-picker, semp-discovery, semp-client)'",
-        "2026-12-03: title was '`any` is used outside the Solace SDK boundary for DOM nodes, config objects and the jszipLoaded window global in queue-browser, connections and kernel'"
+        "2026-12-03: title was '`any` is used outside the Solace SDK boundary for DOM nodes, config objects and the jszipLoaded window global in queue-browser, connections and kernel'",
+        "2026-12-04: fixed"
       ],
-      "notes": ""
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0092",
@@ -2919,7 +2923,7 @@
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "tests/core/services/semp-subscriptions.test.ts:88",
         "tests/mock-broker/gateway/error-codes.test.ts:32",
@@ -2935,12 +2939,16 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
       "history": [
         "2026-11-16: title was 'Lines edited in recent commits kept non-ASCII em dashes (docs)'",
-        "2026-12-03: title was 'Non-ASCII glyphs were added on lines changed since d2751b1 (CLAUDE.md, two test comments)'"
+        "2026-12-03: title was 'Non-ASCII glyphs were added on lines changed since d2751b1 (CLAUDE.md, two test comments)'",
+        "2026-12-04: fixed"
       ],
-      "notes": ""
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0093",
@@ -4886,7 +4894,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "suspected",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/audit.go:267-282",
         "go-web-proxy/managed.go:303-313",
@@ -4900,11 +4908,15 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
       "history": [
-        "2026-12-03: title was 'The audit copy to stdout is written while holding the audit mutex, which is taken under the writer lock, so a blocked stdout stalls every change and recovery-code sign-in'"
+        "2026-12-03: title was 'The audit copy to stdout is written while holding the audit mutex, which is taken under the writer lock, so a blocked stdout stalls every change and recovery-code sign-in'",
+        "2026-12-04: fixed"
       ],
-      "notes": ""
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0157",
@@ -5925,7 +5937,7 @@
       "area": "observability",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/relay.go:86-90",
         "go-web-proxy/managed.go:100-106",
@@ -5939,12 +5951,16 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
       "history": [
         "2026-12-03: severity minor -> nit",
-        "2026-12-03: title was 'A cross-origin refusal on the authenticated admin API is neither logged nor audited, although the same refusal on the SMF socket is a WARN with the user'"
+        "2026-12-03: title was 'A cross-origin refusal on the authenticated admin API is neither logged nor audited, although the same refusal on the SMF socket is a WARN with the user'",
+        "2026-12-04: fixed"
       ],
-      "notes": ""
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0192",
@@ -6232,7 +6248,7 @@
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "vite.config.ts:127-128",
         "scripts/check-bundles.mjs:129-130",
@@ -6246,11 +6262,15 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
       "history": [
-        "2026-12-03: title was 'History wording, a plan reference and misplaced comment blocks remain in code comments and test titles'"
+        "2026-12-03: title was 'History wording, a plan reference and misplaced comment blocks remain in code comments and test titles'",
+        "2026-12-04: fixed"
       ],
-      "notes": ""
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0202",
@@ -6356,7 +6376,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/core/kernel.ts:379-413"
       ],
@@ -6368,9 +6388,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0206",
@@ -6379,7 +6404,7 @@
       "area": "correctness",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/pages/login.html:107",
         "go-web-proxy/pages.go:911-919",
@@ -6393,9 +6418,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0207",
@@ -6404,7 +6434,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "go-web-proxy/vpns.go:155-160",
         "go-web-proxy/vpns.go:93-104",
@@ -6418,9 +6448,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0208",
@@ -6429,7 +6464,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-monitor/module.ts:364-401",
         "src/modules/queue-monitor/module.ts:188-194"
@@ -6442,9 +6477,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0209",
@@ -6453,7 +6493,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-subscription-explorer/module.ts:200-218",
         "src/modules/queue-discovery/module.ts:273-291",
@@ -6468,9 +6508,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0210",
@@ -6479,7 +6524,7 @@
       "area": "correctness",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-monitor/module.ts:365-376",
         "src/modules/queue-monitor/module.ts:452-457",
@@ -6493,9 +6538,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0211",
@@ -6504,7 +6554,7 @@
       "area": "resilience",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/core/download.ts:60-62"
       ],
@@ -6516,9 +6566,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0212",
@@ -6527,7 +6582,7 @@
       "area": "resilience",
       "severity": "minor",
       "confidence": "suspected",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-monitor/poller.ts:81-90",
         "src/modules/queue-monitor/module.ts:364-401"
@@ -6540,9 +6595,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0213",
@@ -6551,7 +6611,7 @@
       "area": "observability",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-monitor/module.ts:354-361",
         "src/core/services/semp-v1.ts:63-100"
@@ -6564,9 +6624,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0214",
@@ -6575,7 +6640,7 @@
       "area": "quality",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-monitor/service.ts:88-94",
         "src/modules/queue-monitor/service.ts:137-141"
@@ -6588,9 +6653,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0215",
@@ -6599,7 +6669,7 @@
       "area": "build",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "package.json:30-42",
         "docs/developer-guide.md:143"
@@ -6612,9 +6682,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0216",
@@ -6623,7 +6698,7 @@
       "area": "build",
       "severity": "minor",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "README.md:57-60",
         "docs/deployment.md:136-141",
@@ -6638,9 +6713,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0217",
@@ -6649,7 +6729,7 @@
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "docker/Dockerfile:42-56",
         "docs/deployment.md:364",
@@ -6663,9 +6743,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0218",
@@ -6674,7 +6759,7 @@
       "area": "conventions",
       "severity": "nit",
       "confidence": "verified",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "docs/contributing.md:68"
       ],
@@ -6686,9 +6771,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     },
     {
       "id": "CR-0219",
@@ -6697,7 +6787,7 @@
       "area": "conventions",
       "severity": "nit",
       "confidence": "suspected",
-      "status": "open",
+      "status": "fixed",
       "locations": [
         "src/modules/queue-browser/styles.css:140-142",
         "src/modules/queue-browser/ui-events.ts:291"
@@ -6710,9 +6800,14 @@
         "date": "2026-12-03",
         "commit": "bfe7411"
       },
-      "resolved": null,
-      "history": [],
-      "notes": ""
+      "resolved": {
+        "date": "2026-12-04",
+        "commit": "46a2b84"
+      },
+      "history": [
+        "2026-12-04: fixed"
+      ],
+      "notes": "Marked fixed by hand after commit 46a2b84, with every gate passing; no review run."
     }
   ]
 }
