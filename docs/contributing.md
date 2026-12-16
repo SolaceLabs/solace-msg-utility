@@ -1,6 +1,19 @@
 # Contributing
 
-This page is for anyone who changes this repository: the web app in `src/` and the Go gateway in `go-web-proxy/`. It covers how to get started, the loop to follow while you work, the dev-script tasks that check your change, and the checklist for a pull request. The rules for writing code are in [developer-guide.md](developer-guide.md), and the rules for writing tests are in [testing.md](testing.md).
+This page is for anyone who changes this repository: the web app in `src/` and the Go gateway in `go-web-proxy/`.
+
+It covers:
+
+- how to check a fresh clone;
+- the loop to follow while you work;
+- the dev-script tasks that check your change;
+- the checklist for a pull request.
+
+It does not cover:
+
+- how to write code: see [developer-guide.md](developer-guide.md);
+- how to write tests: see [testing.md](testing.md);
+- branching, tags and releases: see [git.md](git.md).
 
 ## Contents
 
@@ -37,9 +50,14 @@ On Windows, use `./scripts/dev.ps1 all`. The two scripts are mirrors and take th
 7. Run `./scripts/dev.sh e2e` before a tag that touches the gateway or the app (see [testing.md](testing.md)).
 8. Open a pull request with a clear description.
 
-`scripts/dev.sh` and `scripts/dev.ps1` are the only place that knows how to build, test, lint or scan this repo. CI calls the same task names, so local runs and CI match by construction. Do not add a build command to a workflow; add it to both scripts. Task names are matched exactly and case-sensitively (`BUILD` and `b*` fail with `unknown task`). `dev.ps1` streams each task's output into its log line by line, as `dev.sh` does, so a log fills while the task runs.
+**While you fix a failure,** rerun only the task that failed (for example `./scripts/dev.sh cov` after a web test fix, or `./scripts/dev.sh vet`). Run `full` once at the end.
 
-While you fix a failure, rerun only the task that failed (for example `./scripts/dev.sh cov` after a web test fix, or `./scripts/dev.sh vet`). Run `full` once at the end.
+**The dev scripts are the only place that knows how to build, test, lint or scan this repo.**
+
+- `scripts/dev.sh` and `scripts/dev.ps1` are mirrors. CI calls the same task names, so local runs and CI match by construction.
+- Do not add a build command to a workflow. Add it to both scripts.
+- Task names are matched exactly and case-sensitively: `BUILD` and `b*` fail with `unknown task`.
+- Both scripts stream each task's output into its log line by line, so a log fills while the task runs.
 
 ### Dev-script tasks
 
@@ -59,13 +77,13 @@ While you fix a failure, rerun only the task that failed (for example `./scripts
 | `all` | `build vet test mock` |
 | `full` | `guide`, then `all` + `cov image scan graphify`: the pre-tag sweep. `guide` runs first because `test` and `cov` check the guide it writes |
 
-Every task name is checked before any task runs, so a typo fails at once. Each task writes `scripts/logs/<task>.log` with a timestamped footer, and a run of more than one task ends with a console-only `timing:` line giving each task's seconds.
+What holds for every task:
 
-CI runs `all cov scan`. What `cov` holds you to, and which part only you can check locally, is in [testing.md](testing.md#coverage-policy).
-
-The image half of `image` and `scan` skips with a warning when Docker is absent or runs Windows containers, since a Linux image cannot be built there. The Linux CI leg still enforces it.
-
-The web suite runs most test files in jsdom. Test files that need no DOM start with a `// @vitest-environment node` line and run in Node; 45 files do today. [testing.md](testing.md) says which kind a new file should be.
+- **Names are checked first.** Every task name is checked before any task runs, so a typo fails at once.
+- **Each task keeps a log.** It writes `scripts/logs/<task>.log` with a timestamped footer. A run of more than one task ends with a console-only `timing:` line giving each task's seconds.
+- **CI runs `all cov scan`.** What `cov` holds you to, and which part only you can check locally, is in [testing.md](testing.md#coverage-policy).
+- **Without Linux-container Docker,** the image half of `image` and `scan` skips with a warning, since a Linux image cannot be built there. The Linux CI leg still enforces it.
+- **Test environments.** The web suite runs most test files in jsdom. A test file that needs no DOM starts with a `// @vitest-environment node` line and runs in Node. [testing.md](testing.md) says which kind a new file should be.
 
 ---
 
@@ -75,7 +93,7 @@ The web suite runs most test files in jsdom. Test files that need no DOM start w
 - [ ] New and changed code has tests in the same change, and the web coverage thresholds hold (`./scripts/dev.sh cov`: 100% on all four metrics; the Go total is not below the last total in `scripts/logs/cov.log`)
 - [ ] `vet` passes: both type-checks (the build uses esbuild and does **not** type-check, so `tsc` over `src/` and over `tests/` plus the configs is a separate gate), `npm run lint`, `go vet` and `gofmt -l`
 - [ ] If you changed a build command, it went into **both** `scripts/dev.sh` and `scripts/dev.ps1`, never into workflow YAML
-- [ ] No new `any` types (except at the Solace SDK interface)
+- [ ] No new `any` types: `npm run lint` fails on an explicit `any` in `src/` (`@typescript-eslint/no-explicit-any`). The files that handle Solace SDK objects, which have no type declarations, are named in `eslint.config.mjs` and are the only exceptions; a new SDK-facing file is added to that list. Queue Browser names its SDK objects in `src/modules/queue-browser/types.ts` (`SdkMessage`, `SdkSession` and the rest), and its own records are typed (`StoredMessage`).
 - [ ] DOM access is scoped to the module's container; module-owned elements use `required()`
 - [ ] SDK and exception text goes through `solaceErrorText(e, fallback)` (`src/core/utils.ts`): the SDK splits the reason across `.message` (QueueBrowser `OperationError`) and `.infoStr` (Session events), and reading one loses the other
 - [ ] Modules talk through the EventBus, with no cross-module imports
