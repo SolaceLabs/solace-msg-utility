@@ -696,14 +696,14 @@
     "semantic_hash": ""
   },
   "docs/git.md": {
-    "mtime": 1795673167.0,
-    "seen": 1796142723.1147377,
-    "ast_hash": "9412e0d477b6d098211b550f4c560028",
+    "mtime": 1796978285.5946724,
+    "seen": 1796987173.3045266,
+    "ast_hash": "6c94456a51ec76142e77ca00b432283e",
     "semantic_hash": ""
   },
   "docs/user-guide.md": {
-    "mtime": 1796348420.2543387,
-    "seen": 1796348710.40023,
+    "mtime": 1796986810.499943,
+    "seen": 1796987173.304533,
     "ast_hash": "4223b6f96f85f910461e28a1148ea9e3",
     "semantic_hash": ""
   },
@@ -768,9 +768,9 @@
     "semantic_hash": ""
   },
   "go-web-proxy/go.mod": {
-    "mtime": 1795673167.0,
-    "seen": 1796142723.1136348,
-    "ast_hash": "a1542b7ac781b398a0c00e53cf09d120",
+    "mtime": 1796978284.2406745,
+    "seen": 1796987173.303598,
+    "ast_hash": "e8943132f1fd9b8ad314eae60152d436",
     "semantic_hash": ""
   },
   "go-web-proxy/managed.go": {
@@ -1158,15 +1158,15 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1795673167.0,
-    "seen": 1796142723.1135702,
-    "ast_hash": "15f2fd67e33cb8285355fca7b02c4c06",
+    "mtime": 1796981892.0718548,
+    "seen": 1796987173.3035135,
+    "ast_hash": "e692970ec5f0feca5aa7a588eb1aac05",
     "semantic_hash": ""
   },
   ".github/workflows/tag.yml": {
-    "mtime": 1795673167.0,
-    "seen": 1796142723.1135786,
-    "ast_hash": "997d2012ad1ab012feb67e9ec5f84689",
+    "mtime": 1796981892.0734825,
+    "seen": 1796987173.3035338,
+    "ast_hash": "c971d71d30bea44eaaf41c1f46dae781",
     "semantic_hash": ""
   },
   ".github/workflow-config.json": {
@@ -1182,9 +1182,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/sca-scan-and-guard.yml": {
-    "mtime": 1795673167.0,
-    "seen": 1796142723.1135764,
-    "ast_hash": "4f26e4cdbf90d1acf82fe2b2d4bf63ae",
+    "mtime": 1796981892.0778549,
+    "seen": 1796987173.303531,
+    "ast_hash": "2031cd71aa9d420adce62044abded37b",
     "semantic_hash": ""
   },
   "scripts/npm-audit-gate.mjs": {
@@ -3078,9 +3078,9 @@
     "semantic_hash": ""
   },
   "package-lock.json": {
-    "mtime": 1796288112.0123682,
-    "seen": 1796346069.0442417,
-    "ast_hash": "f1c4d89cb3f0d8203421b651c8719f97",
+    "mtime": 1796981892.1022015,
+    "seen": 1796987173.3046796,
+    "ast_hash": "a95aa2071f662827795fad3e9bd20baf",
     "semantic_hash": ""
   }
 }

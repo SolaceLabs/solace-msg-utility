@@ -1,6 +1,22 @@
 # Developer Guide
 
-This guide is for developers who build, change or extend the project: the TypeScript app (the browser side) and the Go gateway (`go-web-proxy`). It covers how to set up and build, how the code is laid out, the ideas every module relies on, how to add a module, the one set of code conventions, and how-tos for the gateway and the admin pages. For how the system fits together, read [architecture.md](architecture.md); for the workflow, task table and pull request checklist, [contributing.md](contributing.md); for writing and running tests, [testing.md](testing.md).
+This guide is for developers who build, change or extend the project: the TypeScript app (the browser side) and the Go gateway (`go-web-proxy`).
+
+It covers:
+
+- how to set up and build;
+- how the code is laid out;
+- the ideas every module relies on, and how to add a module;
+- how to write a chapter of the manual;
+- the one set of code conventions;
+- how-tos for the gateway and the admin pages.
+
+It does not cover:
+
+- how the system fits together: see [architecture.md](architecture.md);
+- the workflow, the task table and the pull request checklist: see [contributing.md](contributing.md);
+- writing and running tests: see [testing.md](testing.md);
+- branching, tags and releases: see [git.md](git.md).
 
 ## Contents
 
@@ -75,9 +91,14 @@ The dev server hot-reloads on file changes. TypeScript compilation errors appear
 | `npm run build` | all of the above except `all-test.html`, plus `min` | `demo.html`, `index.html`, `min.html`, `no-payload.html`, `no-queue-copy.html`, `solAdmin.html`, `provisioned.html` and `provisioned-demo.html` in one pass |
 | `npm run check:bundles` | -- | Checks `dist/`: no Direct bundle carries Provisioned UI or the fake gateway, `provisioned.html` carries the Provisioned UI only, `provisioned-demo.html` carries both with no way out to a network, and every bundle carries the Content-Security-Policy of its kind. The `build` task runs it after `npm run build` |
 
-`dist/` is git-ignored build output; nothing in it is committed. Tagged Releases publish the Direct-only bundles and the offline Provisioned demo (`provisioned-demo.html`), never `solAdmin.html` or `provisioned.html`, which ship only inside the image (see [git.md -> Release assets](git.md#release-assets)).
+`dist/` is git-ignored build output; nothing in it is committed. Tagged Releases publish the Direct-only bundles and the offline Provisioned demo (`provisioned-demo.html`). `solAdmin.html` and `provisioned.html` ship only inside the image: see [git.md -> Release assets](git.md#release-assets).
 
-**The gates are `scripts/dev.sh` and `scripts/dev.ps1`, not the npm scripts.** The table above is the variant reference: reach for an individual `build:*` script when iterating on one variant. For anything you would call a gate, use the task: `./scripts/dev.sh all` (`build vet test mock`; CI runs `all cov scan`), `cov`, `scan`, `image`, or `full` for the pre-tag sweep. The tasks call the npm scripts plus the Go halves, and they are the only place a build command lives; see [contributing.md](contributing.md#development-workflow) for the task table and [git.md](git.md) for how a tag turns into a release.
+**The gates are `scripts/dev.sh` and `scripts/dev.ps1`, not the npm scripts.**
+
+- The table above is the variant reference. Reach for an individual `build:*` script when iterating on one variant.
+- For anything you would call a gate, use the task: `./scripts/dev.sh all` (`build vet test mock`; CI runs `all cov scan`), `cov`, `scan`, `image`, or `full` for the pre-tag sweep.
+- The tasks call the npm scripts plus the Go halves, and they are the only place a build command lives.
+- The task table is in [contributing.md](contributing.md#dev-script-tasks). How a tag turns into a release is in [git.md](git.md).
 
 The npm scripts the tasks wrap:
 
@@ -87,19 +108,32 @@ The npm scripts the tasks wrap:
 - `audit:gate`: the npm half of `scan`. [scripts/npm-audit-gate.mjs](../scripts/npm-audit-gate.mjs) runs `npm audit` and fails only on fixable HIGH and CRITICAL advisories.
 - `test`, `test:app`, `test:mock`, `test:mock:coverage`, `test:coverage` and `build`.
 
-The `image` and `scan` tasks run their commands directly (`docker compose build`, `go tool govulncheck`, and the pinned Trivy container, see [git.md](git.md#keeping-the-workflow-pins-current)). There are deliberately no `image:*` or `scan:*` npm scripts, so each gate has one definition. `scan` runs `go tool govulncheck`, which resolves through the `tool` directive pinned in [go-web-proxy/go.mod](../go-web-proxy/go.mod) -- never `go run pkg@version`, which runs module-less and ignores the toolchain pin.
+**`image` and `scan` have no npm script, deliberately,** so each gate has one definition.
+
+- The tasks run their commands directly: `docker compose build`, `go tool govulncheck`, and the pinned Trivy container (see [git.md](git.md#keeping-the-workflow-pins-current)).
+- `go tool govulncheck` resolves through the `tool` directive pinned in [go-web-proxy/go.mod](../go-web-proxy/go.mod). Never use `go run pkg@version`, which runs outside the module and ignores the toolchain pin.
 
 ### Building variants
 
-A **variant** is the set of modules one bundle ships. Each is a manifest in `src/variants/<name>.ts`; the standard one is what `index.html` is built from. Variants are built through the `scripts/vite-build.mjs` wrapper, which surfaces `--variant=<name>`, `--out-filename=<name>`, `--show-payload=<bool>` and `--mode demo` because Vite's CLI parser (CAC) rejects unknown flags. The wrapper forwards them to `vite.config.ts` through private environment variables. Example:
+A **variant** is the set of modules one bundle ships. Each is a manifest in `src/variants/<name>.ts`; the standard one is what `index.html` is built from.
+
+Variants are built through the `scripts/vite-build.mjs` wrapper:
 
 ```bash
 node scripts/vite-build.mjs --variant=min --out-filename=min.html
 ```
 
-The dev server reads the same variant from the environment: `__VITE_VARIANT=managed npm run dev` serves the Provisioned bundle (it needs a Provisioned gateway behind `/hosted` and `/managed/*` to sign in).
+- The wrapper surfaces `--variant=<name>`, `--out-filename=<name>`, `--show-payload=<bool>` and `--mode demo`, because Vite's CLI parser (CAC) rejects unknown flags.
+- It forwards them to `vite.config.ts` through private environment variables.
+- The dev server reads the same variant from the environment: `__VITE_VARIANT=managed npm run dev` serves the Provisioned bundle. It needs a Provisioned gateway behind `/hosted` and `/managed/*` to sign in.
 
-To ship a new variant, add `src/variants/<name>.ts`, add a matching `build:<name>` npm script and a pass in `build` if it should ship, and keep `src/variants/_active.ts` re-exporting `./standard`. [Adding a New Module](#adding-a-new-module) shows what a manifest holds. [deployment.md](deployment.md) lists which files an operator runs and what each is for.
+To ship a new variant:
+
+1. Add `src/variants/<name>.ts`. [Adding a New Module](#adding-a-new-module) shows what a manifest holds.
+2. Add a matching `build:<name>` npm script, and a pass in `build` if it should ship.
+3. Keep `src/variants/_active.ts` re-exporting `./standard`.
+
+[deployment.md](deployment.md) lists which files an operator runs and what each is for.
 
 ### Build-time feature flags
 
@@ -116,7 +150,9 @@ A **flavor** is a build-time toggle of *how a module behaves*, orthogonal to whi
    Read it as a **function call at each use site**, not a module-level `const`, so `vi.stubEnv('VITE_SHOW_PAYLOAD', ...)` controls it per test.
 2. **Plumb the flag through the build.** Add the CLI alias to `CUSTOM_FLAGS` in [scripts/vite-build.mjs](../scripts/vite-build.mjs), and a `define` in [vite.config.ts](../vite.config.ts): `'import.meta.env.VITE_SHOW_PAYLOAD': JSON.stringify(input ?? 'true')`. The `define` makes the flag a compile-time constant, so Rollup dead-code-eliminates the disabled branches from that bundle.
 3. **Add an npm script** that calls the wrapper with the flag and `--out-filename`, and append it to the aggregate `build`.
-4. **Test both states.** Stub the env in a flag-off suite (`vi.stubEnv` / `vi.unstubAllEnvs`); the default suites cover flag-on. Every `if (flag())` branch must be hit in both states to keep coverage at 100%. Gate only code that *runs in both flavors*: a guard on a function that is unreachable when the flag is off creates an uncovered off-branch (let unreachable leaf code stay covered by the flag-on suites instead).
+4. **Test both states.** Stub the env in a flag-off suite (`vi.stubEnv` / `vi.unstubAllEnvs`); the default suites cover flag-on. Every `if (flag())` branch must be hit in both states to keep coverage at 100%.
+
+   Gate only code that *runs in both flavors*. A guard on a function that is unreachable when the flag is off creates an uncovered off-branch. Let unreachable leaf code stay covered by the flag-on suites.
 
 ### Build internals
 
@@ -126,22 +162,43 @@ A **flavor** is a build-time toggle of *how a module behaves*, orthogonal to whi
 - **CSS**: inlined (no code splitting)
 - **Dynamic imports**: forced inline (`inlineDynamicImports: true`)
 - **emptyOutDir**: `false`, which preserves pre-placed files in `dist/` (vendor scripts, other variants) across builds.
-- **Content-Security-Policy**: the `content-security-policy` plugin runs after `vite-plugin-singlefile` and writes each bundle's policy, with the hashes of its inline scripts and stylesheet, into a meta tag ([architecture.md -> Content-Security-Policy](architecture.md#content-security-policy)). A variant whose bundle only the gateway serves exports `GATEWAY_ONLY = true` from its manifest (`managed` and `admin` do), which limits its connections to its own origin; add the variant's bundle to `BUNDLE_CSP` in `scripts/check-bundles.mjs`.
+- **Content-Security-Policy**: the `content-security-policy` plugin runs after `vite-plugin-singlefile` and writes each bundle's policy, with the hashes of its inline scripts and stylesheet, into a meta tag ([architecture.md -> Content-Security-Policy](architecture.md#content-security-policy)).
+- **Gateway-only bundles**: a variant whose bundle only the gateway serves exports `GATEWAY_ONLY = true` from its manifest (`managed` and `admin` do), which limits its connections to its own origin. Add the variant's bundle to `BUNDLE_CSP` in `scripts/check-bundles.mjs`.
 
-`./scripts/dev.sh image up` builds the image from source and starts it twice with [docker/docker-compose.yaml](../docker/docker-compose.yaml): Gateway mode on host port `19443`, Provisioned mode on `29443` (`docker compose -f docker/docker-compose.yaml up --build gateway` starts one). The image takes both vendor scripts from the npm packages `package.json` pins (`solclientjs`, `jszip`), so `up` needs nothing in `dist/`.
+**Running the image locally.** `./scripts/dev.sh image up` builds the image from source and starts it twice with [docker/docker-compose.yaml](../docker/docker-compose.yaml):
+
+| Mode | Host port |
+| --- | --- |
+| Gateway | `19443` |
+| Provisioned | `29443` |
+
+- `docker compose -f docker/docker-compose.yaml up --build gateway` starts one.
+- The image takes both vendor scripts from the npm packages `package.json` pins (`solclientjs`, `jszip`), so `up` needs nothing in `dist/`.
 
 ### Vendor scripts
 
-The two vendor scripts (`solclient.js`, `jszip.min.js`) are intentionally **not** bundled; the shell loads them at runtime from beside the HTML or from a sibling `js/` folder. For local runs, drop both in beside the bundles in `dist/`. The demo build installs its own SDK, so `demo.html` needs no `solclient.js` (only `jszip.min.js`, for ZIP export). Where an operator gets them, and what the app does when one is missing, is in [deployment.md -> Vendor libraries](deployment.md#vendor-libraries).
+The two vendor scripts (`solclient.js`, `jszip.min.js`) are intentionally **not** bundled. The shell loads them at run time from beside the HTML or from a sibling `js/` folder.
 
-A variant that needs neither script (the `admin` variant: no broker, no ZIP export) exports `NEEDS_VENDOR_SCRIPTS = false` from its manifest, declared after `ACTIVE_MODULES`. `injectModuleTemplates` in `vite.config.ts` then strips the shell's two `<!-- @vendor:start -->` ... `<!-- @vendor:end -->` blocks (the head loader, and the library banner with its after-banner script) using `stripVendorBlocks` from `scripts/module-registry-plugin.mjs`; every other variant keeps them. Keep both blocks' content to what the loader needs: `VENDOR_MARKERS` in `scripts/check-bundles.mjs` names the strings `check:bundles` looks for. The loader is an inline script, so `tests/shell-loader.test.ts` reads it out of `src/index.html` and runs it in jsdom; extend that file for a loader change. The kernel half of startup (the `#app-loading` placeholder) is described in [architecture.md](architecture.md) under "Startup placeholder and install failures".
+- **For local runs,** drop both in beside the bundles in `dist/`.
+- **The demo build installs its own SDK,** so `demo.html` needs no `solclient.js`, only `jszip.min.js` for ZIP export.
+- **Where an operator gets them,** and what the app does when one is missing, is in [deployment.md -> Vendor libraries](deployment.md#vendor-libraries).
 
-To change either script's version, bump it with `npm install --save-exact`, at or above the shell's `MIN_VERSION` in `src/index.html`. [tests/build/vendor-scripts.test.ts](../tests/build/vendor-scripts.test.ts) holds both rules and checks the Dockerfile's copy paths.
+**A variant that needs neither script** (the `admin` variant: no broker, no ZIP export) exports `NEEDS_VENDOR_SCRIPTS = false` from its manifest, declared after `ACTIVE_MODULES`.
+
+- `injectModuleTemplates` in `vite.config.ts` then strips the shell's two `<!-- @vendor:start -->` ... `<!-- @vendor:end -->` blocks: the head loader, and the library banner with its after-banner script. It uses `stripVendorBlocks` from `scripts/module-registry-plugin.mjs`. Every other variant keeps them.
+- Keep both blocks' content to what the loader needs. `VENDOR_MARKERS` in `scripts/check-bundles.mjs` names the strings `check:bundles` looks for.
+- The loader is an inline script, so `tests/shell-loader.test.ts` reads it out of `src/index.html` and runs it in jsdom. Extend that file for a loader change.
+- The kernel half of startup (the `#app-loading` placeholder) is described in [architecture.md](architecture.md) under "Startup placeholder and install failures".
+
+**To change either script's version,** bump it with `npm install --save-exact`, at or above the shell's `MIN_VERSION` in `src/index.html`. [tests/build/vendor-scripts.test.ts](../tests/build/vendor-scripts.test.ts) holds both rules and checks the Dockerfile's copy paths.
 
 ### Maintaining dependencies
 
 - **npm and Go requirements are pinned exactly.** A fixable CVE that `scan` reports is fixed as its own change, with the gates re-run.
-- **Go requirements carry licences into the image.** The Dockerfile copies the licence of Go and of each direct `go.mod` requirement (`gopkg.in/yaml.v3`, `rsc.io/qr`) from the module cache into `/SolaceMsgUtility/licenses/`, and the build fails if one is missing. `tests/build/vendor-scripts.test.ts` fails when a direct requirement has no licence copied. When you add or remove a direct Go requirement, update the Dockerfile's staging step and the list in [deployment.md](deployment.md), and call out that the image must be redeployed.
+- **Go requirements carry licences into the image.**
+  - The Dockerfile copies the licence of Go and of each direct `go.mod` requirement (`gopkg.in/yaml.v3`, `rsc.io/qr`) from the module cache into `/SolaceMsgUtility/licenses/`. The build fails if one is missing.
+  - `tests/build/vendor-scripts.test.ts` fails when a direct requirement has no licence copied.
+  - When you add or remove a direct Go requirement, update the Dockerfile's staging step and the list in [deployment.md](deployment.md), and call out that the image must be redeployed.
 - **Vendor scripts** are pinned by `package.json`; see [Vendor scripts](#vendor-scripts).
 
 ---
@@ -339,7 +396,7 @@ interface PwaModule {
 }
 ```
 
-Priority (install order + sidebar position) is **not** a module property -- it's the value beside the module id in the variant manifest (`src/variants/<name>.ts`), which `src/registry.ts` reads, so a variant's full ordering is visible in one file. The kernel takes `RegisteredModule[]` (`{ module, priority }` tuples) and sorts them descending before calling `install()`.
+**Priority is not a module property.** Priority (install order and sidebar position) is the value beside the module id in the variant manifest (`src/variants/<name>.ts`), which `src/registry.ts` reads. A variant's full ordering is therefore visible in one file. The kernel takes `RegisteredModule[]` (`{ module, priority }` tuples) and sorts them descending before calling `install()`.
 
 ### AppContext (Dependency Injection)
 
@@ -361,7 +418,9 @@ interface AppContext {
 }
 ```
 
-Each module gets its own `container` (an isolated DOM subtree) and its own `loadSelf` (bound to its id). All modules share the same `appState` reference, the same `eventBus` instance and the same helper functions. The exact shape is the `AppContext` interface in `src/core/types.ts`; [architecture.md](architecture.md) shows where the kernel builds it.
+- Each module gets its own `container` (an isolated DOM subtree) and its own `loadSelf` (bound to its id).
+- All modules share the same `appState` reference, the same `eventBus` instance and the same helper functions.
+- The exact shape is the `AppContext` interface in `src/core/types.ts`. [architecture.md](architecture.md) shows where the kernel builds it.
 
 ### EventBus (Cross-Module Communication)
 
@@ -405,7 +464,11 @@ export function createService(ctx: AppContext, serviceEvents: ServiceEvents) {
 }
 ```
 
-**Core service factories** in `src/core/services/` are **pure** -- no AppContext, no UI access, no global bus. Lifecycle is communicated through caller-supplied hooks. This decouples the broker plumbing from any particular module so the same factory can power the connections module's primary connection AND another module's secondary connection -- queue-copy's destination, which drives its own pair of these factories and keeps every effect in module-local state. Note the connections module itself bridges TWO parallel hook sets: `module.ts` for the Direct form and `managed-panel.ts` for the Provisioned tab, both writing the same AppState keys and emitting the same bus events:
+**Core service factories** in `src/core/services/` are **pure**: no AppContext, no UI access, no global bus. Lifecycle is communicated through caller-supplied hooks.
+
+- This decouples the broker plumbing from any particular module. The same factory powers the connections module's primary connection and another module's secondary connection.
+- Queue Copy's destination is such a secondary connection. It drives its own pair of these factories and keeps every effect in module-local state.
+- The connections module bridges two parallel hook sets: `module.ts` for the Direct form and `managed-panel.ts` for the Provisioned tab. Both write the same AppState keys and emit the same bus events.
 
 ```ts
 // e.g. src/core/services/solace-client.ts
@@ -418,9 +481,26 @@ export interface SolaceConnectionHooks {
 export function createServiceSolace(hooks: SolaceConnectionHooks): SolaceClient;
 ```
 
-The connections module owns the **primary** connection: `installDirect` in its `module.ts` (shared by the Release entry and the Provisioned entry) defines `solaceHooks`/`sempHooks` that bridge factory events to `ctx.setState` + `eventBus.emit('client:connected'...)` + the connections form's UI updates. Other modules subscribe to those bus events as they always have. queue-copy is the secondary-connection caller: it defines different hooks that target module-scoped state instead of global state -- same factory, different bridging. When the primary connection is Provisioned its destination is the shared provisioned connection card (`src/core/components/provisioned-connection/`) and, on Connect, it asks `ctx.managedProfile.dial(target, { connect })` and creates the client inside that callback: SEMP gets the gateway's relay base (`SempConfig.relayBase`, no credential at all), and SMF gets the VPN's dialled password and socket path (`SolaceConfig.smfPath`), which go straight to the SDK and are never stored. Both Connects (the primary's and the destination's) run SEMP and messaging through `connectProvisioned` in `src/core/services/provisioned-connect.ts`: both connections or neither, each held until both are up ([architecture.md](architecture.md#provisioned-connect-sequence)).
+**The primary connection** belongs to the connections module.
 
-The same shape applies to SEMP: `createServiceSemp(hooks)` and the discovery generator `createSempDiscovery(sempCtx)` (from `src/core/services/semp-discovery.ts`) which is parameterized by a `SempContext` -- a `{ fetch, baseUrl }` pair scoped to a specific broker. Build a primary SempContext via `unfilteredPrimarySempContext(ctx)` from `src/core/services/sempContext.ts` -- read its docstring before adding a consumer, because only two SEMP v2 list shapes are entitlement-filtered. For discovery, prefer `queueSourceFrom(ctx, scope)` from `src/core/services/queue-source.ts`; components take a `QueueSource` and never run their own SEMP calls.
+- `installDirect` in its `module.ts` (shared by the Release entry and the Provisioned entry) defines `solaceHooks` and `sempHooks`.
+- Those hooks bridge factory events to `ctx.setState`, `eventBus.emit('client:connected'...)` and the connections form's UI updates.
+- Other modules subscribe to those bus events.
+
+**A secondary connection** uses the same factory with different bridging. Queue Copy defines hooks that target module-scoped state, never global state.
+
+**A Provisioned secondary connection.** When the primary connection is Provisioned, Queue Copy's destination is the shared provisioned connection card (`src/core/components/provisioned-connection/`).
+
+- On Connect, it asks `ctx.managedProfile.dial(target, { connect })` and creates the client inside that callback.
+- SEMP gets the gateway's relay base (`SempConfig.relayBase`), with no credential at all.
+- SMF gets the VPN's dialled password and socket path (`SolaceConfig.smfPath`). They go straight to the SDK and are never stored.
+- Both Connects (the primary's and the destination's) run SEMP and messaging through `connectProvisioned` in `src/core/services/provisioned-connect.ts`: both connections or neither, each held until both are up ([architecture.md](architecture.md#provisioned-connect-sequence)).
+
+**SEMP has the same shape.**
+
+- `createServiceSemp(hooks)` validates credentials. The discovery generator `createSempDiscovery(sempCtx)` (in `src/core/services/semp-discovery.ts`) is parameterized by a `SempContext`: a `{ fetch, baseUrl }` pair scoped to a specific broker.
+- Build a primary SempContext with `unfilteredPrimarySempContext(ctx)` from `src/core/services/sempContext.ts`. Read its docstring before adding a consumer, because only two SEMP v2 list shapes are entitlement-filtered.
+- For discovery, prefer `queueSourceFrom(ctx, scope)` from `src/core/services/queue-source.ts`. Components take a `QueueSource` and never run their own SEMP calls.
 
 ### Circular Dependency Resolution
 
@@ -445,7 +525,7 @@ const service = createService(app, serviceEvents);
 serviceEvents.wire({ disconnectBrowser: service.disconnectBrowser });
 ```
 
-A browser event that arrives before step 3 throws `wire() not called before a browser event`, so a missing wiring fails at the first event instead of silently doing nothing.
+A browser event that arrives before `wire()` is called throws `wire() not called before a browser event`, so a missing wiring fails at the first event and does not silently do nothing.
 
 ---
 
@@ -501,27 +581,49 @@ A browser event that arrives before step 3 throws `wire() not called before a br
    };
    ```
 
-   Pick a priority that slots into the existing list (higher installs first, renders higher in the sidebar). [src/registry.ts](../src/registry.ts) resolves each id in the manifest to the `PwaModule` exported by `src/modules/<id>/module.ts` via the `virtual:module-registry` module (generated per variant by `scripts/module-registry-plugin.mjs`), so no import section needs touching and only the active variant's modules enter the bundle. To **disable** a module in a variant, comment its line. To **ship a different variant**, drop a new `src/variants/<name>.ts` and build it with `node scripts/vite-build.mjs --variant=<name> --out-filename=<name>.html` (add a matching `build:<name>` npm script, and a pass in `build`, if it should ship). To give one variant a different **entry** for a module, export `MODULE_ENTRIES = { '<id>': '<entry>' }` from the manifest and add `src/modules/<id>/module.<entry>.ts` (and optionally `index.<entry>.html`, which can pull the base `index.html` in at a `<!-- @module-base -->` marker). The connections module does this for the `managed` variant; its `module.ts` must never import the managed entry's files.
+   Pick a priority that slots into the existing list: higher installs first and renders higher in the sidebar.
 
-   > **Gating a module in Provisioned deployments:** a module in the `managed` variant is under module control: a signed-in user sees it only if an administrator grants it, so add its id to `moduleCatalog()` in [go-web-proxy/configfile.go](../go-web-proxy/configfile.go) (`tests/variants.test.ts` fails until you do). To keep it out of Provisioned sessions instead, add it to `MODULE_REQUIREMENTS` in [src/core/rbac.ts](../src/core/rbac.ts): `'admin'` for admin-only CRUD (like the editors, which ship only in `src/variants/admin.ts`), or `'unfiltered-semp'` for a module that reaches the broker over a path RBAC cannot filter, which hides it in **every** Provisioned session and keeps it out of the catalog. The kernel hides the sidebar entry and re-evaluates on `rbac:changed`. See [architecture.md -> Provisioned Connections](architecture.md#provisioned-connections-rbac).
+   - **No import section to touch.** [src/registry.ts](../src/registry.ts) resolves each id in the manifest to the `PwaModule` exported by `src/modules/<id>/module.ts`, through the `virtual:module-registry` module that `scripts/module-registry-plugin.mjs` generates per variant. Only the active variant's modules enter the bundle.
+   - **To disable a module in a variant,** comment its line.
+   - **To ship a different variant,** drop a new `src/variants/<name>.ts` and build it with `node scripts/vite-build.mjs --variant=<name> --out-filename=<name>.html`. Add a matching `build:<name>` npm script, and a pass in `build`, if it should ship.
+   - **To give one variant a different entry for a module,** export `MODULE_ENTRIES = { '<id>': '<entry>' }` from the manifest and add `src/modules/<id>/module.<entry>.ts`. An optional `index.<entry>.html` can pull the base `index.html` in at a `<!-- @module-base -->` marker. The connections module does this for the `managed` variant; its `module.ts` must never import the managed entry's files.
+
+   **Gating a module in Provisioned deployments**
+
+   - **A module in the `managed` variant is under module control:** a signed-in user sees it only if an administrator grants it. Add its id to `moduleCatalog()` in [go-web-proxy/configfile.go](../go-web-proxy/configfile.go). `tests/variants.test.ts` fails until you do.
+   - **To keep it out of Provisioned sessions,** add it to `MODULE_REQUIREMENTS` in [src/core/rbac.ts](../src/core/rbac.ts):
+     - `'admin'` for admin-only CRUD, like the editors, which ship only in `src/variants/admin.ts`;
+     - `'unfiltered-semp'` for a module that reaches the broker over a path RBAC cannot filter. This hides it in **every** Provisioned session and keeps it out of the catalog.
+   - The kernel hides the sidebar entry and re-evaluates on `rbac:changed`. See [architecture.md -> Provisioned Connections](architecture.md#provisioned-connections-rbac).
 
 5. **Nothing to import for the module's CSS.** If you added `styles.css`, the registry plugin imports it into every variant that lists the module (and no other), after the design system. Never `@import` a module stylesheet from `src/css/main.css`: it would ship in every bundle, the variants without the module included.
 
-   **Admin list modules:** an admin CRUD list calls `renderAdminRows(tbody, shown, total, query, { plural, noun, classPrefix, cells, label, onEdit, onDelete })` from `core/components/row-list` for its rows and filter feedback, and `setError(el, msg)` from `core/dom` for banners. Do not write a local `setError` or a hand-built row and actions cell.
+6. **Follow the install rules.**
 
-   **Install renders from current state; an event handler acts only on a real change of the state it depends on.** The kernel replays a held `rbac:changed` to every module after install, so a handler that refetches or re-gates on every `rbac:changed` repeats the work `install` just did. The admin modules (`user-management`, `connection-management`, `gateway-settings`, `tls-certificates`, `backup`) gate through `gateOnAdminSession(app, { onAdmin, onNoAdmin })` in `src/core/components/module-gate/`: it keeps a session key (`JSON.stringify([username, admin])`, `null` when signed out), and its `rbac:changed` handler returns early when the key equals the one last applied. The `applyGate()` it returns is unconditional: the module calls it at the end of install and after a save or Refresh, so a module that emits `rbac:changed` for others about its own change (User Management saving its own entitlements) also calls `applyGate()` itself. Test it with one case for the unchanged session (no request) and one for a real change (sign-out and in, another admin, a demotion).
+   - **Install renders from current state. An event handler acts only on a real change of the state it depends on.** The kernel replays a held `rbac:changed` to every module after install, so a handler that refetches or re-gates on every `rbac:changed` repeats the work `install` just did.
+   - **An admin list module** calls `renderAdminRows(tbody, shown, total, query, { plural, noun, classPrefix, cells, label, onEdit, onDelete })` from `core/components/row-list` for its rows and filter feedback, and `setError(el, msg)` from `core/dom` for banners. Do not write a local `setError` or a hand-built row and actions cell.
 
-6. **Write tests** in `tests/modules/your-module/module.test.ts`, mirroring the source path. Load the real template with `loadModuleDOM('your-module')` from `tests/helpers/loadModuleDOM.ts`. [testing.md](testing.md) has the conventions, the shared helpers and the coverage rules.
+   **An admin module gates through `gateOnAdminSession(app, { onAdmin, onNoAdmin })`** in `src/core/components/module-gate/`. The admin modules are `user-management`, `connection-management`, `gateway-settings`, `tls-certificates` and `backup`.
 
-7. **Write the module's chapter of the manual** in `src/modules/your-module/help.html`. The build puts it into the Help tab of the About page in every variant that lists the module. [Writing the Manual](#writing-the-manual) has the rules.
+   - It keeps a session key (`JSON.stringify([username, admin])`, `null` when signed out). Its `rbac:changed` handler returns early when the key equals the one last applied.
+   - The `applyGate()` it returns is unconditional. The module calls it at the end of install and after a save or Refresh.
+   - A module that emits `rbac:changed` for others about its own change (User Management saving its own entitlements) also calls `applyGate()` itself.
+   - Test it with one case for the unchanged session (no request) and one for a real change (sign-out and in, another admin, a demotion).
+
+7. **Write tests** in `tests/modules/your-module/module.test.ts`, mirroring the source path. Load the real template with `loadModuleDOM('your-module')` from `tests/helpers/loadModuleDOM.ts`. [testing.md](testing.md) has the conventions, the shared helpers and the coverage rules.
+
+8. **Write the module's chapter of the manual** in `src/modules/your-module/help.html`. The build puts it into the Help tab of the About page in every variant that lists the module. [Writing the Manual](#writing-the-manual) has the rules.
 
 ---
 
 ## Writing the Manual
 
-The manual is the Help tab of the About page. Each module owns one chapter of it, `src/modules/<id>/help.html`, and the build composes the chapters of a variant's modules into that variant's bundle ([architecture.md](architecture.md#dom-template-system)). The same files are the source of the user guide on GitHub ([The guide on GitHub](#the-guide-on-github)). When a change alters what a page shows or does, change its chapter in the same commit.
+The manual is the Help tab of the About page.
 
-A module that has an entry (`MODULE_ENTRIES`) may add a chapter for it in `help.<entry>.html`: the file opens with the `<!-- @module-base -->` marker, where the build puts the module's base chapter, and holds the extra chapter after it. The connections module does this for the Provisioned sign-in (`help.managed.html`).
+- **Each module owns one chapter:** `src/modules/<id>/help.html`. The build composes the chapters of a variant's modules into that variant's bundle ([architecture.md](architecture.md#dom-template-system)).
+- **The same files are the source of the user guide on GitHub:** see [The guide on GitHub](#the-guide-on-github).
+- **When a change alters what a page shows or does, change its chapter in the same commit.**
+- **A module that has an entry (`MODULE_ENTRIES`) may add a chapter for it** in `help.<entry>.html`. The file opens with the `<!-- @module-base -->` marker, where the build puts the module's base chapter, and holds the extra chapter after it. The connections module does this for the Provisioned sign-in (`help.managed.html`).
 
 ### A chapter
 
@@ -560,18 +662,24 @@ The build writes each figure into the bundle, so every picture adds to every bun
 
 ### The guide on GitHub
 
-[user-guide.md](user-guide.md) is the manual as one Markdown file, and nobody edits it: [scripts/user-guide.mjs](../scripts/user-guide.mjs) writes it from the chapters. After changing a chapter, run:
+[user-guide.md](user-guide.md) is the manual as one Markdown file. Nobody edits it: [scripts/user-guide.mjs](../scripts/user-guide.mjs) writes it from the chapters.
+
+After changing a chapter, run this and commit the guide with the chapter:
 
 ```bash
 npm run guide
 ```
 
-and commit the guide with the chapter. `./scripts/dev.sh guide` runs the same command, and `full` starts with it, so a pre-tag sweep never tests a stale guide; the task is skipped in CI, where the committed guide is what gets tested. The guide holds every chapter once, in parts: the chapters of the `standard` variant, then what the `managed` variant adds, then those of the `admin` variant, each in the order its variant lists the modules. `GUIDE_LAYOUT` in the script holds the parts, and the introduction above the Contents list, which is the one piece of the guide written there and not in a chapter. A chapter's sections become `###` headings, so their anchors (`user-guide.md#filtering-messages`) are what other docs link to; a section title used by more than one chapter gets a numbered anchor (`#the-page-at-a-glance-3`), so link such a section by its chapter.
+- **The task.** `./scripts/dev.sh guide` runs the same command, and `full` starts with it, so a pre-tag sweep never tests a stale guide. The task is skipped in CI, where the committed guide is what gets tested.
+- **The order.** The guide holds every chapter once, in parts: the chapters of the `standard` variant, then what the `managed` variant adds, then those of the `admin` variant. Each part follows the order its variant lists the modules.
+- **The layout.** `GUIDE_LAYOUT` in the script holds the parts, and the introduction above the Contents list. The introduction is the one piece of the guide written there and not in a chapter.
+- **Anchors.** A chapter's sections become `###` headings, so their anchors (`user-guide.md#filtering-messages`) are what other docs link to. A section title used by more than one chapter gets a numbered anchor (`#the-page-at-a-glance-3`), so link such a section by its chapter.
 
 ### What checks a chapter
 
 - `tests/build/manual-to-md.test.ts > "the chapters of the manual"` converts every chapter, so a part outside the table fails by name.
-- `tests/build/user-guide.test.ts > "is what the chapters of the manual make: after changing a chapter, run npm run guide"` fails while the committed guide differs from what the chapters make, and `> "hold every chapter file of the repo, each chapter once, whatever bundles carry it"` fails for a chapter no part of the guide takes.
+- `tests/build/user-guide.test.ts > "is what the chapters of the manual make: after changing a chapter, run npm run guide"` fails while the committed guide differs from what the chapters make.
+- `tests/build/user-guide.test.ts > "hold every chapter file of the repo, each chapter once, whatever bundles carry it"` fails for a chapter no part of the guide takes.
 - `tests/build/module-help.test.ts` composes the manual of the real variants and holds every figure file to the rules above.
 - `scripts/check-bundles.mjs` proves on the built files that the manual is in every app bundle and in neither demo.
 
@@ -579,7 +687,12 @@ and commit the guide with the chapter. `./scripts/dev.sh guide` runs the same co
 
 ## Testing
 
-Every change comes with its tests, and the tests mirror the source tree (`src/foo/bar.ts` is tested in `tests/foo/bar.test.ts`). [testing.md](testing.md) is the reference: the suites, the coverage policy (100% on all four metrics for the web code), the v8-ignore policy, the test conventions and how to run each suite. [contributing.md](contributing.md#development-workflow) has the dev-script task table. The short version:
+Every change comes with its tests, and the tests mirror the source tree (`src/foo/bar.ts` is tested in `tests/foo/bar.test.ts`).
+
+- [testing.md](testing.md) is the reference: the suites, the coverage policy (100% on all four metrics for the web code), the v8-ignore policy, the test conventions and how to run each suite.
+- [contributing.md](contributing.md#dev-script-tasks) has the dev-script task table.
+
+The short version:
 
 ```bash
 ./scripts/dev.sh all     # build vet test mock: the fast inner loop
@@ -650,7 +763,11 @@ A finding is fixed, not silenced. Where a disable must stay, an `// eslint-disab
 - A popup has three parts: `.modal-head` (the title row), `.modal-body` (the only part that scrolls, its scrollbar on the box edge) and `.modal-foot` (the buttons). Add `.modal-body-fill` to a body whose one child does the scrolling. A dialog with no `.modal-body` (a small one, or the notifications drawer) scrolls as a whole.
 - Every popup has the same X: `<button type="button" class="btn-icon modal-close" title="Close" aria-label="Close">` holding the 24px svg `ICONS.close` (`iconButton(ICONS.close, 'Close', 'modal-close', ...)` builds it). On a popup with a Cancel button the X does what Cancel does.
 - Wire backdrop-click-to-close with `attachBackdropClose(dialog)` from `src/core/dom.ts`: a click where `e.target === dialog` hit the backdrop; a click in a child has another target and is ignored.
-- A dropdown list inside a popup is a `position: fixed` list placed by `createFloatingList(anchor, list)` from `src/core/floating-list.ts`, so the body's scroll never cuts it. `open()` shows it against the anchor (above when there is no room below) and places it again if already open; it closes itself when anything scrolls or the window is resized, and `close()` removes its listeners, so close it when the popup closes. The list's owner styles its look; the helper adds `floating-list`.
+- A dropdown list inside a popup is a `position: fixed` list placed by `createFloatingList(anchor, list)` from `src/core/floating-list.ts`, so the body's scroll never cuts it.
+  - `open()` shows it against the anchor (above when there is no room below) and places it again if already open.
+  - It closes itself when anything scrolls or the window is resized.
+  - `close()` removes its listeners, so close it when the popup closes.
+  - The list's owner styles its look; the helper adds `floating-list`.
 - Add `aria-labelledby` pointing at the dialog's title so screen readers announce the modal's name.
 - The browser handles Escape, the focus trap, top-layer rendering, and `role="dialog"` with `aria-modal="true"`.
 - Tests assert on `dialog.open`, not on a class. The polyfill for `HTMLDialogElement.prototype.{showModal,show,close}` in `tests/setup.ts` stands in for what jsdom lacks, by toggling the attribute.
@@ -668,12 +785,15 @@ Styles are split by responsibility ([architecture.md -> CSS Organization](archit
   - `.btn` with `.btn-primary`, `.btn-secondary` or `.btn-danger`; `.btn-sm` for the smallest button, on the line of a title or of a row's labels (a list's **+ Add**, **+ URL path**), and `.btn-compact` for a button under a short list.
   - `.tabs` and `.tab` (the open one is `is-active`) for a strip of tabs, `.segmented` for a choice between a few options (wired by `createSegmented`).
   - `.optional-field` for a box of a row that few people need, with `.optional-field-input`, `.optional-field-clear` and `.optional-field-add` inside it (wired by `createOptionalField`): the row shows only a small add button until the box is opened, and a box that holds a value is always on show.
-  - A choice between exactly two named answers can be a `.segmented` or a `.slide-choice` (a switch with an answer on either side, wired by `createSlideChoice`); the admin pages use one of the two for every such setting. Both helpers give the same `value()`, `set()`, `setDisabled()` and `onChange()`. Inside a `.form-group` the switch of a slide choice is a `span.switch`, not a `label`, so the field's label rule leaves it alone.
+  - A choice between exactly two named answers can be a `.segmented` or a `.slide-choice` (a switch with an answer on either side, wired by `createSlideChoice`). The admin pages use one of the two for every such setting.
+    - Both helpers give the same `value()`, `set()`, `setDisabled()` and `onChange()`.
+    - Inside a `.form-group` the switch of a slide choice is a `span.switch`, not a `label`, so the field's label rule leaves it alone.
   - An on/off setting is a `.switch` (inside a `label.switch-field` when it has text). A tick box is for a row of a table and a radio for one choice of a few; both are styled by element, so they need no class. A `select.form-control` draws the queue picker's chevron.
   - `.data-table`, `.data-table-frame` and `.data-table-actions` (the column of a row's buttons).
 - Shell chrome (anything the user sees outside a module's content area) goes in `layout.css`.
 - Never `@import` a module stylesheet from `main.css`, and never reach for `!important` to beat another file's rule: if a rule needs it, the rule is in the wrong file.
-- No `style` attribute, in a template or in markup built from a string, and no `setAttribute('style', ...)`: every bundle's Content-Security-Policy makes the browser ignore them. Give the element a class. Setting a property through the CSSOM (`el.style.display = 'none'`) is fine. For the same reason, no inline event handler (`onclick="..."`) and no `javascript:` URL: add a listener in code. `tests/build/no-inline-styles.test.ts` fails on any of them.
+- No `style` attribute, in a template or in markup built from a string, and no `setAttribute('style', ...)`: every bundle's Content-Security-Policy makes the browser ignore them. Give the element a class. Setting a property through the CSSOM (`el.style.display = 'none'`) is fine.
+- For the same reason, no inline event handler (`onclick="..."`) and no `javascript:` URL: add a listener in code. `tests/build/no-inline-styles.test.ts` fails on any of them.
 
 ### Event Handling
 
@@ -693,10 +813,18 @@ Styles are split by responsibility ([architecture.md -> CSS Organization](archit
 
 One standard for the web app and the gateway, so a line can be read, filtered and tied to the others for the same user or request without the source at hand. A reviewer checks that each new log line follows it.
 
-- **Levels by meaning.** `error`: something failed and needs attention (a request answered with a 5xx, a store that will not load, a run that ended in error). `warn`: a recoverable problem the code handled (a refused request, a fallback taken, a value ignored). `info`: lifecycle, state changes and audit events (start and stop, connect and disconnect, a sign-in, an administrator's change, a setting applied). `debug`: trace for a developer (each step, each message, request detail).
+- **Levels by meaning.**
+
+  | Level | Means | Examples |
+  | --- | --- | --- |
+  | `error` | Something failed and needs attention. | A request answered with a 5xx, a store that will not load, a run that ended in error. |
+  | `warn` | A recoverable problem the code handled. | A refused request, a fallback taken, a value ignored. |
+  | `info` | Lifecycle, state changes and audit events. | Start and stop, connect and disconnect, a sign-in, an administrator's change, a setting applied. |
+  | `debug` | Trace for a developer. | Each step, each message, request detail. |
 - **Every line names its component and what it concerns.** The component is the tag (`[Connections]`, `[Copy]`, `[queue-browser]`, `[queue-discovery]`) in the web app and the logger's attributes in the gateway; then the identifiers the event is about, as they apply: user, client, broker, VPN, queue, path.
 - **Facts as attributes, not prose.** In the gateway an operation, an error code or a count is a key-value attribute (`"code", "read_only"`), and the message stays a fixed sentence, so a line filters without a regular expression. In the web app the values follow a fixed phrase, as `key=value` where there are several.
-- **No secrets, at any level.** Never a password, a passphrase, a store key, a session cookie or an `Authorization` header: leave it out or mask it. A broker's address is not a secret; its credential is. One exception, deliberate and tested: on a first start with no users file and no usable password from `SMU_ADMIN_PASSWORD_FILE` or `SMU_ADMIN_PASSWORD`, the gateway logs the bootstrap administrator's generated password once, at `warn`, because the log is the only place an operator can read it. That account must change it at its first sign-in.
+- **No secrets, at any level.** Never a password, a passphrase, a store key, a session cookie or an `Authorization` header: leave it out or mask it. A broker's address is not a secret; its credential is.
+- **One exception, deliberate and tested.** On a first start with no users file and no usable password from `SMU_ADMIN_PASSWORD_FILE` or `SMU_ADMIN_PASSWORD`, the gateway logs the bootstrap administrator's generated password once, at `warn`, because the log is the only place an operator can read it. That account must change it at its first sign-in.
 - **Web app.** `const log = logger.withTag('<Component>')` from [src/core/logger.ts](../src/core/logger.ts), never `console.*`: ESLint holds it, and the inline script in `src/index.html`, which runs before any module, is the one exception. The default boot level is `INFO`; `?logLevel=DEBUG` (or `WARN`, `ERROR`, `SILENT`) overrides it.
 - **Gateway.** A request's lines go through `requestLogger(base, r)` ([go-web-proxy/logging.go](../go-web-proxy/logging.go)), which carries the client, the method, the path and, once a gate has recorded one, the user. `LOG_LEVEL` sets the level, and one summary line at startup is always written whatever the level: the version, the mode and the settings in force, never a secret.
 
@@ -708,19 +836,34 @@ Recipes for extending the Go gateway and the admin pages. Each links the design 
 
 ### Adding a gateway config.yaml setting
 
-Classify the new key as live (a field of `liveSettings`, applied by `apply`) or restart-only (`restartOnlyKeys`, a `[]string` that only the classification test reads; the only one is `hosted`). The settings API reports no restart state, so a new restart-only key needs its own documentation wherever it applies. `TestFileConfig_EveryKeyIsClassifiedOnce` in `go-web-proxy/live_test.go` fails until it is exactly one. Add the key to the table in [Writing a config.yaml by hand](#writing-a-configyaml-by-hand-development-only) too.
+1. **Classify the new key** as live or restart-only. `TestFileConfig_EveryKeyIsClassifiedOnce` in `go-web-proxy/live_test.go` fails until it is exactly one.
+   - **Live:** a field of `liveSettings`, applied by `apply`.
+   - **Restart-only:** an entry of `restartOnlyKeys`, a `[]string` that only the classification test reads. The only one is `hosted`. The settings API reports no restart state, so a new restart-only key needs its own documentation wherever it applies.
+2. **Add the key to the table** in [Writing a config.yaml by hand](#writing-a-configyaml-by-hand-development-only).
 
-A location the console must never be able to change (a file path to a secret or a certificate) is not a setting at all: read it from an `SMU_` variable at every start, as `tlsPathsFromEnv` does for the three TLS paths, and keep it out of `fileConfig`, the settings API, the page and the fake.
+Three rules:
 
-A key that leaves the file stays in `fileConfig` as a removed key (see `fileTLS.RemovedCertFile`), so a `config.yaml` that still holds it loads, and the key is dropped at the next write. A variable that seeds a setting takes the `SMU_` prefix (only `LOG_LEVEL` keeps its bare name); never reuse a name Go or another tool reads itself, such as `SSL_CERT_FILE`.
+- **A location the console must never be able to change is not a setting at all.** That is a file path to a secret or a certificate. Read it from an `SMU_` variable at every start, as `tlsPathsFromEnv` does for the three TLS paths, and keep it out of `fileConfig`, the settings API, the page and the fake.
+- **A key that leaves the file stays in `fileConfig` as a removed key** (see `fileTLS.RemovedCertFile`). A `config.yaml` that still holds it then loads, and the key is dropped at the next write.
+- **A variable that seeds a setting takes the `SMU_` prefix.** Only `LOG_LEVEL` keeps its bare name. Never reuse a name Go or another tool reads itself, such as `SSL_CERT_FILE`.
 
 ### Writing a config.yaml by hand (development only)
 
-Nobody who runs or uses the product writes or edits one of the gateway's files. An operator sets the variables at the first start, an administrator uses the console, and settings move between deployments through Backup & Restore. The reader-facing docs (README.md, user-guide.md, demo.md, deployment.md, provisioned-mode.md) therefore never tell a reader to open one, and neither does text the product shows: the header the gateway writes into `config.yaml`, its log and console messages, and the comments in the compose files. Keep it that way when you change them.
+**Nobody who runs or uses the product writes or edits one of the gateway's files.**
 
-A developer sometimes does need a hand-written `config.yaml`: for a Go test, to reproduce a refused start, or for a local run in a state the variables cannot seed. This section is the reference for that. The sealed stores cannot be written by hand at all; their shapes are in [architecture.md -> Stored file schemas](architecture.md#stored-file-schemas).
+- An operator sets the variables at the first start, an administrator uses the console, and settings move between deployments through Backup & Restore.
+- The reader-facing docs (README.md, user-guide.md, demo.md, deployment.md, provisioned-mode.md) therefore never tell a reader to open one.
+- Neither does text the product shows: the header the gateway writes into `config.yaml`, its log and console messages, and the comments in the compose files.
+- Keep it that way when you change them.
 
-The file is plain YAML, parsed strictly (`decodeConfigFile` in [configfile.go](../go-web-proxy/configfile.go)): `version: 1` is required, an unknown key or an empty file stops the start, and a missing key takes its built-in default (`defaultFileConfig`), never an environment value. The gateway writes the file with a comment header and a `key <- variable` table generated from `seedVars`; a hand-written file needs neither.
+**A developer sometimes does need a hand-written `config.yaml`:** for a Go test, to reproduce a refused start, or for a local run in a state the variables cannot seed. This section is the reference for that. The sealed stores cannot be written by hand at all; their shapes are in [architecture.md -> Stored file schemas](architecture.md#stored-file-schemas).
+
+**The format.** The file is plain YAML, parsed strictly (`decodeConfigFile` in [configfile.go](../go-web-proxy/configfile.go)):
+
+- `version: 1` is required.
+- An unknown key or an empty file stops the start.
+- A missing key takes its built-in default (`defaultFileConfig`), never an environment value.
+- The gateway writes the file with a comment header and a `key <- variable` table generated from `seedVars`. A hand-written file needs neither.
 
 | Key | Default | Seeded by | Applies |
 | --- | --- | --- | --- |
@@ -749,18 +892,51 @@ What each setting means to an operator is in [provisioned-mode.md -> Configure](
 
 Two things follow from the file being the gateway's:
 
-- **A hand-written file is read at start only.** While the gateway runs, the writer compares the file with what it last read or wrote before every save, so a change made behind it turns every settings save into `409 config_changed_on_disk` until a restart loads the file (see [Writing to the store](#writing-to-the-store)). A Go test passes its own path to `resolveConfig`; for a local container, put the file in the data volume before the gateway starts.
-- **A setting with no variable and no console field has no supported route.** In Gateway mode that is `access.allow` and `access.trustedProxies`: the mode has no console and no variable seeds them, so the operator docs present the access list as a Provisioned-mode setting. The gateway still enforces a list it finds in the file, in every mode (`clientACL` in [access.go](../go-web-proxy/access.go)).
+- **A hand-written file is read at start only.** While the gateway runs, the writer compares the file with what it last read or wrote before every save. A change made behind it turns every settings save into `409 config_changed_on_disk` until a restart loads the file (see [Writing to the store](#writing-to-the-store)).
+  - A Go test passes its own path to `resolveConfig`.
+  - For a local container, put the file in the data volume before the gateway starts.
+- **A setting with no variable and no console field has no supported route.** In Gateway mode that is `access.allow` and `access.trustedProxies`: the mode has no console, and no variable seeds them. The operator docs therefore present the access list as a Provisioned-mode setting. The gateway still enforces a list it finds in the file, in every mode (`clientACL` in [access.go](../go-web-proxy/access.go)).
 
 ### Auditing an action
 
-The gateway's audit trail (design: [architecture.md -> The audit trail](architecture.md#the-audit-trail); operator view: [provisioned-mode.md -> Audit trail](provisioned-mode.md#audit-trail)) is separate from logging: log what the program does, audit what a person did to it. Add an event when a new route changes configuration or access, or a new sign-in path appears.
+The gateway's audit trail is separate from logging: log what the program does, audit what a person did to it. Add an event when a new route changes configuration or access, or a new sign-in path appears.
 
-- **An admin route.** Register it with `h.audited(pre, fn)` in `managed.go` instead of `h.adminOnly(...)`. `pre` names the action and target from the request (before the handler runs, so a refusal by `adminOnly` is recorded too); `fn` receives a `*auditCall` to override the action, set the target, and list `changed` (names only). Add the action constant to the `audit.go` list, its phrase to `auditPhrases` (`done` and `attempt`), and tests for one `ok` and one `refused` entry.
-- **Anything else.** `e := auditFor(r, auditX)` gives actor and client; set `Target`, `Outcome` (`auditOK` or `auditRefused`), `Code` (the code the API answers), `Changed` and `Msg`, then `h.audit.record(category, e)`. Set `e.Actor` yourself where the actor is not the session user (a sign-in names the account tried). Do not nil-check `h.audit`.
-- **Naming.** `noun.verb` in lower case (`user.update`, `schedule.remove`); a single word for an event with no noun (`signin`, `dial`). Categories: `auditAdmin` and `auditAuth` are always written, `auditAccess` only while `audit.access` is on, so use it for high-volume broker traffic. `msg` is a plain sentence naming actor, verb and target.
-- **Names, never values.** `changed` lists parts (`password`, `grants`, `vpn prod`, a settings key such as `modules.userDefault`), never what they were set to. An entry never holds a password or hash, store or backup key, passphrase, session cookie or token, a VPN or SEMP credential, a settings value or backup content. A target that came from the requester (a path segment, a file name, a username) is cut to 64 bytes (`userKey`) so it cannot flood the line.
-- **Tests.** A test that looks at the trail sets `e.api.audit` (`env.setAudit` in [managed_test.go](../go-web-proxy/managed_test.go) opens an auditor over a temp file with a fixed clock and the `auditLog` helper reads it back). Cover the entry for the new event, its refusal, and keep `TestManagedAPI_AuditNeverHoldsASecret` (`managed_test.go`, the secret sweep) passing: it submits known secrets through every audited route and fails if any appears in the file.
+- Design: [architecture.md -> The audit trail](architecture.md#the-audit-trail).
+- Operator view: [provisioned-mode.md -> Audit trail](provisioned-mode.md#audit-trail).
+
+**An admin route**
+
+1. Register it with `h.audited(pre, fn)` in `managed.go`, not `h.adminOnly(...)`.
+   - `pre` names the action and target from the request. It runs before the handler, so a refusal by `adminOnly` is recorded too.
+   - `fn` receives a `*auditCall` to override the action, set the target, and list `changed` (names only).
+2. Add the action constant to the `audit.go` list, and its phrase to `auditPhrases` (`done` and `attempt`).
+3. Add tests for one `ok` and one `refused` entry.
+
+**Anything else**
+
+1. `e := auditFor(r, auditX)` gives the actor and the client.
+2. Set `Target`, `Outcome` (`auditOK` or `auditRefused`), `Code` (the code the API answers), `Changed` and `Msg`.
+3. Call `h.audit.record(category, e)`.
+
+Set `e.Actor` yourself where the actor is not the session user (a sign-in names the account tried). Do not nil-check `h.audit`.
+
+**Naming**
+
+- An action is `noun.verb` in lower case (`user.update`, `schedule.remove`), or a single word for an event with no noun (`signin`, `dial`).
+- `auditAdmin` and `auditAuth` are always written. `auditAccess` is written only while `audit.access` is on, so use it for high-volume broker traffic.
+- `msg` is a plain sentence naming actor, verb and target.
+
+**Names, never values**
+
+- `changed` lists parts (`password`, `grants`, `vpn prod`, a settings key such as `modules.userDefault`), never what they were set to.
+- An entry never holds a password or hash, a store or backup key, a passphrase, a session cookie or token, a VPN or SEMP credential, a settings value or backup content.
+- A target that came from the requester (a path segment, a file name, a username) is cut to 64 bytes (`userKey`), so it cannot flood the line.
+
+**Tests**
+
+- A test that looks at the trail sets `e.api.audit`. `env.setAudit` in [managed_test.go](../go-web-proxy/managed_test.go) opens an auditor over a temp file with a fixed clock, and the `auditLog` helper reads it back.
+- Cover the entry for the new event, and its refusal.
+- Keep `TestManagedAPI_AuditNeverHoldsASecret` (`managed_test.go`, the secret sweep) passing. It submits known secrets through every audited route and fails if any appears in the file.
 
 ### Writing to the store
 
@@ -794,16 +970,46 @@ if code, ok := writeStoreError(w, err); ok { /* audit the refusal with code; ret
 // sign out the users the change calls for, then answer
 ```
 
-The ok audit line of a change is an after-commit hook: pass `h.committed(r, call, wrote)` to the store method (its last, optional argument) or to `tx.afterCommit`, where `wrote` names the files the commit wrote and their seq. The line is then written while the lock is held, so the lines follow the order of the commits, and with `audit.onFailure: refuse` a lost record refuses the very next change. A refusal's line is still written by the `audited` wrapper once the handler has answered. An administrator's sign-outs are not hooks: every request reads the store again, so they follow once `Do` has returned.
+**The audit line of a change.**
 
-In practice call the store's methods (`saveUser`, `deleteConnection`, `setSchedule`, `stageImport`) rather than writing a `Do` in a handler. A test double of the writer is not needed: `newManagedEnv` and the helpers in [store_test.go](../go-web-proxy/store_test.go) (`putUser`, `putConn`, `currentUser`) and [managed_test.go](../go-web-proxy/managed_test.go) (`holdWriter`, `raced`, `withRev`) run the real one over a temp directory.
+- The ok line is an after-commit hook. Pass `h.committed(r, call, wrote)` to the store method (its last, optional argument) or to `tx.afterCommit`. `wrote` names the files the commit wrote and their seq.
+- The line is then written while the lock is held, so the lines follow the order of the commits. With `audit.onFailure: refuse`, a lost record refuses the very next change.
+- A refusal's line is still written by the `audited` wrapper, once the handler has answered.
+- An administrator's sign-outs are not hooks. Every request reads the store again, so they follow once `Do` has returned.
+
+**In practice, call the store's methods** (`saveUser`, `deleteConnection`, `setSchedule`, `stageImport`); do not write a `Do` in a handler.
+
+**No test double of the writer is needed.** `newManagedEnv` and the helpers run the real one over a temp directory:
+
+- [store_test.go](../go-web-proxy/store_test.go): `putUser`, `putConn`, `currentUser`;
+- [managed_test.go](../go-web-proxy/managed_test.go): `holdWriter`, `raced`, `withRev`.
 
 **The two kinds of write.**
 
-- A **whole-record save** (a `PUT` or `DELETE` of a user, connection, the settings or the schedule, and an import) carries the rev the administrator read. `PUT` carries it in the JSON body, `DELETE` as `?rev=N`, an import as `basis`; rev 0 on a `PUT` creates. A missing or malformed rev is `400 rev_required`: there is no way to save without one.
-- A **field-scoped change** carries no rev. Inside the lock it sets only its own fields on the current record and keeps the rest. There are four: a user's own password (`setPassword`: check the old password and hash the new one before the lock, then inside the lock confirm the stored hash is still the one you checked) and the two-factor writes `setTOTP` (same `expect` check, a `committed` hook under the lock), `useRecoveryCode` (removes one hash, reports how many are left) and `clearTOTP` (an administrator's reset; no commit and no hook when there is nothing to remove). Add another only for a field no administrator form sends back, and say so in a comment. `saveUser` copies the stored `TOTP` onto the record it writes, so a whole-record save can neither carry nor clear a field of this kind.
+- A **whole-record save** carries the rev the administrator read. That is a `PUT` or `DELETE` of a user, a connection, the settings or the schedule, and an import.
+  - `PUT` carries it in the JSON body, `DELETE` as `?rev=N`, an import as `basis`.
+  - Rev 0 on a `PUT` creates.
+  - A missing or malformed rev is `400 rev_required`: there is no way to save without one.
+- A **field-scoped change** carries no rev. Inside the lock it sets only its own fields on the current record and keeps the rest. There are four:
 
-**The rev rule.** `seq` of a file moves by one on every commit. A record's `rev` becomes the new seq only when the record changes as the admin console sees it (what `userToOutput` or `connToOutput` returns, compared by `sameUserView` and `sameConnView`), otherwise it stays; a create and an import always stamp it. So a password-only change moves seq and not rev. Two-factor is the worked example: the console shows one bit (`twoFactor`), so the first set-up and a reset move the rev, while setting up again and a used recovery code move only seq. If you add a field to a record, decide whether the console shows it: if it does, add it to the view, to the `same...View` function and to the parity test (`TestStore_SameViewAgreesWithTheOutput`), or a change to it will not move the rev. The settings rev is the file's keyed checksum and the schedule's is `backup.yaml`'s seq, so neither needs this.
+  | Write | What it does |
+  | --- | --- |
+  | `setPassword` | A user's own password. Check the old password and hash the new one before the lock, then inside the lock confirm the stored hash is still the one you checked. |
+  | `setTOTP` | Sets two-factor up. The same `expect` check, and a `committed` hook under the lock. |
+  | `useRecoveryCode` | Removes one hash, and reports how many are left. |
+  | `clearTOTP` | An administrator's reset. No commit and no hook when there is nothing to remove. |
+
+  Add another only for a field no administrator form sends back, and say so in a comment. `saveUser` copies the stored `TOTP` onto the record it writes, so a whole-record save can neither carry nor clear a field of this kind.
+
+**The rev rule.**
+
+- `seq` of a file moves by one on every commit.
+- A record's `rev` becomes the new seq only when the record changes as the admin console sees it. That is what `userToOutput` or `connToOutput` returns, compared by `sameUserView` and `sameConnView`. Otherwise it stays.
+- A create and an import always stamp it.
+- So a password-only change moves seq and not rev.
+- **Two-factor is the worked example.** The console shows one bit (`twoFactor`), so the first set-up and a reset move the rev, while setting up again and a used recovery code move only seq.
+- **If you add a field to a record, decide whether the console shows it.** If it does, add it to the view, to the `same...View` function and to the parity test (`TestStore_SameViewAgreesWithTheOutput`), or a change to it will not move the rev.
+- The settings rev is the file's keyed checksum, and the schedule's is `backup.yaml`'s seq, so neither needs this.
 
 **Error codes, and how a handler maps them.** A transaction returns typed errors; the handler hands them to `writeStoreError`, which answers the ones below and returns the audit code, and keeps its own mapping (`storeFailed`, `backupFailed`) for the rest.
 
@@ -817,11 +1023,24 @@ In practice call the store's methods (`saveUser`, `deleteConnection`, `setSchedu
 | 500 | `store_write_failed` | the write failed and was rolled back; nothing changed. The answer and the audit entry carry this code, not `server_error` |
 | 503 | `audit_unavailable` | `audit.onFailure` is `refuse` and the audit log cannot be written |
 
-`last_admin`, `would_lock_out`, `invalid`, `forbidden` and `unauthenticated` keep their meaning. A new error that a transaction can return gets a type in `writer.go` and one case in `classifyStoreError`, so every handler answers it alike; do not map it in one handler only. Order of checks: input without store state, the lock, the audit gate, the caller, the disk, existence, the rev, cross-record rules, the commit. The fake gateway ([src/mock-broker/gateway/](../src/mock-broker/gateway)) must keep the same order and the same codes, and the contract cases ([go-web-proxy/testdata/contract/](../go-web-proxy/testdata/contract)) hold both to it.
+- `last_admin`, `would_lock_out`, `invalid`, `forbidden` and `unauthenticated` keep their meaning.
+- **A new error that a transaction can return** gets a type in `writer.go` and one case in `classifyStoreError`, so every handler answers it alike. Do not map it in one handler only.
+- **Order of checks:** input without store state, the lock, the audit gate, the caller, the disk, existence, the rev, cross-record rules, the commit.
+- **The fake gateway** ([src/mock-broker/gateway/](../src/mock-broker/gateway)) must keep the same order and the same codes. The contract cases ([go-web-proxy/testdata/contract/](../go-web-proxy/testdata/contract)) hold both to it.
 
-**The browser side.** A module keeps the `rev` from its load and sends it on save and delete (0 on Add). A `409 stale` or `404 not_found` goes to `handleConflict` in [src/core/admin-conflict.ts](../src/core/admin-conflict.ts), which shows "changed by someone else" with a Reload button, or says the record was deleted by someone else, and reloads. A stale import clears the preview and asks for a new one. Add a module's own message only for a case that function does not cover (the schedule's `exists`).
+**The browser side.**
 
-**Tests.** Every refusal above, on every endpoint it applies to, with the files, seq and memory unchanged afterwards; a race test (the `test` task runs with `-race` where gcc is available) for a new write path: two saves of one record, a delete against a save, an import against a save; and a crash test through the journal's hooks for anything that changes the commit steps. Test cross-references use the file and test name.
+- A module keeps the `rev` from its load and sends it on save and delete (0 on Add).
+- A `409 stale` or `404 not_found` goes to `handleConflict` in [src/core/admin-conflict.ts](../src/core/admin-conflict.ts). It shows "changed by someone else" with a Reload button, or says the record was deleted by someone else, and reloads.
+- A stale import clears the preview and asks for a new one.
+- Add a module's own message only for a case that function does not cover (the schedule's `exists`).
+
+**Tests.**
+
+- Every refusal above, on every endpoint it applies to, with the files, seq and memory unchanged afterwards.
+- A race test for a new write path: two saves of one record, a delete against a save, an import against a save. The `test` task runs with `-race` where gcc is available.
+- A crash test through the journal's hooks, for anything that changes the commit steps.
+- Test cross-references use the file and test name.
 
 ### Adding a sign-in step
 
@@ -839,7 +1058,15 @@ Two-factor sign-in is the pattern to copy (design: [architecture.md -> Two-facto
 The gateway's certificate and trusted CAs are live ([architecture.md -> Live TLS and restart](architecture.md#live-tls-and-restart); operator view: [provisioned-mode.md -> Certificates from the console](provisioned-mode.md#certificates-from-the-console)). When you extend them:
 
 - **Take the current value from a holder, never from `config`.** A new outbound TLS user takes `trustHolder.get()` when it connects, or uses `newUpstreamTransport(trust)`; a new listener takes `certHolder.getCertificate`. A value copied at start would miss the next console change.
-- **A new write goes through `tlsManager`.** Verify before the lock and before the read-only test (a refusal is `*tlsInvalidError{Field, Reason}`, `422 invalid`, and must hold no key text), take the manager's mutex, write through the journal or a temp file and a rename, then swap the holder. Return `errTLSReadOnly`, `errTLSExists`, `errTLSNotFound` or a `*tlsWriteError` and let `writeTLSFailure` in `tls_api.go` map them. A new code needs a message in `MESSAGES` in `src/core/services/managed-api.ts` and a line in `go-web-proxy/testdata/contract/error-codes.json` (`go test -run TestContract_ErrorCodes -update .` rewrites the file from the source). Seams for disk faults (`tlsManager.seams`, the journal's) are what the tests inject; do not add a failure branch no test can reach.
+- **A new write goes through `tlsManager`.**
+  1. Verify before the lock and before the read-only test. A refusal is `*tlsInvalidError{Field, Reason}`, `422 invalid`, and must hold no key text.
+  2. Take the manager's mutex.
+  3. Write through the journal, or a temp file and a rename.
+  4. Swap the holder.
+
+  Return `errTLSReadOnly`, `errTLSExists`, `errTLSNotFound` or a `*tlsWriteError`, and let `writeTLSFailure` in `tls_api.go` map them.
+- **A new error code** needs a message in `MESSAGES` in `src/core/services/managed-api.ts` and a line in `go-web-proxy/testdata/contract/error-codes.json`. `go test -run TestContract_ErrorCodes -update .` rewrites the file from the source.
+- **Disk faults are injected through seams** (`tlsManager.seams`, the journal's). Do not add a failure branch no test can reach.
 - **Register the route with `adminOnly`, and audit a write.** The handler writes the ok line itself once the write happened (`recordOK`, with `auditCall.detail` for the bracketed text), so the line follows the change and names the subject, expiry or file, never the key. A write to the private key's text is the one thing to keep out of every log, error, audit entry and test name.
 - **The restart hook is a seam.** `process.restart` is `restartInPlace` in `main`, a counter in tests, which assert the audit line, the `202`, the shutdown and the call without exec'ing. A test of the exec itself replaces `execProgram` in `restart_unix_test.go`.
 - **The fake follows.** Answer the same route with the same status and code in `src/mock-broker/gateway/tls.ts`, add a switch to `GatewayFaults` if the real one has a fault the demo should show, and list any code the fake cannot raise under `NOT_SIMULATED` in `tests/mock-broker/gateway/error-codes.test.ts`. The contract cases in `go-web-proxy/testdata/contract/` hold what both must answer alike.
@@ -847,9 +1074,15 @@ The gateway's certificate and trusted CAs are live ([architecture.md -> Live TLS
 ### Laying out an admin page
 
 - **Every section is its own `.card`.** Cards stack at the full width of the page and are never side by side; give the card a heading with `.card-title`, and the heading of a part within it `.card-subtitle`. The card needs no class of the module's own. A view that holds several cards is a plain wrapper, not a card itself.
-- **Fields that belong together share a row with `.form-cols`** (in `src/css/components.css`: a grid of `repeat(auto-fit, minmax(180px, 1fr))` columns): numbers, selects, a username and a password, a passphrase and its confirmation. Each `.form-group` in it is three rows of that grid (label, control, one line under it), so the controls of a row sit level whatever its labels and hints take; a field there holds no more than those three. Lists and tables keep the full width.
+- **Fields that belong together share a row with `.form-cols`:** numbers, selects, a username and a password, a passphrase and its confirmation. It is a grid of `repeat(auto-fit, minmax(180px, 1fr))` columns, in `src/css/components.css`.
+  - Each `.form-group` in it is three rows of that grid (label, control, one line under it), so the controls of a row sit level whatever its labels and hints take. A field there holds no more than those three.
+  - Lists and tables keep the full width.
 - **An on/off setting is a switch on a line of its own**, outside `.form-cols`: `<label class="switch-field"><span class="switch"><input type="checkbox" id="..."><span class="switch-slider"></span></span> Text</label>`. The input keeps the state, so code and tests read `checked` as before.
-- **A choice from a short fixed list is tiles or pills, not a column of checkboxes.** Gateway Settings' offered modules are `button.gw-set-tile[aria-pressed]` (one per catalog module, with a name and a line of description; an unknown module falls back to its name alone). A user's own modules are pills (`span.user-mgmt-pill[data-module]`, a remove button each) with a **+ Add module** menu of the offered ones not yet chosen; a module that is not offered stays as a pill marked *not offered* so it can be removed. Under the deployment default the pills show what the default gives, without remove buttons.
+- **A choice from a short fixed list is tiles or pills, not a column of checkboxes.**
+  - Gateway Settings' offered modules are tiles: `button.gw-set-tile[aria-pressed]`, one per catalog module, with a name and a line of description. An unknown module falls back to its name alone.
+  - A user's own modules are pills (`span.user-mgmt-pill[data-module]`, a remove button each), with a **+ Add module** menu of the offered ones not yet chosen.
+  - A module that is not offered stays as a pill marked *not offered*, so it can be removed.
+  - Under the deployment default the pills show what the default gives, without remove buttons.
 - **A list of rows has a bar above it and no spacing class of its own.** The bar is a `.row-list-bar` holding the list's title (`.row-list-title`, bold) and its buttons right after it, each a `.btn.btn-sm`. `createRowList` makes the container a `.row-list`, which sets the space between the column labels and the rows, so the container gets no `flex-col` or margin class.
 - **A card's opening paragraph carries `mb-3`**, so the first control under it does not touch it.
 - **A module-owned element comes from `required()`**, as everywhere (see [DOM Access](#dom-access)); tests build the DOM with `loadModuleDOM`.
