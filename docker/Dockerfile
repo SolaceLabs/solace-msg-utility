@@ -85,7 +85,7 @@
 # Base images and the syntax frontend are pinned tag@digest (the multi-arch
 # index digest), so a re-pushed tag cannot change the build; Dependabot's
 # docker entry moves the digest.
-FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS gateway-builder
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS gateway-builder
 WORKDIR /src
 # pages/ holds the sign-in page the binary embeds (go:embed).
 COPY go-web-proxy/go.mod go-web-proxy/go.sum ./
@@ -133,7 +133,7 @@ RUN mkdir -p /staging/licenses/go /staging/licenses/gopkg.in-yaml.v3 /staging/li
 # ---- Stage 2: build the PWA bundle ------------------------------------------
 # Builds every dist/*.html variant from source so the runtime image doesn't
 # depend on whatever happens to be in the host's dist/ at `docker build` time.
-FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS pwa-builder
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS pwa-builder
 WORKDIR /pwa
 # Copy lockfile + manifest first so `npm ci` layer caches when source changes.
 COPY package.json package-lock.json ./
