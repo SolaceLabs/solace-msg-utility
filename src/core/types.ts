@@ -70,7 +70,7 @@ export interface ManagedSession {
      * — provisioning, not the broader entitlement globs.
      */
     vpns: string[];
-    /** Queues the user may forward/delete on (operate ⊇ read-only). */
+    /** Queues the user may delete from and copy into (operate ⊇ read-only). */
     operate: QGlob[];
     /** Queues the user may only view. */
     readOnly: QGlob[];
@@ -80,6 +80,11 @@ export interface ManagedSession {
      * `isModuleVisible` in `rbac.ts`.
      */
     modules: string[];
+    /**
+     * An administrator turned forwarding off for this user: Queue Browser shows
+     * no Forward button (`canForward` in `rbac.ts`). Absent: the user may forward.
+     */
+    noForwarding?: boolean;
 }
 
 /* ------------------------------------------------------------------ */

@@ -22,16 +22,19 @@ export interface AccessTest {
 /** Shown until a user is picked and the broker, VPN and queue are all filled in. */
 export const ACCESS_PROMPT = 'Pick a user and enter a broker, Message VPN and queue.';
 
-const LEVELS: Record<AccessLevel, { badge: string; label: string; text: string }> = {
+/** `noForward` is the sentence for a user whose forwarding is off, where it differs. */
+const LEVELS: Record<AccessLevel, { badge: string; label: string; text: string; noForward?: string }> = {
     operate: {
         badge: 'badge-outline-success',
         label: 'Operate',
         text: 'Browse, forward and delete messages, and copy into this queue.',
+        noForward: 'Browse and delete messages, and copy into this queue; no forward.',
     },
     'read-only': {
         badge: 'badge-outline-warning',
         label: 'Read-only',
         text: 'Browse and forward messages; no delete, no copy into this queue.',
+        noForward: 'Browse messages; no forward, no delete, no copy into this queue.',
     },
     'vpn-only': {
         badge: 'badge-outline-info',
@@ -96,7 +99,7 @@ export function createAccessTest(container: HTMLElement): AccessTest {
         const badge = document.createElement('span');
         badge.className = `badge ${cfg.badge}`;
         badge.textContent = cfg.label;
-        verdict.append(badge, ` ${cfg.text}`);
+        verdict.append(badge, ` ${(user.noForwarding && cfg.noForward) || cfg.text}`);
         const out = [verdict];
         if (row) out.push(note(`Matching row: ${row.brokers} / ${row.msgVpns} / ${row.queues}`));
         const modules = grantedModules(user.modules, choices).map(moduleLabel);

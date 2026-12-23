@@ -99,9 +99,23 @@
             <tr><td><strong>Idle limit (minutes)</strong></td><td>A session ends after this long without a request. The app sends one while its user types, clicks or scrolls, so this is time away from the page.</td><td>A whole number from 1 up to the absolute limit.</td><td>10</td></tr>
             <tr><td><strong>Absolute limit (minutes)</strong></td><td>A session ends this long after sign-in, however busy it is.</td><td>A whole number from 1 to 1440 (a day).</td><td>30</td></tr>
             <tr><td><strong>Broker connects per user per minute</strong></td><td>How many broker credential requests and messaging sockets one user may open in a minute.</td><td>A whole number from 1 to 1000.</td><td>20</td></tr>
+            <tr><td><strong>Messaging connect retries</strong></td><td>How many more times a browser tries a messaging connect to a broker that fails.</td><td>A whole number from 0 to 10.</td><td>1</td></tr>
+            <tr><td><strong>Messaging connect timeout (seconds)</strong></td><td>How long one try may take before it counts as failed.</td><td>A whole number from 1 to 60.</td><td>10</td></tr>
+            <tr><td><strong>Messaging reconnect retries</strong></td><td>How many times a browser tries to get a dropped messaging connection back. There is no "without end".</td><td>A whole number from 0 to 100.</td><td>1</td></tr>
+            <tr><td><strong>Wait between messaging reconnects (seconds)</strong></td><td>The pause between two reconnect tries.</td><td>A whole number from 1 to 60.</td><td>3</td></tr>
         </tbody>
     </table>
     <p>The gateway also caps how many messaging sockets stay open at once: 20 for one user and 1000 for the whole gateway. Both are fixed and have no setting. A socket beyond either cap is refused until one closes. The connects per minute limit above bounds how fast sockets open, and these caps bound how many stay open.</p>
+    <h4>Messaging retries and the connect limit</h4>
+    <p>The four messaging settings apply to every Provisioned session. A saved change reaches a user at their next connect; a connection that is already open keeps the values it was made with.</p>
+    <p>Every try to connect or reconnect counts against <strong>Broker connects per user per minute</strong>. The gateway therefore works out how many one connect and the reconnects after it can use in a minute, and refuses a save that asks for more than the limit allows:</p>
+    <ul>
+        <li>The tries are 1, plus the connect retries, plus the reconnect retries.</li>
+        <li>The wait limits how many of them fit into a minute: 60 divided by the wait, rounded up, plus 1.</li>
+        <li>The gateway takes the smaller of those two numbers and adds 1, for the credential request. The result must not be above the limit.</li>
+    </ul>
+    <p>For example, with 1 connect retry, 30 reconnect retries and a 3-second wait there are 32 tries, and 21 fit into a minute, so one connect can use 22. With a limit of 20 the save is refused: raise the limit to 22 or more, set fewer retries, or set a longer wait. A 5-second wait fits 13 tries, so one connect uses 14 and a limit of 20 is enough.</p>
+    <p>The limit is shared by everything one user connects in that minute, so leave room above the figure for users who open more than one connection. With all four messaging settings at their defaults, the gateway does not make this check.</p>
 
     <h3>Sign-in throttle</h3>
     <p>The throttle slows down anyone who keeps getting a password or a code wrong. After a number of failures, the gateway makes the account, and the client address, wait before it checks another attempt. The wait starts at the first back-off and doubles with each further failure, up to the longest back-off. A successful sign-in clears the account's failures, but never the client's: those fade by themselves after the time you set.</p>
@@ -204,10 +218,11 @@
     <h4>A number the page cannot read</h4>
     <p>A whole-number field that is empty, or holds anything but a whole number, stops the save before it is sent. The page says <code>&lt;setting&gt; must be a whole number.</code>, naming the setting by its key, for example <code>session.idleMinutes must be a whole number.</code></p>
     <h4>A value the gateway refuses</h4>
-    <p>The gateway checks every value as it does at start and answers with the setting and the allowed range, in this form: <code>key "session.absoluteMinutes" has invalid value "2000": must be 1 to 1440</code>. The ranges are those in the tables above. Two refusals carry a second figure:</p>
+    <p>The gateway checks every value as it does at start and answers with the setting and the allowed range, in this form: <code>key "session.absoluteMinutes" has invalid value "2000": must be 1 to 1440</code>. The ranges are those in the tables above. Three refusals carry a second figure:</p>
     <ul>
         <li>An idle limit above the absolute limit: <code>key "session.idleMinutes" has invalid value "40": must be 1 to 30 (session.absoluteMinutes is 30)</code>.</li>
         <li>A first back-off above the longest back-off: <code>key "login.backoffSeconds" has invalid value "60": must be 1 to 30 (login.maxBackoffSeconds is 30)</code>.</li>
+        <li>A connect limit too low for the messaging retries: <code>key "session.connectsPerMinute" has invalid value "20": with the retries and the wait set here, one connect and its reconnects can use 22 in a minute; raise it to 22, or set fewer retries or a longer wait</code>.</li>
     </ul>
     <p>A bad line in an address list is named by its position, counting from 0: <code>key "access.allow[0]" has invalid value "10.0.0.1": want CIDR such as 10.0.0.0/8 or 192.0.2.7/32 (...)</code>, or <code>use the IPv4 form</code> for an IPv6-mapped address.</p>
     <h4>An allow list that would lock you out</h4>

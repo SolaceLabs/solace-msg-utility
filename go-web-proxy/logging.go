@@ -138,6 +138,7 @@ func logStartup(w io.Writer, cfg config, configFile, appDir string) {
 		"access.trustedProxies", prefixStrings(cfg.access.trustedProxies),
 	}
 	if cfg.provisioned() {
+		sdk := cfg.session.sdkConnect()
 		attrs = append(attrs,
 			"usersFile", cfg.usersFile,
 			"connectionsFile", cfg.connectionsFile,
@@ -146,6 +147,10 @@ func logStartup(w io.Writer, cfg config, configFile, appDir string) {
 			"session.idle", cfg.session.idle,
 			"session.absolute", cfg.session.absolute,
 			"session.connectsPerMinute", cfg.session.connectsPerMinute(),
+			"session.connectRetries", sdk.connectRetries,
+			"session.connectTimeout", sdk.timeout,
+			"session.reconnectRetries", sdk.reconnectRetries,
+			"session.reconnectWait", sdk.wait,
 			"login.maxFailures", cfg.login.maxFailures,
 			"login.perClient", !cfg.login.perClientOff,
 			"login.clientMaxFailures", cfg.login.clientThreshold(),

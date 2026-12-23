@@ -3,8 +3,9 @@
  * the connection forms, the SEMP client, the managed profile and the queue
  * browser all use. Change a value here, never at a call site.
  *
- * `src/modules/connections/index.html` repeats `MAX_MESSAGES_PER_QUEUE` as the
- * Max Messages input's `max` attribute (HTML cannot import it);
+ * `index.html` and `index.managed.html` in `src/modules/connections/` repeat
+ * `MAX_MESSAGES_PER_QUEUE` as their Max Messages input's `max` attribute (HTML
+ * cannot import it);
  * tests/modules/connections/module.test.ts holds the two equal.
  */
 
@@ -29,19 +30,9 @@ export const SEMP_PROBE_TIMEOUT_MS = 15000;
 export const DEFAULT_CONNECT_TIMEOUT_MS = 10000;
 
 /**
- * SDK connect and reconnect settings for a provisioned (managed) session: the
- * user has no Advanced Settings form there, so these are fixed.
- */
-export const PROVISIONED_SDK_CONNECT = {
-    connectRetries: 1,
-    connectTimeout: DEFAULT_CONNECT_TIMEOUT_MS,
-    reconnectRetries: 1,
-    reconnectWait: 3000,
-} as const;
-
-/**
- * SDK connect and reconnect settings for Queue Copy's destination connection,
- * which has no Advanced Settings form either: one connect attempt, so a wrong
+ * SDK connect and reconnect settings for Queue Copy's Direct destination,
+ * which has no Advanced Settings form (a Provisioned session takes the
+ * gateway's, from the dial): one connect attempt, so a wrong
  * address is reported after one timeout.
  */
 export const DESTINATION_SDK_CONNECT = {

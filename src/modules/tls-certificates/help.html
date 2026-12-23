@@ -69,7 +69,8 @@
         <li>Press <strong>Replace certificate</strong>. The gateway checks the pair and writes nothing yet. If it refuses, a red line under the boxes says why; see Refusals below.</li>
         <li>Read the preview on the page behind the box. Look at <strong>Names</strong>: the gateway does not compare them with the address people use to reach it.</li>
         <li>A box asks the question below, with the subject, the end of validity and the fingerprint of the certificate. Press <strong>Install</strong> to go on, or <strong>Cancel</strong> to stop. The preview closes when you answer.</li>
-        <li>The toast <code>Certificate replaced. New connections use it now.</code> appears, and the card shows the certificate you installed.</li>
+        <li>The toast <code>Certificate replaced. Reload the page to use it.</code> appears, and the card shows the certificate you installed.</li>
+        <li>Reload the page. The browser opens a new connection, and its own certificate view (the icon beside the address) shows the certificate you installed.</li>
     </ol>
     <figure class="manual-figure">
         <img src="help/install.svg" width="640" height="230" alt="The confirmation box that asks whether to install the certificate, with its Cancel and Install buttons.">
@@ -92,7 +93,7 @@
     <h4>What happens to your key</h4>
     <p>The page sends the key once and keeps no copy. The gateway writes it to its key file and nowhere else: it does not echo it, log it or write it to the audit trail. The <strong>Private key (PEM)</strong> box and the <strong>Key file</strong> chooser are emptied after every attempt, whether it succeeds, is refused or is cancelled. The certificate box is emptied only after a successful replacement, so after a refusal you can fix the key and try again.</p>
     <h4>What applies at once</h4>
-    <p>Connections to the gateway made from then on present the installed certificate. Connections already open carry on with the old one until they close. The gateway keeps the certificate and the key in its files, so they are still in place after a restart. Each replacement is written to the audit trail with the subject and the end of validity.</p>
+    <p>Connections to the gateway made from then on present the installed certificate. Nobody is signed out or cut off: an answer on its way is finished, and broker connections already open carry on until they close. A browser that was already open connects again, so reload its page, or open a private window, to see the new certificate there. If a page was loading at that moment, its next reload shows it. If a proxy or load balancer in front of the gateway ends TLS, browsers see its certificate, not this one. The gateway keeps the certificate and the key in its files, so they are still in place after a restart. Each replacement is written to the audit trail with the subject and the end of validity.</p>
 
     <h3>Reading the trusted broker CAs</h3>
     <p>The <strong>Trusted broker CAs</strong> card lists the files the gateway reads when it checks a broker's certificate: every <code>.crt</code> and <code>.pem</code> file in its trust folder, by name. Under each name the card lists the certificates in the file, one to a line, as <code>subject: valid to time; SHA-256 fingerprint</code>, with the expiry mark when one applies. A file may hold several certificates.</p>

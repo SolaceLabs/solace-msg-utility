@@ -210,10 +210,14 @@ describe('mock-broker/gateway -- settings', () => {
         const strip = (s: ReturnType<typeof contractSeed>['settings']) => {
             const login = s.login as Partial<typeof s.login>;
             for (const k of ['perClient', 'clientMaxFailures', 'resetMinutes', 'passwordMinLength', 'twoFactorMinutes'] as const) delete login[k];
-            delete (s.session as Partial<typeof s.session>).connectsPerMinute;
+            const session = s.session as Partial<typeof s.session>;
+            for (const k of ['connectsPerMinute', 'connectRetries', 'connectTimeoutSeconds', 'reconnectRetries', 'reconnectWaitSeconds'] as const) delete session[k];
         };
         const defaults = {
-            session: { idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20 },
+            session: {
+                idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20,
+                connectRetries: 1, connectTimeoutSeconds: 10, reconnectRetries: 1, reconnectWaitSeconds: 3,
+            },
             login: { maxFailures: 3, perClient: true, clientMaxFailures: 10, resetMinutes: 15, passwordMinLength: 12, twoFactorMinutes: 10 },
         };
         const seed = contractSeed();

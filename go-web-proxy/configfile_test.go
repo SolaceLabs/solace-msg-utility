@@ -60,6 +60,10 @@ session:
   idleMinutes: 5
   absoluteMinutes: 60
   connectsPerMinute: 40
+  connectRetries: 2
+  connectTimeoutSeconds: 15
+  reconnectRetries: 5
+  reconnectWaitSeconds: 4
 login:
   maxFailures: 3
   perClient: false
@@ -90,7 +94,7 @@ func TestDecodeConfigFile_Valid(t *testing.T) {
 		TLS:      fileTLS{InsecureSkipVerify: true},
 		LogLevel: "debug",
 		Access:   fileAccess{Allow: []string{"10.0.0.0/8", "2001:db8::/32"}, TrustedProxies: []string{"10.0.0.1/32"}},
-		Session:  fileSession{IdleMinutes: 5, AbsoluteMinutes: 60, ConnectsPerMinute: 40},
+		Session:  fileSession{IdleMinutes: 5, AbsoluteMinutes: 60, ConnectsPerMinute: 40, ConnectRetries: 2, ConnectTimeoutSeconds: 15, ReconnectRetries: 5, ReconnectWaitSeconds: 4},
 		Login:    fileLogin{MaxFailures: 3, PerClient: false, ClientMaxFailures: 30, ResetMinutes: 45, BackoffSeconds: 10, MaxBackoffSeconds: 600, UnauthenticatedPerMinute: 20, PasswordMinLength: 16, TwoFactorMinutes: 5, TwoFactor: "admins"},
 		Modules:  fileModules{Offered: []string{"queue-copy"}, UserDefault: "none"},
 		Audit:    fileAudit{Stdout: true, Access: true, OnFailure: "refuse"},
@@ -202,6 +206,15 @@ func TestToConfig_InvalidValues(t *testing.T) {
 		{"two-factor minutes above an hour", func(fc *fileConfig) { fc.Login.TwoFactorMinutes = 61 }, "login.twoFactorMinutes", "61"},
 		{"connects below", func(fc *fileConfig) { fc.Session.ConnectsPerMinute = 0 }, "session.connectsPerMinute", "0"},
 		{"connects above", func(fc *fileConfig) { fc.Session.ConnectsPerMinute = 1001 }, "session.connectsPerMinute", "1001"},
+		{"connect retries below", func(fc *fileConfig) { fc.Session.ConnectRetries = -1 }, "session.connectRetries", "-1"},
+		{"connect retries above", func(fc *fileConfig) { fc.Session.ConnectRetries = 11 }, "session.connectRetries", "11"},
+		{"connect timeout below", func(fc *fileConfig) { fc.Session.ConnectTimeoutSeconds = 0 }, "session.connectTimeoutSeconds", "0"},
+		{"connect timeout above", func(fc *fileConfig) { fc.Session.ConnectTimeoutSeconds = 61 }, "session.connectTimeoutSeconds", "61"},
+		{"reconnect without end", func(fc *fileConfig) { fc.Session.ReconnectRetries = -1 }, "session.reconnectRetries", "-1"},
+		{"reconnect retries above", func(fc *fileConfig) { fc.Session.ReconnectRetries = 101 }, "session.reconnectRetries", "101"},
+		{"reconnect wait below", func(fc *fileConfig) { fc.Session.ReconnectWaitSeconds = 0 }, "session.reconnectWaitSeconds", "0"},
+		{"reconnect wait above", func(fc *fileConfig) { fc.Session.ReconnectWaitSeconds = 61 }, "session.reconnectWaitSeconds", "61"},
+		{"connects too few for the retries", func(fc *fileConfig) { fc.Session.ReconnectRetries = 100 }, "session.connectsPerMinute", "20"},
 		// Queue Discovery reads the broker unfiltered, so it is not in the catalog.
 		{"module outside the catalog", func(fc *fileConfig) { fc.Modules.Offered = []string{"queue-discovery"} }, "modules.offered[0]", "queue-discovery"},
 		{"module twice", func(fc *fileConfig) { fc.Modules.Offered = []string{"queue-copy", "queue-copy"} }, "modules.offered[1]", "queue-copy"},
@@ -220,6 +233,46 @@ func TestToConfig_InvalidValues(t *testing.T) {
 				t.Errorf("error %q must name key %s and value %q", msg, tc.key, tc.value)
 			}
 		})
+	}
+}
+
+// The most one connect and its reconnects can use of a minute: the dial and
+// every try, unless the waits keep some of the tries out of the minute.
+func TestSDKConnect_ConnectsInAMinute(t *testing.T) {
+	for _, c := range []struct{ connectRetries, reconnectRetries, wait, want int }{
+		{1, 1, 3, 4},     // the defaults: the dial, two tries, one reconnect
+		{0, 0, 1, 2},     // the dial and the one try
+		{0, 100, 60, 3},  // one wait fills the minute
+		{0, 100, 7, 11},  // tries at 0, 7, ... 56 seconds, and the reconnect at the drop
+		{10, 100, 1, 62}, // a try each second, and the reconnect at the drop
+		{10, 5, 1, 17},   // every try fits
+	} {
+		sdk := sdkConnect{connectRetries: c.connectRetries, timeout: time.Second, reconnectRetries: c.reconnectRetries, wait: time.Duration(c.wait) * time.Second}
+		if got := sdk.connectsInAMinute(); got != c.want {
+			t.Errorf("%+v: %d connects in a minute, want %d", c, got, c.want)
+		}
+	}
+}
+
+// Retries that would spend the user's connect window are refused, naming the
+// setting and what is needed; the exact number passes. The default retries
+// are never refused, whatever connectsPerMinute is.
+func TestToConfig_ConnectsPerMinuteHoldsOneConnectAndItsReconnects(t *testing.T) {
+	fc := defaultFileConfig()
+	fc.Session.ReconnectRetries, fc.Session.ReconnectWaitSeconds = 30, 2 // the dial and 31 of the 32 tries
+	fc.Session.ConnectsPerMinute = 31
+	_, err := fc.toConfig(secretPaths{})
+	if err == nil || !strings.Contains(err.Error(), `"session.connectsPerMinute" has invalid value "31"`) || !strings.Contains(err.Error(), "can use 32 in a minute") {
+		t.Errorf("31 connects a minute: %v", err)
+	}
+	fc.Session.ConnectsPerMinute = 32
+	if _, err := fc.toConfig(secretPaths{}); err != nil {
+		t.Errorf("32 connects a minute: %v", err)
+	}
+	fc = defaultFileConfig()
+	fc.Session.ConnectsPerMinute = 1
+	if _, err := fc.toConfig(secretPaths{}); err != nil {
+		t.Errorf("the default retries beside 1 connect a minute: %v", err)
 	}
 }
 
@@ -1131,7 +1184,7 @@ func TestFileConfig_SignInKeysDefaults(t *testing.T) {
 	if l := fc.Login; l.MaxFailures != 7 || !l.PerClient || l.ClientMaxFailures != 10 || l.ResetMinutes != 15 || l.PasswordMinLength != 12 || l.TwoFactorMinutes != 10 {
 		t.Errorf("login: %+v", l)
 	}
-	if fc.Session.ConnectsPerMinute != 20 || fc.Session.IdleMinutes != 5 {
+	if want := (fileSession{IdleMinutes: 5, AbsoluteMinutes: 30, ConnectsPerMinute: 20, ConnectRetries: 1, ConnectTimeoutSeconds: 10, ReconnectRetries: 1, ReconnectWaitSeconds: 3}); fc.Session != want {
 		t.Errorf("session: %+v", fc.Session)
 	}
 	// perClient false in a file is kept, not read as absent.
@@ -1148,6 +1201,7 @@ func TestToConfig_SignInKeysRoundTrip(t *testing.T) {
 	fc.Login.PerClient, fc.Login.ClientMaxFailures, fc.Login.ResetMinutes = false, 30, 45
 	fc.Login.PasswordMinLength, fc.Login.TwoFactorMinutes = 16, 5
 	fc.Session.ConnectsPerMinute = 40
+	fc.Session.ConnectRetries, fc.Session.ConnectTimeoutSeconds, fc.Session.ReconnectRetries, fc.Session.ReconnectWaitSeconds = 0, 15, 5, 4
 	cfg, err := fc.toConfig(secretPaths{})
 	if err != nil {
 		t.Fatal(err)
@@ -1155,7 +1209,8 @@ func TestToConfig_SignInKeysRoundTrip(t *testing.T) {
 	if !cfg.login.perClientOff || cfg.login.clientMaxFailures != 30 || cfg.login.reset != 45*time.Minute || cfg.login.passwordMinLength != 16 {
 		t.Errorf("login: %+v", cfg.login)
 	}
-	if cfg.session.ticket != 5*time.Minute || cfg.session.connects != 40 {
+	if cfg.session.ticket != 5*time.Minute || cfg.session.connects != 40 ||
+		cfg.session.sdk != (sdkConnect{connectRetries: 0, timeout: 15 * time.Second, reconnectRetries: 5, wait: 4 * time.Second}) {
 		t.Errorf("session: %+v", cfg.session)
 	}
 	if back := fileConfigFromConfig(cfg); !reflect.DeepEqual(back.Login, fc.Login) || back.Session != fc.Session {
@@ -1168,6 +1223,7 @@ func TestToConfig_SignInKeysRoundTrip(t *testing.T) {
 	for _, line := range []string{
 		"  perClient: false\n", "  clientMaxFailures: 30\n", "  resetMinutes: 45\n", "  passwordMinLength: 16\n",
 		"  twoFactorMinutes: 5\n", "  connectsPerMinute: 40\n",
+		"  connectRetries: 0\n", "  connectTimeoutSeconds: 15\n", "  reconnectRetries: 5\n", "  reconnectWaitSeconds: 4\n",
 	} {
 		if !strings.Contains(string(out), line) {
 			t.Errorf("the written file lacks %q:\n%s", line, out)
@@ -1189,13 +1245,16 @@ func TestToConfig_SignInKeysRoundTrip(t *testing.T) {
 func TestFileConfigFromConfig_NewFieldsUnsetGiveTheDefaults(t *testing.T) {
 	cfg := defaultConfig()
 	cfg.login.perClientOff, cfg.login.clientMaxFailures, cfg.login.reset, cfg.login.passwordMinLength = false, 0, 0, 0
-	cfg.session.ticket, cfg.session.connects = 0, 0
+	cfg.session.ticket, cfg.session.connects, cfg.session.sdk = 0, 0, sdkConnect{}
 	got := fileConfigFromConfig(cfg)
 	if l := got.Login; !l.PerClient || l.ClientMaxFailures != cfg.login.maxFailures || l.ResetMinutes != 15 || l.PasswordMinLength != passwordMinLen || l.TwoFactorMinutes != 10 {
 		t.Errorf("login: %+v", l)
 	}
 	if got.Session.ConnectsPerMinute != defaultConnectsPerMinute {
 		t.Errorf("session.connectsPerMinute: %d", got.Session.ConnectsPerMinute)
+	}
+	if s := got.Session; s.ConnectRetries != 1 || s.ConnectTimeoutSeconds != 10 || s.ReconnectRetries != 1 || s.ReconnectWaitSeconds != 3 {
+		t.Errorf("session connect settings: %+v", s)
 	}
 	// The accessors are what the throttle, the password rule and the sessions read.
 	if (loginLimits{}).minPassword() != passwordMinLen || (sessionLimits{}).ticketTTL() != defaultTicketTTL || (sessionLimits{}).connectsPerMinute() != defaultConnectsPerMinute {

@@ -88,6 +88,18 @@ describe('user-management access-test -- verdict', () => {
         expect(lines()).toContain('Matching row: prod / vpn-a / *');
     });
 
+    it('says no forward for a user whose forwarding is off, on an operate and on a read-only queue', () => {
+        const { pick, type, badge, lines } = setup([{ ...OPS, noForwarding: true }]);
+        pick('ops');
+        type('prod', 'vpn-a', 'orders.new');
+        expect(lines()[0]).toBe('Operate Browse and delete messages, and copy into this queue; no forward.');
+        type('prod', 'vpn-a', 'payments');
+        expect(lines()[0]).toBe('Read-only Browse messages; no forward, no delete, no copy into this queue.');
+        // Where the user reaches no queue, forwarding changes nothing.
+        type('prod', 'vpn-b', 'payments');
+        expect([badge()?.textContent, lines()[0]]).toEqual(['Queue hidden', "Queue hidden Reaches this Message VPN, but no row's queue pattern matches this queue."]);
+    });
+
     it('queue hidden: a row reaches the VPN but no queue pattern matches', () => {
         const { pick, type, badge, lines } = setup();
         pick('reader');

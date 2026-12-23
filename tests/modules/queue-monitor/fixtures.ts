@@ -13,23 +13,18 @@ export interface QueueXml {
     extra?: string;
 }
 
-/** What `show queue ... detail` reports for a busy queue. */
+/** What `show queue ... detail` reports for a busy queue: its figures and its settings. */
 export const DETAIL_FIELDS: Record<string, string> = {
     'num-messages-spooled': '1200',
     'current-spool-usage-in-bytes': '2048000',
     'high-water-mark-in-bytes': '5242880',
+    'topic-subscription-count': '2',
     'bind-count': '3',
     'ingress-config-status': 'Up',
     'egress-config-status': 'Down',
-};
-
-/** What the detail of one queue adds: the figures and settings the popup shows. */
-export const INFO_FIELDS: Record<string, string> = {
-    ...DETAIL_FIELDS,
     'quota': '5000',
     'total-delivered-unacked-msgs': '8',
     'max-bind-count': '1000',
-    'topic-subscription-count': '2',
     'access-type': 'exclusive',
     'durable': 'true',
     'owner': 'app-orders',
@@ -135,17 +130,32 @@ export function parseXml(xml: string): XMLDocument {
     return new DOMParser().parseFromString(xml, 'text/xml');
 }
 
-/** A complete row; override what a test cares about. */
+/** What `detailRows` reads from `DETAIL_FIELDS`; override what a test cares about. */
 export function makeRow(overrides: Partial<QueueRow> = {}): QueueRow {
     return {
         vpn: 'vpn-1', queue: 'orders.new',
         msgs: 1200, usage: 2048000, highWater: 5242880,
-        binds: 3, ingress: true, egress: false,
+        quotaMb: 5000, maxMsgSize: 10000000,
+        topicCount: 2, binds: 3, ingress: true, egress: false,
+        unacked: 8, access: 'exclusive', maxBinds: 1000, maxUnacked: 10000,
+        deadMessageQueue: '#DEAD_MSG_QUEUE', respectTtl: false, maxTtl: 3600, redelivery: true, maxRedelivery: 5,
+        deliveryDelay: 30, rejectOnDiscard: true,
+        owner: 'app-orders', permission: 'Consume (1100)', durable: true,
         ...overrides,
     };
 }
 
-/** What `parseQueueInfo` reads from `INFO_FIELDS` and `INFO_EXTRA`, with the rates of `RATE_FIELDS`. */
+/** The fields of a row the broker reported nothing for, apart from its names. */
+export const UNREPORTED: Omit<QueueRow, 'vpn' | 'queue'> = {
+    msgs: null, usage: null, highWater: null, quotaMb: null, maxMsgSize: null,
+    topicCount: null, binds: null, ingress: null, egress: null,
+    unacked: null, access: null, maxBinds: null, maxUnacked: null,
+    deadMessageQueue: null, respectTtl: null, maxTtl: null, redelivery: null, maxRedelivery: null,
+    deliveryDelay: null, rejectOnDiscard: null,
+    owner: null, permission: null, durable: null,
+};
+
+/** What `parseQueueInfo` reads from `DETAIL_FIELDS` and `INFO_EXTRA`, with the rates of `RATE_FIELDS`. */
 export function makeDetail(overrides: Partial<QueueDetail> = {}): QueueDetail {
     const consumers: QueueConsumer[] = [
         { name: 'client-a', state: 'Active-Consumer', connectTime: '2026-11-27 21:04:42 +08', connectSeconds: 1795784682, flowId: 19, windowSize: 255 },
@@ -153,14 +163,8 @@ export function makeDetail(overrides: Partial<QueueDetail> = {}): QueueDetail {
     ];
     return {
         ...makeRow(),
-        quotaMb: 5000, unacked: 8, maxBinds: 1000, topicCount: 2,
         consumers,
-        settings: {
-            access: 'exclusive', durable: true, owner: 'app-orders', permission: 'Consume (1100)',
-            maxMsgSize: 10000000, maxUnacked: 10000, deadMessageQueue: '#DEAD_MSG_QUEUE',
-            respectTtl: false, maxTtl: 3600, redelivery: true, maxRedelivery: 5, deliveryDelay: 30, rejectOnDiscard: true,
-            spoolAlert: { set: 25, clear: 18 }, bindAlert: { set: 80, clear: 60 },
-        },
+        spoolAlert: { set: 25, clear: 18 }, bindAlert: { set: 80, clear: 60 },
         rx: 12, tx: 7, avgRx: 10.5, avgTx: 6,
         rxBytes: 1536, txBytes: 900, avgRxBytes: 1200, avgTxBytes: 800,
         ...overrides,

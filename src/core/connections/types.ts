@@ -30,7 +30,7 @@ export interface SolaceConfig {
     clientNameId: string;
     /**
      * Managed sessions only: the gateway path of this VPN's SMF socket
-     * (`/managed/smf/{broker}/{vpn}`, from dial). When set, the SDK connects to
+     * (`/managed/smf/{broker}~{id}/{vpn}`, from dial). When set, the SDK connects to
      * it on the page's own host, and `protocol`/`port`/`urlPath` are unused.
      */
     smfPath?: string;
@@ -50,7 +50,7 @@ export interface SempConfig {
     user: string;
     /**
      * Managed sessions only: the gateway's SEMP relay for one broker
-     * (`/managed/relay/{broker}`). When set, every SEMP request goes there
+     * (`/managed/relay/{broker}~{id}`). When set, every SEMP request goes there
      * with no Authorization header: the gateway adds the broker's stored SEMP
      * account, and the session cookie authenticates the browser.
      */

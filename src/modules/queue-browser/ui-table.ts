@@ -7,7 +7,7 @@ import { required } from '../../core/dom';
 import { showPayload } from './features.js';
 import { contentFileName } from './payload.js';
 import { logger } from '../../core/logger';
-import { canOperate } from '../../core/rbac';
+import { canForward, canOperate } from '../../core/rbac';
 import type { AppState, EventBus } from '../../core/types';
 import type { PayloadMessage, StoredMessage } from './types.js';
 
@@ -15,7 +15,7 @@ const log = logger.withTag('queue-browser');
 
 // ui-table.ts - Message List & Table Logic
 // Initialized via initTable(eventBus, { appState }) to provide EventBus for
-// delete events and the managed session for read-only rows.
+// delete events and the managed session for read-only rows and forwarding.
 
 /** The vendor JSZip global, as far as the ZIP download uses it. */
 declare const JSZip: new () => {
@@ -32,6 +32,10 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
         return !!m && !canOperate(m, m.broker, s!.selectedVpn ?? '', queueName);
     }
 
+    const mayForward = () => canForward(opts.appState?.managed);
+    /** Whether the rows on show were drawn with a Forward button. */
+    let drawnWithForward = mayForward();
+
     ui.getSelectedMessageIds = function () {
         const els = ui.getElements();
         const checkedBoxes = Array.from<Element>(els.msgList.querySelectorAll('.msg-check:checked'));
@@ -44,7 +48,8 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
         const safeId = escapeHtml(msg.id);
         const safeDate = escapeHtml(msg.date);
         // Payload download buttons (content + full JSON) are omitted in the no-payload
-        // flavor — the body is never decoded. Forward/Delete are unaffected.
+        // flavor — the body is never decoded. Forward and Delete are left out by
+        // the user's access only.
         const downloadBtns = showPayload()
             ? `<button class="btn-icon btn-download-content" title="Download Content (Payload)">${icons.downloadContent}</button>
                         <button class="btn-icon btn-download-full" title="Download Full Message (JSON)">${icons.downloadFull}</button>`
@@ -58,7 +63,7 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
                 <td>
                     <div class="browser-actions">
                         ${downloadBtns}
-                        <button class="btn-icon btn-forward-row" title="Forward Message">${icons.forward}</button>
+                        ${mayForward() ? `<button class="btn-icon btn-forward-row" title="Forward Message">${icons.forward}</button>` : ''}
                         ${!isReadOnly ? `<button class="btn-icon btn-icon-danger btn-delete-row" title="Delete">${icons.delete}</button>` : ''}
                     </div>
                 </td>
@@ -94,12 +99,17 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
                 if (msg) ui.downloadMessageFull(msg);
             });
         }
-        required(tr, '.btn-forward-row').addEventListener('click', (e) => {
-            e.stopPropagation();
-            const msg = state.displayedMessages.find((m: StoredMessage) => m.id === id);
-            if (msg) ui.showForwardModal(msg);
-        });
         required(tr, '.msg-check').addEventListener('change', ui.updateCounts);
+
+        // Forward button -- only emitted by createRowHtml when the user may forward.
+        const btnForward = tr.querySelector('.btn-forward-row');
+        if (btnForward) {
+            btnForward.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const msg = state.displayedMessages.find((m: StoredMessage) => m.id === id);
+                if (msg) ui.showForwardModal(msg);
+            });
+        }
 
         // Delete button — only emitted by createRowHtml when the queue isn't READ_ONLY.
         const btnDel = tr.querySelector('.btn-delete-row');
@@ -116,6 +126,7 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
 
         // Reset Check All
         els.checkAll.checked = false;
+        drawnWithForward = mayForward();
 
         // Build all rows off-DOM in a single reflow-free pass, attach listeners
         // while the nodes are still detached, then swap the tbody contents in one
@@ -135,6 +146,19 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
         els.msgList.appendChild(fragment);
 
         ui.updateCounts();
+    };
+
+    /**
+     * The managed session was read again. The rows are drawn anew only when it
+     * changed whether the user may forward: drawing them clears the ticks. The
+     * message open in Message Details stays marked.
+     */
+    ui.applyForwardAccess = function () {
+        if (mayForward() === drawnWithForward) return;
+        const { msgList } = ui.getElements();
+        const open = msgList.querySelector('tr.selected')?.dataset.id;
+        ui.renderList();
+        msgList.querySelectorAll('tr').forEach((tr: HTMLElement) => tr.classList.toggle('selected', tr.dataset.id === open));
     };
 
     ui.addMessageRow = function (msg: StoredMessage) {
@@ -181,6 +205,7 @@ export function initTable(eventBus: EventBus, opts: { appState?: AppState } = {}
             els.btnBrowserDownloadContent.disabled = !hasSelection;
             els.btnBrowserDownloadFull.disabled = !hasSelection;
         }
+        els.btnBrowserForward.classList.toggle('hidden', !mayForward());
         els.btnBrowserForward.disabled = (checked === 0);
 
         if (isReadOnly) {

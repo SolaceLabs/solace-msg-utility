@@ -105,9 +105,12 @@ describe('mock-broker/controls/managed -- gateway events', () => {
     });
 
     it('revokes every entitlement of the signed-in user, keeping the rest of the account', () => {
+        const before = gw.store.findUser('operator')!;
+        gw.store.upsertUser({ ...before, noForwarding: true }, '');
         btn('Revoke my VPN access').click();
         const p = gw.store.profile('operator', gw.settings.current().modules)!;
         expect([p.brokers, p.operate, p.readOnly, p.modules]).toEqual([[], [], [], ['queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor']]);
+        expect(p.noForwarding).toBe(true);
         expect(gw.session()).toEqual({ user: 'operator', mustChange: false });
     });
 

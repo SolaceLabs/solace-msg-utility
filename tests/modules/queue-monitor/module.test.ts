@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { QueueMonitorModule, POLL_INTERVAL_MS, IDLE_PAUSE_MS } from '../../../src/modules/queue-monitor/module';
 import type { TargetResult } from '../../../src/modules/queue-monitor/service';
-import { COLUMNS_STORAGE_KEY } from '../../../src/modules/queue-monitor/prefs';
-import { DEFAULT_COLUMNS } from '../../../src/modules/queue-monitor/table';
+import { COLUMNS_STORAGE_KEY, FIT_STORAGE_KEY } from '../../../src/modules/queue-monitor/prefs';
+import { CHOOSABLE_COLUMNS, DEFAULT_COLUMNS, GROUPS } from '../../../src/modules/queue-monitor/table';
 import type { QueueRow } from '../../../src/modules/queue-monitor/parse';
 import { PAGE_DELAY_MS } from '../../../src/core/services/semp-discovery';
 import { INPUT_DEBOUNCE_MS } from '../../../src/core/timing';
@@ -918,17 +918,17 @@ describe('QueueMonitorModule table', () => {
         expect(msgs.classList.contains('is-invalid')).toBe(false);
     });
 
-    it('filters by a consumer flag and says when no queue passes', async () => {
+    it('filters by the status and says when no queue passes', async () => {
         const { container } = await start();
-        const ingress = el<HTMLSelectElement>(container, '[data-filter="ingress"]');
+        const statusFilter = el<HTMLSelectElement>(container, '[data-filter="status"]');
 
-        ingress.value = 'off';
-        ingress.dispatchEvent(new Event('change', { bubbles: true }));
+        statusFilter.value = 'disabled';
+        statusFilter.dispatchEvent(new Event('change', { bubbles: true }));
         expect(bodyText(container)).toBe('No queue passes the filters.');
         expect(count(container)).toBe('Showing 0 of 4 queues');
 
-        ingress.value = 'on';
-        ingress.dispatchEvent(new Event('change', { bubbles: true }));
+        statusFilter.value = 'incoming';
+        statusFilter.dispatchEvent(new Event('change', { bubbles: true }));
         expect(names(container)).toHaveLength(4);
     });
 
@@ -984,31 +984,67 @@ describe('QueueMonitorModule columns', () => {
         const { container } = await start();
         const cols = (): (string | null)[] => [...container.querySelectorAll('#qmon-cols col')].map(c => c.getAttribute('class'));
         const table = el<HTMLTableElement>(container, '#qmon-table');
-        const usual = ['qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-flag', 'qmon-col-flag'];
+        const usual = ['qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-num', 'qmon-col-wide', 'qmon-col-num', 'qmon-col-status'];
         expect(cols()).toEqual(usual);
-        expect(table.style.minWidth).toBe('55.5rem');
+        expect(table.style.minWidth).toBe('55.125rem');
 
         tickColumn(container, 'binds', false);
-        expect(cols()).toEqual(['qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-flag', 'qmon-col-flag']);
-        expect(table.style.minWidth).toBe('48.25rem');
+        expect(cols()).toEqual(['qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-num', 'qmon-col-wide', 'qmon-col-status']);
+        expect(table.style.minWidth).toBe('47.875rem');
 
         el(container, '#btn-qmon-columns-reset').click();
         expect(cols()).toEqual(usual);
-        expect(table.style.minWidth).toBe('55.5rem');
+        expect(table.style.minWidth).toBe('55.125rem');
+    });
+
+    it('squeezes the columns into the window while Fit to window is on, and scrolls sideways again when it goes off', async () => {
+        const { container } = await start();
+        const table = el<HTMLTableElement>(container, '#qmon-table');
+        const fit = el<HTMLInputElement>(container, '#qmon-fit');
+        expect(fit.checked).toBe(false);
+        expect(table.classList.contains('qmon-table-fit')).toBe(false);
+
+        check(fit, true);
+        expect(table.classList.contains('qmon-table-fit')).toBe(true);
+        expect(table.style.minWidth).toBe('');
+        expect(table.style.getPropertyValue('--qmon-full-rem')).toBe('55.125');
+        expect(localStorage.getItem(FIT_STORAGE_KEY)).toBe('true');
+
+        tickColumn(container, 'highWater', true);
+        expect(table.style.minWidth).toBe('');
+        expect(table.style.getPropertyValue('--qmon-full-rem')).toBe('62.375');
+
+        check(fit, false);
+        expect(table.classList.contains('qmon-table-fit')).toBe(false);
+        expect(table.style.minWidth).toBe('62.375rem');
+        expect(localStorage.getItem(FIT_STORAGE_KEY)).toBe('false');
+        await advance(1000);
+        expect(svc.pollTarget).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps Fit to window on in a new install', async () => {
+        const first = await start();
+        check(el<HTMLInputElement>(first.container, '#qmon-fit'), true);
+
+        first.container.remove();
+        const second = await setup();
+
+        expect(el<HTMLInputElement>(second.container, '#qmon-fit').checked).toBe(true);
+        expect(el(second.container, '#qmon-table').classList.contains('qmon-table-fit')).toBe(true);
     });
 
     it('restores the saved choice in a new install', async () => {
         const first = await start();
         tickColumn(first.container, 'binds', false);
-        tickColumn(first.container, 'ingress', false);
+        tickColumn(first.container, 'status', false);
 
         // A page holds one Queue Monitor view: the first goes before the next loads.
         first.container.remove();
         const second = await setup();
 
         expect(heads(second.container)).not.toContain('binds');
-        expect(heads(second.container)).not.toContain('ingress');
-        expect(el<HTMLInputElement>(second.container, '#qmon-pop-columns input[value="ingress"]').checked).toBe(false);
+        expect(heads(second.container)).not.toContain('status');
+        expect(el<HTMLInputElement>(second.container, '#qmon-pop-columns input[value="status"]').checked).toBe(false);
     });
 
     it('ignores a saved column id that is not a column of the table', async () => {
@@ -1020,23 +1056,54 @@ describe('QueueMonitorModule columns', () => {
         expect(container.querySelector('#qmon-pop-columns input[value="rx"]')).toBeNull();
     });
 
-    it('groups the optional columns under Spool and Consumers', async () => {
+    it('hides Highest usage until it is ticked, while its tick box is offered', async () => {
+        const { container } = await start();
+        expect(heads(container)).toEqual(['vpn', 'queue', ...DEFAULT_COLUMNS]);
+        expect(heads(container)).not.toContain('highWater');
+        expect(el<HTMLInputElement>(container, '#qmon-pop-columns input[value="highWater"]').checked).toBe(false);
+
+        tickColumn(container, 'highWater', true);
+        expect(heads(container)).toEqual(['vpn', 'queue', 'msgs', 'usage', 'highWater', 'topicCount', 'binds', 'status']);
+    });
+
+    it('offers every optional column under its group, with only the usual ones ticked', async () => {
         const { container } = await setup();
 
-        const titles = [...container.querySelectorAll('#qmon-pop-columns .qmon-pop-title')].map(p => p.textContent);
-        expect(titles).toEqual(['Spool', 'Consumers']);
+        const groups = [...container.querySelectorAll('#qmon-pop-columns .qmon-pop-group')];
+        expect(groups.map(g => g.querySelector('.qmon-pop-title')!.textContent)).toEqual([...GROUPS]);
+        const boxes = groups.map(g => [...g.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]);
+        expect(boxes.flat().map(b => b.value)).toEqual(CHOOSABLE_COLUMNS.map(c => c.id));
+        expect(boxes.flat().filter(b => b.checked).map(b => b.value)).toEqual(DEFAULT_COLUMNS);
+    });
+
+    it('shows a chosen setting from the rows already read, and filters by it', async () => {
+        table = [
+            makeRow({ vpn: 'vpn-1', queue: 'orders.new', durable: true }),
+            makeRow({ vpn: 'vpn-1', queue: 'temporary', durable: false }),
+        ];
+        const { container } = await start();
+
+        tickColumn(container, 'durable', true);
+        const cell = (queue: string): string | null => rowCells(container, 'vpn-1', queue)[heads(container).indexOf('durable')].textContent;
+        expect([cell('orders.new'), cell('temporary')]).toEqual(['Yes', 'No']);
+
+        const filter = el<HTMLSelectElement>(container, 'select[data-filter="durable"]');
+        filter.value = 'no';
+        filter.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(count(container)).toBe('Showing 1 of 2 queues');
+        expect(svc.pollTarget).toHaveBeenCalledTimes(1);
     });
 
     it('goes back to the usual columns', async () => {
         const { container } = await start();
         tickColumn(container, 'binds', false);
-        tickColumn(container, 'ingress', false);
+        tickColumn(container, 'status', false);
 
         el(container, '#btn-qmon-columns-reset').click();
 
         expect(heads(container)).toContain('binds');
-        expect(heads(container)).toContain('ingress');
-        expect(el<HTMLInputElement>(container, '#qmon-pop-columns input[value="ingress"]').checked).toBe(true);
+        expect(heads(container)).toContain('status');
+        expect(el<HTMLInputElement>(container, '#qmon-pop-columns input[value="status"]').checked).toBe(true);
         expect(el<HTMLInputElement>(container, '#qmon-pop-columns input[value="binds"]').checked).toBe(true);
         expect((JSON.parse(localStorage.getItem(COLUMNS_STORAGE_KEY) as string) as string[]).sort()).toEqual([...DEFAULT_COLUMNS].sort());
     });

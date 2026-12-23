@@ -21,6 +21,13 @@
  * small "+ URL path" button (`src/core/optional-field.ts`). Imports only from
  * `src/core/*` and its own service.
  *
+ * A saved connection can be renamed: the form's name box stays open, and while
+ * the name differs from the saved one it offers to write the new name into the
+ * user access rows that name the broker exactly, and lists the users who lose
+ * or gain access (`rename-access.ts`, over `GET /managed/users`, read once for
+ * each opened form). The save is addressed to the saved name and carries the
+ * new one as `rename`.
+ *
  * Retrieve VPNs fills the Message VPN list from the broker: the gateway reads
  * the broker's Message VPN names over SEMP with the form's SEMP details
  * (`POST /managed/connections/vpns`), and each name the list does not hold yet
@@ -47,6 +54,7 @@ import { createBrokerHosts, BROKER_HOSTS_TEXT } from '../../core/connections/bro
 import { createSegmented } from '../../core/segmented';
 import { createOptionalField } from '../../core/optional-field';
 import { createConnMgmtService, type ManagedConnRecord } from './service';
+import { renameAccess, type AccessUser } from './rename-access';
 import type { AppContext } from '../../core/types';
 
 const VPN_FIELDS = [
@@ -102,6 +110,9 @@ export const ConnectionManagementModule = {
             formView: required<HTMLElement>(container, '#conn-mgmt-form-view'),
             formTitle: required<HTMLElement>(container, '#conn-mgmt-form-title'),
             broker: required<HTMLInputElement>(container, '#conn-mgmt-broker'),
+            rename: required<HTMLElement>(container, '#conn-mgmt-rename'),
+            renameAccess: required<HTMLInputElement>(container, '#conn-mgmt-rename-access'),
+            renameAffected: required<HTMLElement>(container, '#conn-mgmt-rename-affected'),
             brokerType: required<HTMLElement>(container, '#conn-mgmt-broker-type'),
             hostname: required<HTMLInputElement>(container, '#conn-mgmt-hostname'),
             hostnameLabel: required<HTMLElement>(container, '#lbl-conn-mgmt-hostname'),
@@ -167,6 +178,9 @@ export const ConnectionManagementModule = {
         // Counts each time the form closes, so an answer that arrives after
         // that is dropped: it belongs to a form no longer on show.
         let formShown = 0;
+        // The users' access rows for the rename block: not asked for until the
+        // block first shows for the open form.
+        let access: AccessUser[] | 'unasked' | 'loading' | 'failed' = 'unasked';
 
         function showView(view: 'list' | 'form'): void {
             gate.hide();
@@ -224,13 +238,67 @@ export const ConnectionManagementModule = {
             renderList();
         }
 
+        /** The lines of the rename block that say who the new name affects. */
+        function affectedLines(from: string, to: string): string[] {
+            if (access === 'failed') return ['The affected users could not be read. You can still save.'];
+            if (typeof access === 'string') return ['Reading which users are affected...'];
+            const { loses, gains } = renameAccess(access, from, to, els.renameAccess.checked);
+            const lines: string[] = [];
+            if (loses.length) lines.push(`Lose access on new connects: ${loses.join(', ')}`);
+            if (gains.length) lines.push(`Gain access on new connects: ${gains.join(', ')}`);
+            return lines.length ? lines : ["No one's access changes."];
+        }
+
+        /** Show the rename block while the name of the edited connection differs from the saved one. */
+        function renderRename(): void {
+            const name = els.broker.value.trim();
+            const from = editing;
+            const renaming = from !== null && name !== '' && name !== from;
+            els.rename.classList.toggle('hidden', !renaming);
+            if (!renaming) return;
+            if (access === 'unasked') void loadAccess();
+            const lines = affectedLines(from, name);
+            // Written only on a change, so the live region is not read out on every key.
+            const said = [...els.renameAffected.children].map(p => p.textContent);
+            if (lines.join('\n') === said.join('\n')) return;
+            els.renameAffected.replaceChildren(...lines.map(line => {
+                const p = document.createElement('p');
+                p.className = 'm-0';
+                p.textContent = line;
+                return p;
+            }));
+        }
+
+        async function loadAccess(): Promise<void> {
+            const shown = formShown;
+            access = 'loading';
+            const res = await service.listAccess();
+            if (shown !== formShown) return; // the form was closed meanwhile
+            if (res.ok) {
+                access = res.data.users;
+            } else {
+                access = 'failed';
+                // The block says it itself; an ended session still signs out.
+                reportManagedFailure(res, eventBus, () => {});
+            }
+            renderRename();
+        }
+
+        /** Put the rename block back to how a newly opened form has it. */
+        function resetRename(): void {
+            access = 'unasked';
+            els.renameAccess.checked = true;
+            els.renameAffected.replaceChildren();
+            renderRename();
+        }
+
         function openCreate(): void {
             editing = null;
             editingRev = 0;
             storedVpns = new Set();
             els.formTitle.textContent = 'Add connection';
             els.broker.value = '';
-            els.broker.disabled = false;
+            resetRename();
             hosts.write({ host: '' });
             sempScheme.set('https');
             els.sempPort.value = '';
@@ -253,7 +321,7 @@ export const ConnectionManagementModule = {
             storedVpns = new Set(c.client.msgVpns.map(v => v.name));
             els.formTitle.textContent = `Edit connection "${c.broker}"`;
             els.broker.value = c.broker;
-            els.broker.disabled = true; // broker is the key; rename = delete + recreate
+            resetRename();
             hosts.write({ host: c.hostname, messagingHost: c.client.hostname });
             sempScheme.set(c.semp.scheme === 'http' ? 'http' : 'https');
             els.sempPort.value = c.semp.port;
@@ -280,14 +348,14 @@ export const ConnectionManagementModule = {
         }
 
         async function saveForm(): Promise<void> {
-            const broker = els.broker.value.trim();
-            if (!broker) {
+            const name = els.broker.value.trim();
+            if (!name) {
                 setError(els.formError, 'Broker name is required.');
                 return;
             }
             // Early check; the gateway refuses it too (exists) when the list is out of date.
-            if (!editing && conns.some(c => c.broker === broker)) {
-                setError(els.formError, `Connection "${broker}" already exists. Use Edit to change it.`);
+            if (name !== editing && conns.some(c => c.broker === name)) {
+                setError(els.formError, `Connection "${name}" already exists. Use Edit to change it.`);
                 return;
             }
             // An appliance names both hostnames; the gateway checks what they hold.
@@ -332,7 +400,8 @@ export const ConnectionManagementModule = {
                 // A blank password is sent blank: the gateway keeps the stored one.
                 const connection: ManagedConnRecord = {
                     rev: editingRev,
-                    broker,
+                    // A save is addressed to the name the connection has now.
+                    broker: editing ?? name,
                     hostname,
                     semp: {
                         scheme: sempScheme.value(),
@@ -350,10 +419,12 @@ export const ConnectionManagementModule = {
                         msgVpns: rows.map(r => ({ name: r.name, user: r.user, pass: r.pass })),
                     },
                 };
-                const res = await service.saveConnection(connection);
+                const res = editing !== null && name !== editing
+                    ? await service.saveConnection(connection, { to: name, updateAccess: els.renameAccess.checked })
+                    : await service.saveConnection(connection);
                 if (!res.ok) {
                     if (res.code === 'exists') {
-                        setError(els.formError, `Connection "${broker}" already exists. Use Edit to change it.`);
+                        setError(els.formError, `Connection "${name}" already exists. Use Edit to change it.`);
                         return;
                     }
                     if (await handleConflict(res, 'This connection', () => applyGate())) return;
@@ -417,6 +488,8 @@ export const ConnectionManagementModule = {
         els.btnAdd.addEventListener('click', openCreate);
         els.btnRefresh.addEventListener('click', () => applyGate());
         els.search.addEventListener('input', renderList);
+        els.broker.addEventListener('input', renderRename);
+        els.renameAccess.addEventListener('change', renderRename);
         els.btnSave.addEventListener('click', () => void saveForm());
         els.btnCancel.addEventListener('click', () => showView('list'));
         els.btnAddVpn.addEventListener('click', () => vpnList.addRow());

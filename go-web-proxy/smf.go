@@ -12,7 +12,7 @@ import (
 	"sync"
 )
 
-// The SMF gate: GET /managed/smf/{broker}/{vpn}[/tail] upgrades a signed-in,
+// The SMF gate: GET /managed/smf/{broker~id}/{vpn}[/tail] upgrades a signed-in,
 // entitled user's WebSocket and joins it to the broker's SMF port, over TLS
 // (wss) unless the connection record says ws.
 // The SDK then logs in with the credential dial handed out (dial.go). The
@@ -36,7 +36,8 @@ var smfResponseHeaders = []string{"Sec-WebSocket-Accept", "Sec-WebSocket-Protoco
 
 // smfPath is a request path the gate accepted.
 type smfPath struct {
-	broker, vpn   string
+	broker, id    string // the connection (connid.go); id is "" when the path has none
+	vpn           string
 	rawTail, tail string // escaped and decoded, "/" when there is none
 }
 
@@ -82,7 +83,12 @@ func (g *smfGate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	remove, ok := g.sockets.add(openSocket{session: as.id, user: as.user, broker: p.broker, vpn: p.vpn, cancel: cancel})
+	conn := connRef{name: p.broker, id: p.id}
+	if conn.id == "" {
+		conn.id = g.store.connID(p.broker) // the socket stays with this connection, whoever has the name later
+	}
+	conn.since = g.sessions.dialledAt(as.id, conn.id)
+	remove, ok := g.sockets.add(openSocket{session: as.id, user: as.user, conn: conn, vpn: p.vpn, cancel: cancel})
 	if !ok {
 		// A ceiling, not a window: the wait is a hint to try again once a
 		// socket has closed.
@@ -96,12 +102,13 @@ func (g *smfGate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthenticated")
 		return
 	}
-	target, ok := g.store.smfTarget(as.user, p.broker, p.vpn)
+	target, ok := g.store.smfTarget(as.user, conn, p.vpn)
 	if !ok {
 		g.logger.Warn("smf denied", "user", as.user, "broker", p.broker, "vpn", p.vpn)
 		writeError(w, http.StatusNotFound, "not_found")
 		return
 	}
+	p.broker = target.broker // its name now, for the log and the audit trail
 	if allowed, wait := g.rate.allow(as.user); !allowed {
 		g.logger.Warn("smf rate limited", "user", as.user, "broker", p.broker, "vpn", p.vpn)
 		writeRateLimited(w, wait)
@@ -252,7 +259,7 @@ func headerHasToken(h http.Header, name, token string) bool {
 	return false
 }
 
-// parseSMFPath accepts /managed/smf/{broker}/{vpn}[/tail], from the escaped
+// parseSMFPath accepts /managed/smf/{broker~id}/{vpn}[/tail], from the escaped
 // path (smfPathFor builds it). The broker and VPN are only looked up in the
 // store; the tail is forwarded, so each of its segments must pass
 // safeSegment (relay.go). A lone trailing slash is the same as none.
@@ -265,12 +272,13 @@ func parseSMFPath(escaped string) (smfPath, bool) {
 	if len(segs) < 2 {
 		return smfPath{}, false
 	}
-	broker, errB := url.PathUnescape(segs[0])
+	conn, errB := url.PathUnescape(segs[0])
 	vpn, errV := url.PathUnescape(segs[1])
-	if errB != nil || errV != nil || !validName(brokerPattern, broker) || vpn == "" {
+	broker, id, ok := parseConnSegment(conn)
+	if errB != nil || errV != nil || !ok || vpn == "" {
 		return smfPath{}, false
 	}
-	p := smfPath{broker: broker, vpn: vpn, rawTail: "/", tail: "/"}
+	p := smfPath{broker: broker, id: id, vpn: vpn, rawTail: "/", tail: "/"}
 	tail := segs[2:]
 	if len(tail) == 0 || (len(tail) == 1 && tail[0] == "") {
 		return p, true

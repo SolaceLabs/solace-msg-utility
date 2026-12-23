@@ -12,10 +12,10 @@ import (
 // already ended (removed) is never cancelled.
 func TestSocketRegistry_ClosesOnlyWhatWasRevoked(t *testing.T) {
 	allowed := map[string]bool{"alice/b1/v1": true, "bob/b1/v1": true, "bob/b2/v9": true}
-	sr := newSocketRegistry(func(user, broker, vpn string) bool { return allowed[user+"/"+broker+"/"+vpn] }, quietLogger())
+	sr := newSocketRegistry(func(user string, conn connRef, vpn string) bool { return allowed[user+"/"+conn.name+"/"+vpn] }, quietLogger())
 	cancelled := map[string]int{}
 	open := func(name, session, user, broker, vpn string) func() {
-		remove, ok := sr.add(openSocket{session: session, user: user, broker: broker, vpn: vpn, cancel: func() { cancelled[name]++ }})
+		remove, ok := sr.add(openSocket{session: session, user: user, conn: connRef{name: broker}, vpn: vpn, cancel: func() { cancelled[name]++ }})
 		if !ok {
 			t.Fatalf("%s: a socket well under the ceilings was refused", name)
 		}
@@ -55,7 +55,7 @@ func TestSockets_AfterCommitHookIsLevelTriggered(t *testing.T) {
 	st, sr := e.api.store, e.api.smf.(*smfGate).sockets
 	var closed atomic.Int32
 	list := func() {
-		sr.add(openSocket{session: "s", user: "viewer", broker: "b1", vpn: "v1", cancel: func() { closed.Add(1) }})
+		sr.add(openSocket{session: "s", user: "viewer", conn: connRef{name: "b1"}, vpn: "v1", cancel: func() { closed.Add(1) }})
 	}
 	viewer := func(rows ...permRow) userRec {
 		return userRec{Username: "viewer", ReadOnly: rows, Modules: &[]string{"queue-browser"}}
@@ -108,8 +108,8 @@ func TestSockets_OpenedWhileCommitsRunAreRefusedOrClosed(t *testing.T) {
 				default:
 				}
 				a := &attempt{}
-				remove, _ := sr.add(openSocket{session: "s", user: "viewer", broker: "b1", vpn: "v1", cancel: func() { a.closed.Store(true) }})
-				if _, ok := st.smfTarget("viewer", "b1", "v1"); !ok {
+				remove, _ := sr.add(openSocket{session: "s", user: "viewer", conn: connRef{name: "b1"}, vpn: "v1", cancel: func() { a.closed.Store(true) }})
+				if _, ok := st.smfTarget("viewer", connRef{name: "b1"}, "v1"); !ok {
 					remove()
 					a.refused = true
 				}
@@ -144,11 +144,11 @@ func TestSockets_OpenedWhileCommitsRunAreRefusedOrClosed(t *testing.T) {
 // refused socket registers nothing (so nothing of it can be cancelled or
 // counted), and closing one admits the next.
 func TestSocketRegistry_CeilingsRefuseAndRegisterNothing(t *testing.T) {
-	sr := newSocketRegistry(func(string, string, string) bool { return true }, quietLogger())
+	sr := newSocketRegistry(func(string, connRef, string) bool { return true }, quietLogger())
 	sr.perUser, sr.total = 2, 3
 	var cancelled atomic.Int32
 	add := func(user string) (func(), bool) {
-		return sr.add(openSocket{session: "s-" + user, user: user, broker: "b1", vpn: "v1", cancel: func() { cancelled.Add(1) }})
+		return sr.add(openSocket{session: "s-" + user, user: user, conn: connRef{name: "b1"}, vpn: "v1", cancel: func() { cancelled.Add(1) }})
 	}
 	count := func() int {
 		sr.mu.Lock()

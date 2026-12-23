@@ -7,7 +7,7 @@
  */
 import { escapeHtml, formatBytes } from '../../core/utils';
 import type { QueueConsumer, QueueDetail, QueueThreshold } from './parse';
-import { MAX_RENDERED_ROWS, changeMark, formatCount } from './table';
+import { MAX_RENDERED_ROWS, changeMark, formatCount, formatPercent, limitFormat, quotaPercent } from './table';
 
 /** The figures of the popup that carry a rose or fell mark. */
 export type DeltaField = 'msgs' | 'usage' | 'highWater' | 'unacked' | 'binds' | 'rx' | 'tx' | 'rxBytes' | 'txBytes';
@@ -69,17 +69,11 @@ function thresholdText(alert: QueueThreshold | null): string {
     return alert.clear === null ? `at ${alert.set}%` : `at ${alert.set}%, clears at ${alert.clear}%`;
 }
 
-/** A limit where 0 means none. */
-function limitText(value: number | null, unit: string): string {
-    if (value === null) return '-';
-    return value === 0 ? '0 (no limit)' : `${formatCount(value)}${unit}`;
-}
-
-/** The share of the quota the spool uses: its text and its meter width (0 to 100); null when either figure is unknown or the quota is nil. */
+/** The share of the quota the spool uses: its text and its meter width (0 to 100); null when it is unknown. */
 function quotaShare(detail: QueueDetail): { text: string; percent: number } | null {
-    if (detail.usage === null || detail.quotaMb === null || detail.quotaMb === 0) return null;
-    const percent = Math.min(100, (detail.usage / (detail.quotaMb * 1048576)) * 100);
-    return { text: `${percent.toFixed(percent < 10 ? 1 : 0)}% of the ${formatCount(detail.quotaMb)} MB quota`, percent };
+    const percent = quotaPercent(detail);
+    if (percent === null) return null;
+    return { text: `${formatPercent(percent)} of the ${figure(detail.quotaMb, formatCount)} MB quota`, percent };
 }
 
 interface StatOptions {
@@ -172,26 +166,25 @@ function topicsHtml(view: TopicsView): string {
 }
 
 function settingsHtml(detail: QueueDetail): string {
-    const s = detail.settings;
     const prop = (label: string, value: string): string => `<div class="qmon-prop"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
     return '<div class="qmon-detail-section"><h4>Settings</h4><dl class="qmon-props">'
-        + prop('Access type', orDash(s.access))
-        + prop('Durable', yesNo(s.durable))
-        + prop('Owner', orDash(s.owner))
-        + prop('Permission for other users', orDash(s.permission))
+        + prop('Access type', orDash(detail.access))
+        + prop('Durable', yesNo(detail.durable))
+        + prop('Owner', orDash(detail.owner))
+        + prop('Permission for other users', orDash(detail.permission))
         + prop('Quota', figure(detail.quotaMb, n => `${formatCount(n)} MB`))
-        + prop('Maximum message size', figure(s.maxMsgSize, n => `${formatCount(n)} bytes`))
+        + prop('Maximum message size', figure(detail.maxMsgSize, n => `${formatCount(n)} bytes`))
         + prop('Maximum consumers', figure(detail.maxBinds, formatCount))
-        + prop('Maximum unacknowledged per consumer', figure(s.maxUnacked, formatCount))
-        + prop('Dead message queue', s.deadMessageQueue ?? 'None')
-        + prop('Respect TTL', yesNo(s.respectTtl))
-        + prop('Maximum TTL', limitText(s.maxTtl, ' s'))
-        + prop('Redelivery', yesNo(s.redelivery))
-        + prop('Maximum redeliveries', limitText(s.maxRedelivery, ''))
-        + prop('Delivery delay', figure(s.deliveryDelay, n => `${formatCount(n)} s`))
-        + prop('Reject to sender on discard', yesNo(s.rejectOnDiscard))
-        + prop('Spool usage alert', thresholdText(s.spoolAlert))
-        + prop('Consumer count alert', thresholdText(s.bindAlert))
+        + prop('Maximum unacknowledged per consumer', figure(detail.maxUnacked, formatCount))
+        + prop('Dead message queue', detail.deadMessageQueue ?? 'None')
+        + prop('Respect TTL', yesNo(detail.respectTtl))
+        + prop('Maximum TTL', figure(detail.maxTtl, limitFormat(' s')))
+        + prop('Redelivery', yesNo(detail.redelivery))
+        + prop('Maximum redeliveries', figure(detail.maxRedelivery, limitFormat('')))
+        + prop('Delivery delay', figure(detail.deliveryDelay, n => `${formatCount(n)} s`))
+        + prop('Reject to sender on discard', yesNo(detail.rejectOnDiscard))
+        + prop('Spool usage alert', thresholdText(detail.spoolAlert))
+        + prop('Consumer count alert', thresholdText(detail.bindAlert))
         + '</dl></div>';
 }
 

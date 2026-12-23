@@ -23,7 +23,10 @@ const SETTINGS = {
     tls: { insecureSkipVerify: false, standardRoots: true },
     logLevel: 'warn',
     access: { allow: ['10.0.0.0/8', '192.0.2.0/24'], trustedProxies: [] },
-    session: { idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20 },
+    session: {
+        idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20,
+        connectRetries: 1, connectTimeoutSeconds: 10, reconnectRetries: 1, reconnectWaitSeconds: 3,
+    },
     login: {
         maxFailures: 5, perClient: true, clientMaxFailures: 10, resetMinutes: 15, backoffSeconds: 30, maxBackoffSeconds: 900,
         unauthenticatedPerMinute: 60, passwordMinLength: 12, twoFactor: 'optional', twoFactorMinutes: 10,
@@ -340,7 +343,7 @@ describe('gateway-settings — save', () => {
             logLevel: 'debug',
             tls: { insecureSkipVerify: true, standardRoots: true },
             access: { allow: ['10.0.0.0/8', '192.0.2.7/32'], trustedProxies: [] },
-            session: { idleMinutes: 5, absoluteMinutes: 30, connectsPerMinute: 8 },
+            session: { ...SETTINGS.session, idleMinutes: 5, connectsPerMinute: 8 },
             login: {
                 ...SETTINGS.login, perClient: false, maxFailures: 3, clientMaxFailures: 25, resetMinutes: 60,
                 passwordMinLength: 16, twoFactorMinutes: 5,
@@ -385,6 +388,36 @@ describe('gateway-settings — save', () => {
         await vi.waitFor(() => expect(hidden(container, '#gw-set-disk')).toBe(false));
         expect(el<HTMLButtonElement>(container, '#btn-gw-set-save').disabled).toBe(true);
         expect(errorText(container)).toMatch(/^config\.yaml was edited on the gateway host/);
+    });
+});
+
+describe('gateway-settings -- messaging connect and reconnect', () => {
+    const IDS = ['connectRetries', 'connectTimeoutSeconds', 'reconnectRetries', 'reconnectWaitSeconds'].map(k => `session-${k}`);
+
+    it('shows the four values from the gateway, and sends the changed ones as numbers', async () => {
+        const { container } = await setup();
+        expect(IDS.map(id => value(container, id))).toEqual(['1', '10', '1', '3']);
+        IDS.forEach((id, i) => { el<HTMLInputElement>(container, `#gw-set-${id}`).value = ['2', '20', '30', '5'][i]; });
+        svcMock.save.mockResolvedValue({ ok: true, data: { rev: 'rev-2' } });
+        clickSave(container);
+
+        await vi.waitFor(() => expect(svcMock.save).toHaveBeenCalled());
+        expect(svcMock.save.mock.calls[0][0].session).toEqual({
+            ...SETTINGS.session, connectRetries: 2, connectTimeoutSeconds: 20, reconnectRetries: 30, reconnectWaitSeconds: 5,
+        });
+    });
+
+    it("shows the gateway's refusal of retries that do not fit the connect limit, and keeps the edit", async () => {
+        const { container } = await setup();
+        const reason = 'key "session.connectsPerMinute" has invalid value "20": with the retries and the wait set here, '
+            + 'one connect and its reconnects can use 22 in a minute; raise it to 22, or set fewer retries or a longer wait';
+        svcMock.save.mockResolvedValue({ ok: false, status: 422, code: 'invalid', field: 'settings', reason });
+        el<HTMLInputElement>(container, '#gw-set-session-reconnectRetries').value = '30';
+        clickSave(container);
+
+        await vi.waitFor(() => expect(errorText(container)).toContain(reason));
+        expect(value(container, 'session-reconnectRetries')).toBe('30');
+        expect(el<HTMLButtonElement>(container, '#btn-gw-set-save').disabled).toBe(false);
     });
 });
 

@@ -2,7 +2,7 @@
     <rect x="0" y="0" width="760" height="700" fill="#f8fafc" rx="8"/>
     <rect x="20" y="16" width="720" height="58" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
     <text x="38" y="40" font-size="11.5" fill="#64748b">The gateway's own certificate, and the CA certificates it trusts for brokers.</text>
-    <text x="38" y="58" font-size="11.5" fill="#64748b">A change applies at once: new connections use it, open ones carry on.</text>
+    <text x="38" y="58" font-size="11.5" fill="#64748b">A change applies at once: new connections use it, open broker connections carry on.</text>
     <rect x="650" y="33" width="72" height="26" fill="#ffffff" rx="5" stroke="#cbd5e1"/>
     <text x="686" y="50" font-weight="700" text-anchor="middle">Reload</text>
     <circle cx="626" cy="45" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>

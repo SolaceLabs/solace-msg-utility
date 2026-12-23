@@ -8,7 +8,7 @@
  * would make that patch a silent no-op and disable RBAC enforcement with no
  * error anywhere. Keep it an object literal.
  *
- * A URL on the gateway's SMF socket path (`/managed/smf/{broker}/{vpn}`) goes
+ * A URL on the gateway's SMF socket path (`/managed/smf/{broker~id}/{vpn}`) goes
  * through the socket gate the managed demo's boot sets (`setSocketGate`): the
  * fake gateway checks the session, the entitlement and the login, and closes
  * the session on revocation. demo.html sets none, so such a URL is just an
@@ -36,16 +36,16 @@ export interface MockSession {
     [key: string]: any;
 }
 
-/** What the SDK logs in with on a gateway socket. */
+/** What the SDK logs in with on a gateway socket; `broker` is the path's segment. */
 export interface SocketLogin { broker: string; vpn: string; vpnName: string; user: string; pass: string }
 
 /**
  * The gateway's socket check: admitted (with a release for when the session
- * ends) or refused with the reason the SDK reports. `close` drops the session
- * when the gateway revokes the socket.
+ * ends, and the demo broker the socket reaches) or refused with the reason the
+ * SDK reports. `close` drops the session when the gateway revokes the socket.
  */
 export type SocketGate = (login: SocketLogin, close: () => void) =>
-    { ok: true; release: () => void } | { ok: false; reason: string };
+    { ok: true; broker: string; release: () => void } | { ok: false; reason: string };
 
 let socketGate: SocketGate | null = null;
 
@@ -93,7 +93,7 @@ export function createSession(props: any, hooks: SessionHooks = {}): MockSession
             fail(r.reason);
             return true;
         }
-        broker = target[0];
+        broker = r.broker;
         release = r.release;
         up = true;
         emitter.emit(SessionEventCode.UP_NOTICE);

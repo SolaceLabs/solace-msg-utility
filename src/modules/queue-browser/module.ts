@@ -231,6 +231,9 @@ export const QueueBrowserModule = {
             } else if (key === 'selectedVpn') {
                 // VPN may change while still connected (e.g. after a reconnect to a different VPN).
                 els.hdrVpnName.textContent = (value as string) || '';
+            } else if (key === 'managed') {
+                // A sign-in, a sign-out or a Refresh of the account.
+                ui.applyForwardAccess();
             }
         });
 

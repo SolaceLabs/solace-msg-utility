@@ -847,7 +847,7 @@ async function runChecks(admin) {
     const user = createCookieJar();
     const { vpn, queue } = broker;
     const vpnPath = enc(vpn);
-    const smfPath = `/managed/smf/${BROKER}/${vpn}`;
+    let brokerId = '';
     let dial = null;
     let bridge = null;
     let smf = null;
@@ -871,6 +871,8 @@ async function runChecks(admin) {
             const { brokers } = JSON.parse(me.body);
             expect(brokers?.length === 1 && brokers[0].broker === BROKER && brokers[0].msgVpns?.map((v) => v.name).join() === vpn,
                 `brokers: ${JSON.stringify(brokers)}`);
+            brokerId = brokers[0].id;
+            expect(/^[0-9a-f]{16}$/.test(brokerId ?? ''), `the broker's id: ${brokerId}`);
             // The host and client username are looked for as whole values, and
             // not where they equal a name /me rightly carries.
             const named = [BROKER, OTHER, USER, vpn];
@@ -885,7 +887,7 @@ async function runChecks(admin) {
         });
 
         await check(3, `a relayed SEMP v2 GET returns queue ${queue}, and a forged Authorization header is not used`, async () => {
-            const r = await request('GET', `/managed/relay/${BROKER}/SEMP/v2/monitor/msgVpns/${vpnPath}/queues/${enc(queue)}`, {
+            const r = await request('GET', `/managed/relay/${BROKER}~${brokerId}/SEMP/v2/monitor/msgVpns/${vpnPath}/queues/${enc(queue)}`, {
                 jar: user,
                 headers: { Accept: 'application/json', Authorization: `Basic ${Buffer.from('admin:forged-password').toString('base64')}` },
             });
@@ -907,17 +909,19 @@ async function runChecks(admin) {
             expect(patch.status === 403 && errorCode(patch) === 'read_only', `PATCH: want 403 read_only, got ${patch.status} ${patch.body}`);
         });
 
-        await check(5, 'dial returns the SMF path and the VPN credential, not cacheable', async () => {
-            const d = await request('POST', '/managed/dial', { jar: user, json: { broker: BROKER, vpn } });
+        await check(5, 'dial returns the SMF path, the VPN credential and the SDK settings, not cacheable', async () => {
+            const d = await request('POST', '/managed/dial', { jar: user, json: { broker: BROKER, id: brokerId, vpn } });
             expect(d.status === 200, `want 200, got ${d.status} ${d.body}`);
             expect(/no-store/.test(d.headers['cache-control'] ?? ''), `Cache-Control: ${d.headers['cache-control'] ?? '(absent)'}`);
             dial = JSON.parse(d.body);
             const right = dial.pass === brokerSecrets.clientPassword;
+            const smfPath = `/managed/smf/${BROKER}~${brokerId}/${vpn}`;
+            expect(dial.sdk?.connectTimeoutMs > 0, `sdk: ${JSON.stringify(dial.sdk)}`);
             expect(decodeURIComponent(dial.smfPath ?? '') === smfPath && dial.vpn === vpn && dial.user === broker.clientUser && right,
                 `answer ${JSON.stringify({ ...dial, pass: right ? '(right)' : '(wrong)' })}`);
         });
 
-        await check(6, `a real SMF login through ${smfPath} binds a queue browser to ${queue}`, async () => {
+        await check(6, `a real SMF login through the dialled path binds a queue browser to ${queue}`, async () => {
             expect(dial, 'no dial answer (check 5)');
             bridge = await startBridge({ cookie: user.header() });
             solace = loadSolace();
@@ -1901,7 +1905,6 @@ async function bindInQueueBrowser(page, queue) {
  */
 async function runBrowserChecks(admin) {
     const { vpn, queue } = broker;
-    const smfPath = `/managed/smf/${BROKER}/${vpn}`;
     const seen = newSeen();
     let browser = null;
     let user = null;
@@ -1984,10 +1987,13 @@ async function runBrowserChecks(admin) {
             expect(back === 'connections,queue-browser,queue-copy,queue-subscription-explorer,queue-monitor,about', `after all and Refresh the sidebar shows ${back}`);
         });
 
-        await bcheck('B4', `Connect opens the browser's own WebSocket to ${smfPath}, and the page shows no broker address`, async () => {
+        await bcheck('B4', `Connect opens the browser's own WebSocket to ${BROKER} and ${vpn}, and the page shows no broker address`, async () => {
             expect(page, 'no signed-in page (B1)');
             const opened = page.waitForEvent('websocket', {
-                timeout: 30_000, predicate: (ws) => decodeURIComponent(new URL(ws.url()).pathname) === smfPath,
+                timeout: 30_000, predicate: (ws) => {
+                    const at = decodeURIComponent(new URL(ws.url()).pathname);
+                    return at.startsWith(`/managed/smf/${BROKER}~`) && at.endsWith(`/${vpn}`);
+                },
             });
             opened.catch(() => {});
             await page.click('#btn-managed-connect');

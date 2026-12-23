@@ -79,6 +79,7 @@ import { destinationRefusal } from '../../../src/modules/queue-copy/ui-modal';
 import { createInitialState } from '../../../src/modules/queue-copy/state';
 import { DEST_TARGET_LOCKED_TITLE } from '../../../src/modules/queue-copy/ui';
 import { completeContext } from '../../helpers/appContext';
+import { dialAnswer } from '../../helpers/dialAnswer';
 import { logger } from '../../../src/core/logger';
 import { managedErrorMessage } from '../../../src/core/services/managed-api';
 
@@ -88,8 +89,8 @@ const PROFILE: any = {
     operate: [{ brokers: '*', msgVpns: '*', queues: 'ops.*' }],
     readOnly: [],
     brokers: [
-        { broker: 'b1', msgVpns: [{ name: 'v1' }, { name: 'v2' }] },
-        { broker: 'b2', msgVpns: [{ name: 'w1' }] },
+        { broker: 'b1', id: 'id-b1', msgVpns: [{ name: 'v1' }, { name: 'v2' }] },
+        { broker: 'b2', id: 'id-b2', msgVpns: [{ name: 'w1' }] },
     ],
 };
 
@@ -118,9 +119,7 @@ beforeEach(() => {
     destSolDisconnect.mockClear();
     pickQueueMock.mockClear();
     dialMock.mockReset();
-    dialMock.mockImplementation(async (broker: string, vpn: string) => ({
-        ok: true, data: { smfPath: `/managed/smf/${broker}/${vpn}`, vpn, user: `u-${vpn}`, pass: `pw-${vpn}` },
-    }));
+    dialMock.mockImplementation(async (broker: string, _id: string, vpn: string) => dialAnswer(broker, vpn));
     runCopyJobMock.mockReset();
     captured.state = null;
 });
@@ -361,7 +360,7 @@ describe('queue-copy -- provisioned destination: connecting through the profile'
         // SMF: the dialled credential goes straight to the SDK, with a profile-composed clientName.
         const [cfg, host, pass, clientName] = destSolConnect.mock.calls[0];
         expect(dialMock).toHaveBeenCalledTimes(1);
-        expect(dialMock).toHaveBeenCalledWith('b2', 'w1');
+        expect(dialMock).toHaveBeenCalledWith('b2', 'id-b2', 'w1');
         expect(host).toBe('b2');
         expect(cfg).toMatchObject({ vpn: 'w1', user: 'u-w1', smfPath: '/managed/smf/b2/w1' });
         expect(pass).toBe('pw-w1');
@@ -406,7 +405,7 @@ describe('queue-copy -- provisioned destination: connecting through the profile'
         sessionUp('v2');
         await installed(el);
 
-        expect(dialMock).toHaveBeenCalledWith('b1', 'v2');
+        expect(dialMock).toHaveBeenCalledWith('b1', 'id-b1', 'v2');
         expect(destSempConnect).not.toHaveBeenCalled();
         expect(cardStatus(el)).toBe('Broker "b1", VPN "v2"');
     });
@@ -607,7 +606,7 @@ describe('queue-copy -- provisioned destination: a connect that fails', () => {
         destSempDisconnect.mockClear();
 
         ctx.managedProfile.setProfile({
-            ...PROFILE, brokers: [{ broker: 'b1', msgVpns: [{ name: 'v2' }] }, PROFILE.brokers[1]],
+            ...PROFILE, brokers: [{ broker: 'b1', id: 'id-b1', msgVpns: [{ name: 'v2' }] }, PROFILE.brokers[1]],
         } as any);
         eventBus.emit('rbac:changed');
 
@@ -840,7 +839,7 @@ describe('queue-copy -- provisioned destination: a connect cancelled or overtake
 });
 
 describe('queue-copy -- provisioned destination: a connect in flight', () => {
-    const DIALLED_V1 = { ok: true, data: { smfPath: '/managed/smf/b1/v1', vpn: 'v1', user: 'u-v1', pass: 'pw-v1' } };
+    const DIALLED_V1 = dialAnswer('b1', 'v1');
 
     /** Broker b1, VPN v1 chosen and the card's Connect clicked, with a dial the test answers by hand. */
     async function dialling() {
@@ -849,7 +848,7 @@ describe('queue-copy -- provisioned destination: a connect in flight', () => {
         let answer: (v: any) => void = () => {};
         dialMock.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
         connectBtn(h.el).click();
-        await vi.waitFor(() => expect(dialMock).toHaveBeenCalledWith('b1', 'v1'));
+        await vi.waitFor(() => expect(dialMock).toHaveBeenCalledWith('b1', 'id-b1', 'v1'));
         return { ...h, answerDial: (v: any) => answer(v) };
     }
 
@@ -943,7 +942,7 @@ describe('queue-copy -- provisioned destination: a connect in flight', () => {
     it('the VPN withdrawn during the dial: the connect is cancelled, the late session is closed and nothing can start', async () => {
         const { ctx, el, answerDial } = await dialling();
         ctx.managedProfile.setProfile({
-            ...PROFILE, brokers: [{ broker: 'b1', msgVpns: [{ name: 'v2' }] }, PROFILE.brokers[1]],
+            ...PROFILE, brokers: [{ broker: 'b1', id: 'id-b1', msgVpns: [{ name: 'v2' }] }, PROFILE.brokers[1]],
         } as any);
         eventBus.emit('rbac:changed');
         // The refresh tears the destination down at once, the connect in flight included.
@@ -971,7 +970,7 @@ describe('queue-copy -- provisioned destination: a connect in flight', () => {
         expect(el<HTMLButtonElement>('#copy-btn-start').disabled).toBe(false);
 
         ctx.managedProfile.setProfile({
-            ...PROFILE, brokers: [{ broker: 'b1', msgVpns: [{ name: 'v2' }] }, PROFILE.brokers[1]],
+            ...PROFILE, brokers: [{ broker: 'b1', id: 'id-b1', msgVpns: [{ name: 'v2' }] }, PROFILE.brokers[1]],
         } as any);
         eventBus.emit('rbac:changed');
 
@@ -1224,7 +1223,7 @@ describe('queue-copy -- provisioned destination: rbac:changed lifecycle', () => 
 
         // v1 is revoked after the run finished: the destination connections go.
         ctx.managedProfile.setProfile({
-            ...PROFILE, brokers: [{ broker: 'b1', msgVpns: [] }, PROFILE.brokers[1]],
+            ...PROFILE, brokers: [{ broker: 'b1', id: 'id-b1', msgVpns: [] }, PROFILE.brokers[1]],
         } as any);
         eventBus.emit('rbac:changed');
 

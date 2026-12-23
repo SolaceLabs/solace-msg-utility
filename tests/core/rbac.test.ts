@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { matchGlob, isModuleVisible, isVpnVisible, isQueueVisible, canOperate, explainAccess } from '../../src/core/rbac';
+import { matchGlob, isModuleVisible, isVpnVisible, isQueueVisible, canForward, canOperate, explainAccess } from '../../src/core/rbac';
 import type { ManagedSession, QGlob } from '../../src/core/types';
 import { REPO_ROOT } from '../helpers/sources';
 
@@ -149,6 +149,15 @@ describe('core/rbac — isQueueVisible', () => {
         expect(isQueueVisible(s, 'b1', 'v2', 'q1')).toBe(false); // vpn mismatch
         expect(isQueueVisible(s, 'b2', 'v1', 'q1')).toBe(false); // broker mismatch
         expect(isQueueVisible(s, 'b1', 'v1', 'q2')).toBe(false); // queue mismatch
+    });
+});
+
+describe('core/rbac -- canForward', () => {
+    it('follows the user\'s own switch: forwarding is allowed without a session, and until it is turned off', () => {
+        expect([canForward(null), canForward(undefined), canForward(session()), canForward(session({ noForwarding: false }))])
+            .toEqual([true, true, true, true]);
+        // Off is off for an administrator too, whatever the rows grant.
+        expect(canForward(session({ noForwarding: true, admin: true, operate: [ALL] }))).toBe(false);
     });
 });
 

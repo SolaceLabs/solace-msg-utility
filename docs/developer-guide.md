@@ -235,7 +235,7 @@ src/
     constants.ts       # App-wide constants
     admin-conflict.ts  # handleConflict: the shared "changed by someone else" answer of the admin editors
     rbac.ts            # Stateless RBAC matchers -- matchGlob, isModuleVisible, isVpnVisible, isQueueVisible, canOperate,
-                       # explainAccess (which level a row set grants, and the row)
+                       # canForward, explainAccess (which level a row set grants, and the row)
     managed-semp-filter.ts # filterSempFetch -- scopes SEMP discovery to entitled VPNs/queues (Provisioned)
     services/                  # Pure broker-side factories -- no AppContext, no UI.
       solace-client.ts         # createServiceSolace(hooks) -> Solace session lifecycle
@@ -295,6 +295,8 @@ src/
                        # the connections form's UI updates.
       module.managed.ts # Provisioned entry (the managed variant): tab bar + installDirect + panel
       managed-panel.ts # The Provisioned tab -- gateway session restore, provisioned dropdowns, browser guardrails
+      session-fields.ts # Max Messages per Queue and Client Name Identifier: rules and input wiring, both forms
+      managed-settings.ts # The Provisioned tab's Session Settings dialog and its localStorage block
       vpn-switch.ts    # The VPN switch both modes share (connection:check-connection)
       config.js        # localStorage persistence (values obfuscated at rest)
       ui.js            # Element caching, auth mode, visual feedback
@@ -329,8 +331,8 @@ src/
       service.ts       # listVpns, pollTarget (the table), readQueue, readTopics (one queue): show queue detail, rates, subscriptions through fetchSempV1Pages
       poller.ts        # createPoller(): one poll at a time, interval from the end of a poll, idle pause
       parse.ts         # Reply parsers: detailRows (table rows), parseQueueInfo, parseQueueRates (one queue)
-      table.ts         # Columns, sort, number filters, rose/fell marks, table markup
-      prefs.ts         # The chosen columns in localStorage
+      table.ts         # Columns, sort, column filters, rose/fell marks, table markup
+      prefs.ts         # The chosen columns and Fit to window in localStorage
       help.html        # The module's chapter of the manual
     queue-discovery/   # On disk but in no variant manifest, so no bundle ships it and the kernel never installs it
     admin-login/           # /solAdmin entry point -- restores the gateway session, opens no broker connection
@@ -877,6 +879,8 @@ Three rules:
 | `access.allow`, `access.trustedProxies` | `[]` | none | At once, in every mode |
 | `session.idleMinutes`, `session.absoluteMinutes` | `10`, `30` | none | At once. Provisioned mode only |
 | `session.connectsPerMinute` | `20` (`1` to `1000`) | none | At once. Provisioned mode only |
+| `session.connectRetries`, `session.reconnectRetries` | `1` (`0` to `10`), `1` (`0` to `100`) | none | At the next connect. Provisioned mode only |
+| `session.connectTimeoutSeconds`, `session.reconnectWaitSeconds` | `10`, `3` (`1` to `60`) | none | At the next connect. Provisioned mode only |
 | `login.maxFailures`, `login.backoffSeconds`, `login.maxBackoffSeconds`, `login.unauthenticatedPerMinute` | `5`, `30`, `900`, `60` | none | At once. Provisioned mode only. `maxFailures` is the per-account limit |
 | `login.perClient` | `true` | none | At once. Provisioned mode only. `false` counts failures per account only |
 | `login.clientMaxFailures` | `10` (`1` to `1000`) | none | At once. Provisioned mode only. The per-client limit |
@@ -1057,7 +1061,7 @@ Two-factor sign-in is the pattern to copy (design: [architecture.md -> Two-facto
 
 The gateway's certificate and trusted CAs are live ([architecture.md -> Live TLS and restart](architecture.md#live-tls-and-restart); operator view: [provisioned-mode.md -> Certificates from the console](provisioned-mode.md#certificates-from-the-console)). When you extend them:
 
-- **Take the current value from a holder, never from `config`.** A new outbound TLS user takes `trustHolder.get()` when it connects, or uses `newUpstreamTransport(trust)`; a new listener takes `certHolder.getCertificate`. A value copied at start would miss the next console change.
+- **Take the current value from a holder, never from `config`.** A new outbound TLS user takes `trustHolder.get()` when it connects, or uses `newUpstreamTransport(trust)`; a new listener takes `certHolder.serverTLS`, with `connContext` and `closeOutdated` on its server. A value copied at start would miss the next console change.
 - **A new write goes through `tlsManager`.**
   1. Verify before the lock and before the read-only test. A refusal is `*tlsInvalidError{Field, Reason}`, `422 invalid`, and must hold no key text.
   2. Take the manager's mutex.

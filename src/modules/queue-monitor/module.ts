@@ -16,13 +16,13 @@
 
 import { ALL_VPNS, createService, pollTargets } from './service';
 import { createPoller, type PollerState } from './poller';
-import { createColumnPrefs } from './prefs';
+import { createTablePrefs } from './prefs';
 import { createQueueDetail } from './detail';
 import { rowKey, type QueueRow } from './parse';
 import {
-    COLUMNS, CHOOSABLE_COLUMNS, DEFAULT_COLUMNS, DEFAULT_SORT,
-    bodyHtml, colsHtml, diffRows, filterRows, headHtml, nextSort, numberFilter, sortRows, tableMinWidthRem, visibleColumns,
-    type ColumnKind, type RowDeltas, type SortState,
+    COLUMNS, CHOOSABLE_COLUMNS, DEFAULT_COLUMNS, DEFAULT_SORT, GROUPS,
+    bodyHtml, colsHtml, columnsWidthRem, diffRows, filterRows, headHtml, nextSort, numberFilter, sortRows, visibleColumns,
+    type ColumnId, type ColumnKind, type RowDeltas, type SortState,
 } from './table';
 import { required, setError } from '../../core/dom';
 import { createGate } from '../../core/components/module-gate';
@@ -43,8 +43,6 @@ export const POLL_INTERVAL_MS = 30_000;
 /** With no input for this long, the next due poll pauses instead. */
 export const IDLE_PAUSE_MS = 5 * 60_000;
 
-const GROUPS = ['Spool', 'Consumers'] as const;
-
 const KIND_OF = new Map<string, ColumnKind>(COLUMNS.map(c => [c.id, c.kind]));
 
 function formatCount(value: number): string {
@@ -57,9 +55,9 @@ function columnsPopHtml(): string {
         const boxes = CHOOSABLE_COLUMNS.filter(c => c.group === group).map(c =>
             `<label class="qmon-check"><input type="checkbox" value="${c.id}"> ${escapeHtml(c.label)}</label>`,
         ).join('');
-        return `<p class="qmon-pop-title">${group}</p>${boxes}`;
+        return `<div class="qmon-pop-group"><p class="qmon-pop-title">${group}</p>${boxes}</div>`;
     }).join('');
-    return `${groups}<hr><button id="btn-qmon-columns-reset" type="button" class="btn btn-secondary btn-compact">Back to the usual columns</button>`;
+    return `<div class="qmon-pop-groups">${groups}</div><hr><button id="btn-qmon-columns-reset" type="button" class="btn btn-secondary btn-compact">Back to the usual columns</button>`;
 }
 
 export const QueueMonitorModule = {
@@ -87,6 +85,7 @@ export const QueueMonitorModule = {
         const btnRefresh = required<HTMLButtonElement>(container, '#btn-qmon-refresh');
         const elStatus = required<HTMLElement>(container, '#qmon-status');
         const elCount = required<HTMLElement>(container, '#qmon-count');
+        const inFit = required<HTMLInputElement>(container, '#qmon-fit');
         const btnColumns = required<HTMLButtonElement>(container, '#btn-qmon-columns');
         const popColumns = required<HTMLElement>(container, '#qmon-pop-columns');
         const btnVpns = required<HTMLButtonElement>(container, '#btn-qmon-vpns');
@@ -102,7 +101,7 @@ export const QueueMonitorModule = {
         popColumns.innerHTML = columnsPopHtml();
         const btnColumnsReset = required<HTMLButtonElement>(popColumns, '#btn-qmon-columns-reset');
 
-        const prefs = createColumnPrefs({ known: CHOOSABLE_COLUMNS.map(c => c.id), defaults: DEFAULT_COLUMNS });
+        const prefs = createTablePrefs({ known: CHOOSABLE_COLUMNS.map(c => c.id), defaults: DEFAULT_COLUMNS });
 
         // What the module shows and what it sends to the broker. Everything
         // the broker answered is forgotten on disconnect.
@@ -116,6 +115,8 @@ export const QueueMonitorModule = {
         let restartTimer: ReturnType<typeof setTimeout> | undefined;
 
         let chosen = prefs.load();
+        // Fit to window: the columns are squeezed into the frame instead of scrolling sideways.
+        let fit = prefs.loadFit();
         let sort: SortState = DEFAULT_SORT;
         const filters: Record<string, string> = {};
         let nameFilter = '';
@@ -178,12 +179,20 @@ export const QueueMonitorModule = {
             });
         }
 
-        // Rendered when the columns change, not on every poll, so a filter box keeps its focus. The column
-        // widths and the table's least width follow the columns shown.
+        // The table's least width follows the columns shown, so a narrower frame scrolls sideways. With Fit to
+        // window on there is none: the stylesheet shares out what VPN and Queue leave of the frame.
+        function applyWidths(): void {
+            const full = columnsWidthRem(visibleColumns(chosen));
+            table.classList.toggle('qmon-table-fit', fit);
+            table.style.minWidth = fit ? '' : `${full}rem`;
+            table.style.setProperty('--qmon-full-rem', String(full));
+        }
+
+        // Rendered when the columns change, not on every poll, so a filter box keeps its focus.
         function renderHead(): void {
             const columns = visibleColumns(chosen);
             elCols.innerHTML = colsHtml(columns);
-            table.style.minWidth = `${tableMinWidthRem(columns)}rem`;
+            applyWidths();
             thead.innerHTML = headHtml(columns, filters);
             markSort();
         }
@@ -207,7 +216,7 @@ export const QueueMonitorModule = {
         thead.addEventListener('click', (e) => {
             const btn = (e.target as Element).closest<HTMLElement>('[data-sort]');
             if (!btn) return;
-            sort = nextSort(sort, btn.dataset.sort as keyof QueueRow);
+            sort = nextSort(sort, btn.dataset.sort as ColumnId);
             markSort();
             renderBody();
         });
@@ -289,6 +298,12 @@ export const QueueMonitorModule = {
             chosen = new Set(DEFAULT_COLUMNS);
             syncColumnBoxes();
             applyColumnChoice();
+        });
+
+        inFit.addEventListener('change', () => {
+            fit = inFit.checked;
+            prefs.saveFit(fit);
+            applyWidths();
         });
 
         /* ---------------- VPN choice ---------------- */
@@ -501,6 +516,7 @@ export const QueueMonitorModule = {
         }
 
         syncColumnBoxes();
+        inFit.checked = fit;
         renderHead();
         renderBody();
         renderVpnControl();

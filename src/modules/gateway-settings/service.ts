@@ -13,7 +13,11 @@ export interface GatewaySettings {
     tls: { insecureSkipVerify: boolean; standardRoots: boolean };
     logLevel: string;
     access: { allow: string[]; trustedProxies: string[] };
-    session: { idleMinutes: number; absoluteMinutes: number; connectsPerMinute: number };
+    session: {
+        idleMinutes: number; absoluteMinutes: number; connectsPerMinute: number;
+        /** How a browser's messaging connection connects and reconnects; handed out with each dial. */
+        connectRetries: number; connectTimeoutSeconds: number; reconnectRetries: number; reconnectWaitSeconds: number;
+    };
     login: {
         maxFailures: number; perClient: boolean; clientMaxFailures: number; resetMinutes: number;
         backoffSeconds: number; maxBackoffSeconds: number; unauthenticatedPerMinute: number;

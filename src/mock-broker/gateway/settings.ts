@@ -9,7 +9,8 @@
  * login.twoFactorMinutes at the next ticket check and
  * login.unauthenticatedPerMinute at the next request without a session;
  * tls.insecureSkipVerify and tls.standardRoots at once, as the gateway's trust holder takes them;
- * session.connectsPerMinute at the next dial or SMF socket). Nothing a save
+ * session.connectsPerMinute at the next dial or SMF socket, and the four
+ * session connect and reconnect settings at the next dial). Nothing a save
  * writes waits for a restart. A seed, snapshot or backup without a key reads
  * it as its default. The TLS paths are environment variables, not keys: a
  * seed, snapshot or backup that still holds them is read and they are
@@ -45,7 +46,10 @@ const SCHEMA: Schema = {
     tls: { insecureSkipVerify: 'bool', standardRoots: 'bool' },
     logLevel: 'string',
     access: { allow: 'strings', trustedProxies: 'strings' },
-    session: { idleMinutes: 'int', absoluteMinutes: 'int', connectsPerMinute: 'int' },
+    session: {
+        idleMinutes: 'int', absoluteMinutes: 'int', connectsPerMinute: 'int',
+        connectRetries: 'int', connectTimeoutSeconds: 'int', reconnectRetries: 'int', reconnectWaitSeconds: 'int',
+    },
     login: {
         maxFailures: 'int', perClient: 'bool', clientMaxFailures: 'int', resetMinutes: 'int', backoffSeconds: 'int',
         maxBackoffSeconds: 'int', unauthenticatedPerMinute: 'int', passwordMinLength: 'int', twoFactorMinutes: 'int', twoFactor: 'string',
@@ -107,7 +111,10 @@ const DEFAULTS: GatewaySettings = {
     tls: { insecureSkipVerify: false, standardRoots: true },
     logLevel: 'warn',
     access: { allow: [], trustedProxies: [] },
-    session: { idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20 },
+    session: {
+        idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20,
+        connectRetries: 1, connectTimeoutSeconds: 10, reconnectRetries: 1, reconnectWaitSeconds: 3,
+    },
     login: {
         maxFailures: 5, perClient: true, clientMaxFailures: 10, resetMinutes: 15, backoffSeconds: 30, maxBackoffSeconds: 900,
         unauthenticatedPerMinute: 60, passwordMinLength: 12, twoFactorMinutes: 10, twoFactor: 'optional',
@@ -252,6 +259,26 @@ function range(key: string, v: number, lo: number, hi: number): string | null {
     return v < lo || v > hi ? `key ${quote(key)} has invalid value ${quote(String(v))}: must be ${lo} to ${hi}` : null;
 }
 
+/**
+ * The messaging connect settings (fileSession.limits in configfile.go): each
+ * one's bounds, then what one connect and its reconnects can use of the connect
+ * window in a minute, which the default settings are never refused for.
+ */
+function sdkProblem(s: GatewaySettings['session']): string | null {
+    const bounds = range('session.connectRetries', s.connectRetries, 0, 10)
+        ?? range('session.connectTimeoutSeconds', s.connectTimeoutSeconds, 1, 60)
+        ?? range('session.reconnectRetries', s.reconnectRetries, 0, 100)
+        ?? range('session.reconnectWaitSeconds', s.reconnectWaitSeconds, 1, 60);
+    if (bounds) return bounds;
+    const d = DEFAULTS.session;
+    const isDefault = (['connectRetries', 'connectTimeoutSeconds', 'reconnectRetries', 'reconnectWaitSeconds'] as const).every(k => s[k] === d[k]);
+    // The dial, plus the SMF sockets: the waits alone hold the tries apart, but for the first reconnect.
+    const most = 1 + Math.min(1 + s.connectRetries + s.reconnectRetries, Math.ceil(60 / s.reconnectWaitSeconds) + 1);
+    if (isDefault || most <= s.connectsPerMinute) return null;
+    return `key "session.connectsPerMinute" has invalid value "${s.connectsPerMinute}": with the retries and the wait set here, `
+        + `one connect and its reconnects can use ${most} in a minute; raise it to ${most}, or set fewer retries or a longer wait`;
+}
+
 /** validateConnModes (main.go). */
 export function connModesProblem(s: { connModes: string; defaultConn: string; hosted: boolean }): string | null {
     if (!['direct', 'provisioned', 'both'].includes(s.connModes)) {
@@ -284,7 +311,8 @@ function normalize(f: GatewaySettings): { ok: true; value: GatewaySettings } | {
     const { idleMinutes: idle, absoluteMinutes: abs } = f.session;
     const sessionProblem = range('session.absoluteMinutes', abs, 1, 1440)
         ?? ((p => p && `${p} (session.absoluteMinutes is ${abs})`)(range('session.idleMinutes', idle, 1, abs)))
-        ?? range('session.connectsPerMinute', f.session.connectsPerMinute, 1, 1000);
+        ?? range('session.connectsPerMinute', f.session.connectsPerMinute, 1, 1000)
+        ?? sdkProblem(f.session);
     if (sessionProblem) return { ok: false, reason: sessionProblem };
     const l = f.login;
     const loginProblem = range('login.maxFailures', l.maxFailures, 1, 1000)

@@ -6,12 +6,13 @@
 
     <h3>The page at a glance</h3>
     <figure class="manual-figure">
-        <img src="help/provisioned-page.svg" width="760" height="290" alt="The Connections page when you are signed in: the account icons at the top of the sidebar, the Direct and Provisioned tabs, and the Connect to a broker card with Refresh, Broker, Message VPN and Connect.">
+        <img src="help/provisioned-page.svg" width="760" height="290" alt="The Connections page when you are signed in: the account icons at the top of the sidebar, the Direct and Provisioned tabs, and the Connect to a broker card with the Session settings gear, Refresh, Broker, Message VPN and Connect.">
         <figcaption>The Provisioned tab of the Connections page, signed in and not yet connected.</figcaption>
     </figure>
     <ol class="manual-callouts">
         <li>The account control at the top of the sidebar: <strong>Change password</strong>, <strong>Two-factor sign-in</strong> and <strong>Sign out</strong>, then your username. See "The sidebar in Provisioned mode" below.</li>
         <li>The <strong>Direct</strong> and <strong>Provisioned</strong> tabs.</li>
+        <li><strong>Session settings</strong>, the gear, opens the settings of your connections. See "Session Settings" below.</li>
         <li><strong>Refresh</strong> reads your list of brokers and Message VPNs from the gateway again.</li>
         <li><strong>Broker</strong>: the brokers granted to you.</li>
         <li><strong>Message VPN</strong>: the Message VPNs granted to you on that broker.</li>
@@ -78,6 +79,23 @@
     <p>If the gateway asks you to choose a password first, the card's button reads <strong>Change password</strong> instead of <strong>Sign in</strong>. Press it and follow "Changing your password" below.</p>
     <p>Your sign-in survives a reload of the page. It ends when you sign out, after a period without activity, and a fixed time after you signed in; your administrator sets both limits. Activity is your own typing, clicking and scrolling anywhere in the app: while you work, the page keeps the sign-in in use, and a page left alone runs out. Unless your administrator has changed them, they are 10 minutes without activity and 30 minutes after you signed in. It also ends when an administrator changes your account. If it ends while you are using the page, the card says <code>Your session has ended. Sign in again.</code></p>
 
+    <h3>Session Settings</h3>
+    <p>Press <strong>Session settings</strong>, the gear beside <strong>Refresh</strong>, to open the two settings of your Provisioned connections. Change them and press <strong>Save</strong>. <strong>Cancel</strong>, the <strong>X</strong>, the <kbd>Esc</kbd> key or a click outside the dialog close it and discard your changes.</p>
+    <table>
+        <thead>
+            <tr><th>Field</th><th>What it sets</th><th>What it takes</th></tr>
+        </thead>
+        <tbody>
+            <tr><td><strong>Max Messages per Queue</strong></td><td>The most messages Queue Browser keeps for each queue, never more than 32 MiB. It changes nothing on the broker or the gateway.</td><td>A whole number from 1 to 10000. It starts at 100.</td></tr>
+            <tr><td><strong>Client Name Identifier</strong></td><td>The last part of the client name the broker shows for your connection: <code>SolMsgUtil/&lt;time&gt;/&lt;identifier&gt;</code>.</td><td>Up to 100 letters, digits and <code>!@#$%^&amp;*-=_+/.,</code>. Leave it blank, as it starts, to have one generated at each connect.</td></tr>
+        </tbody>
+    </table>
+    <p>A value that is not allowed shows its reason under the box, for example <code>Must be at least 1.</code>, and <strong>Save</strong> then changes nothing. A saved change shows <code>Session settings saved. They apply at the next connect.</code></p>
+    <p>The settings are kept in this browser, for whoever signs in there, and apart from what the Direct form saves. If the browser cannot store them, an error toast says so: they then apply until you reload the page. To keep them, allow site storage or free some space, and save again.</p>
+    <aside class="manual-note" data-kind="important">
+        <p>All Provisioned users of a Message VPN connect with the same client username, the gateway's. The Client Name Identifier is therefore the only label for one user that the broker shows. The gateway's audit trail does not record it.</p>
+    </aside>
+
     <h3>Connecting to a broker</h3>
     <p>The <strong>Connect to a broker</strong> card, called the Connect card in this chapter, holds the lists and the button.</p>
     <ol class="manual-steps">
@@ -108,7 +126,7 @@
         <tbody>
             <tr><td><code>broker not reachable</code></td><td>The gateway could not reach the broker. A SEMP failure that timed out reads <code>broker not reachable (timed out)</code>, and a messaging one <code>timed out</code>. Try again. If it keeps happening, tell your administrator.</td></tr>
             <tr><td><code>broker refused the gateway's account</code></td><td>The broker turned down the account the gateway holds for it. Your administrator must put it right.</td></tr>
-            <tr><td><code>not available to your account</code></td><td>The gateway does not offer you that broker or Message VPN. Press <strong>Refresh</strong>, then ask your administrator if it is still missing.</td></tr>
+            <tr><td><code>not available to your account</code></td><td>The gateway does not offer you that broker or Message VPN. Press <strong>Refresh</strong>, then ask your administrator if it is still missing. If an administrator renamed the broker, the failed <strong>Connect</strong> already reads your list again, so choose the new name and connect.</td></tr>
             <tr><td><code>too many attempts, wait a minute</code></td><td>The gateway limits how often you may connect. Wait a minute and try again.</td></tr>
             <tr><td><code>gateway not reachable</code></td><td>This page could not reach the gateway. Check your network.</td></tr>
             <tr><td><code>gateway did not answer in time</code></td><td>The gateway took too long to answer. Try again.</td></tr>
@@ -129,7 +147,7 @@
         <li>The broker and the Message VPN you are connected to.</li>
     </ol>
     <p>The other pages of the sidebar now work on this connection, limited to what you were granted.</p>
-    <p>While you are connected, the Connect card and its <strong>Refresh</strong> button are hidden. To change broker or Message VPN, or to press <strong>Refresh</strong>, press <strong>Disconnect</strong> first.</p>
+    <p>While you are connected, the Connect card, with its gear and its <strong>Refresh</strong> button, is hidden. To change broker or Message VPN, to open <strong>Session Settings</strong> or to press <strong>Refresh</strong>, press <strong>Disconnect</strong> first.</p>
     <p>If the messaging connection drops without you asking, SEMP is closed too and the card returns with <code>Messaging (client): connection dropped, so SEMP was closed too</code>. Press <strong>Connect</strong> again. <strong>Disconnect</strong> and <strong>Sign out</strong> are not faults, so the card simply reads as not connected.</p>
 
     <h3>Refreshing your list</h3>
@@ -225,6 +243,7 @@
     <ul>
         <li>The <strong>Broker</strong> and <strong>Message VPN</strong> lists, and the queue lists in the pages, hold only what you were granted.</li>
         <li>If you type the name of a queue you were not granted, it does not bind, and Queue Browser says <code>You are not entitled to browse queue "orders.private".</code></li>
+        <li>If Queue Browser shows no <strong>Forward</strong> on any queue, an administrator switched message forwarding off for your account. The levels above still give the rest.</li>
         <li>In Queue Copy, the queue lists of the destination hold only queues on which you hold Operate, because copying into a queue changes it.</li>
         <li>The page applies the queue limits itself: the gateway checks that you were granted the broker, and the page then narrows each list to the queues you were granted.</li>
         <li>Queue Subscriptions lists only subscriptions on queues you may see, as the Queue Subscriptions chapter says.</li>

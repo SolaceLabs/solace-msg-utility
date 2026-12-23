@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -619,7 +620,7 @@ func (f *tlsFix) readOnly() {
 func TestCertHolder_GetCertificateReturnsTheCurrentPair(t *testing.T) {
 	a, b := newTestCert(t, testCertSpec{cn: "a"}), newTestCert(t, testCertSpec{cn: "b"})
 	h := newCertHolder(loadPair(t, a))
-	got, err := h.getCertificate(nil)
+	got, err := h.getCertificate(&tls.ClientHelloInfo{})
 	if err != nil || !bytes.Equal(got.Certificate[0], a.cert.Raw) {
 		t.Fatalf("want a's certificate, got %v (%v)", got, err)
 	}
@@ -675,6 +676,284 @@ func TestCertHolder_ANewHandshakeSeesTheReplacedCertificateWhileAnOpenConnection
 	defer conn.Close()
 	if got := fingerprintOf(conn.ConnectionState().PeerCertificates[0]); got != fingerprintOf(next.cert) || handshakes.Load() != 2 {
 		t.Errorf("a new handshake sees the replacement: got %s after %d handshakes", got, handshakes.Load())
+	}
+}
+
+func answerOK(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }
+
+// certServer serves handler over TLS the way serve does (main.go): the holder's
+// TLS configuration, its connection hooks and closeOutdated.
+func certServer(t *testing.T, h *certHolder, handler http.HandlerFunc) (addr string) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{
+		Handler:     h.closeOutdated(handler),
+		ConnContext: h.connContext,
+		ConnState:   h.connState,
+		TLSConfig:   h.serverTLS(),
+	}
+	go func() { _ = srv.ServeTLS(ln, "", "") }()
+	t.Cleanup(func() { _ = srv.Close() })
+	return ln.Addr().String()
+}
+
+// A browser that keeps its connection open and remembers its TLS session, over
+// HTTP/1.1 and HTTP/2: after a replacement the answer on the open connection is
+// the last one there, and the next connection is a full handshake that shows
+// the new certificate. A resumed one would show the remembered certificate.
+func TestCertHolder_ABrowserThatKeepsItsConnectionAndSessionSeesTheReplacedCertificate(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		http2 bool
+		proto int
+	}{{"HTTP/1.1", false, 1}, {"HTTP/2", true, 2}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newTLSFix(t)
+			f.m.cert.idleGrace = time.Hour // the connection counts as busy: closeOutdated alone ends it
+			addr := certServer(t, f.m.cert, answerOK)
+			client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
+				ForceAttemptHTTP2: tc.http2,
+				TLSClientConfig:   &tls.Config{InsecureSkipVerify: true, ClientSessionCache: tls.NewLRUClientSessionCache(4)},
+			}}
+			t.Cleanup(client.CloseIdleConnections)
+			seen := func() string {
+				t.Helper()
+				resp, err := client.Get("https://" + addr + "/")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer resp.Body.Close()
+				_, _ = io.Copy(io.Discard, resp.Body)
+				if resp.ProtoMajor != tc.proto {
+					t.Fatalf("want HTTP/%d, got %s", tc.proto, resp.Proto)
+				}
+				if resp.TLS.DidResume {
+					t.Error("the session was resumed, so the server sent no certificate")
+				}
+				return fingerprintOf(resp.TLS.PeerCertificates[0])
+			}
+			for range 2 {
+				if got := seen(); got != fingerprintOf(f.orig.cert) {
+					t.Fatalf("before the replacement the original is served, got %s", got)
+				}
+			}
+			next := newTestCert(t, testCertSpec{cn: "next"})
+			if _, err := f.m.replaceCertificate(next.certPEM, next.keyPEM); err != nil {
+				t.Fatal(err)
+			}
+			if got := seen(); got != fingerprintOf(f.orig.cert) {
+				t.Errorf("the open connection answers once more, got %s", got)
+			}
+			// An HTTP/2 client may send a request before it has read the
+			// server's GOAWAY, so give it a few.
+			got := ""
+			for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+				if got = seen(); got == fingerprintOf(next.cert) {
+					return
+				}
+			}
+			t.Errorf("the browser is still shown the old certificate: %s", got)
+		})
+	}
+}
+
+// Ending the old connection cuts nothing: over HTTP/2 a request that was running
+// at the replacement shares the connection with the one that ends it, and is
+// still answered in full.
+func TestCertHolder_AReplacementCutsNoRunningRequest(t *testing.T) {
+	f := newTLSFix(t)
+	f.m.cert.idleGrace = 100 * time.Millisecond // HTTP/2 calls the connection idle before its last bytes leave
+	started, finish := make(chan struct{}), make(chan struct{})
+	addr := certServer(t, f.m.cert, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/slow" {
+			answerOK(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, "first ")
+		_ = http.NewResponseController(w).Flush()
+		close(started)
+		<-finish
+		_, _ = io.WriteString(w, "second")
+	})
+	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
+		ForceAttemptHTTP2: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+	}}
+	t.Cleanup(client.CloseIdleConnections)
+	slow, err := client.Get("https://" + addr + "/slow")
+	if err != nil {
+		close(finish)
+		t.Fatal(err)
+	}
+	defer slow.Body.Close()
+	<-started
+	next := newTestCert(t, testCertSpec{cn: "next"})
+	_, replaceErr := f.m.replaceCertificate(next.certPEM, next.keyPEM)
+	time.Sleep(2 * f.m.cert.idleGrace) // closeIdle runs while the slow request does
+	other, err := client.Get("https://" + addr + "/")
+	close(finish)
+	if replaceErr != nil || err != nil {
+		t.Fatal(replaceErr, err)
+	}
+	defer other.Body.Close()
+	if got := fingerprintOf(other.TLS.PeerCertificates[0]); slow.ProtoMajor != 2 || got != fingerprintOf(f.orig.cert) {
+		t.Fatalf("both requests must share the one old HTTP/2 connection: %s, %s", slow.Proto, got)
+	}
+	if body, err := io.ReadAll(slow.Body); err != nil || string(body) != "first second" {
+		t.Errorf("the running request: %q, %v", body, err)
+	}
+}
+
+// endedConn is a connection of a client's transport, which closes it once it
+// has read that the server ended the TLS stream.
+type endedConn struct {
+	net.Conn
+	once  sync.Once
+	ended chan struct{}
+}
+
+func (c *endedConn) Close() error {
+	c.once.Do(func() { close(c.ended) })
+	return c.Conn.Close()
+}
+
+// A browser that is open at a replacement has its connection ended without a
+// request of its own, so its next page load, a hard refresh included, shows the
+// new certificate: at once when the connection is idle, and when the request
+// that was running has been answered in full. An idle connection made with the
+// pair in use stays.
+func TestCertHolder_AReplacementEndsOpenBrowserConnections(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		http2, busy bool
+	}{
+		{"HTTP/1.1, idle", false, false}, {"HTTP/1.1, busy", false, true},
+		{"HTTP/2, idle", true, false}, {"HTTP/2, busy", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newTLSFix(t)
+			h := f.m.cert
+			h.idleGrace = 100 * time.Millisecond // HTTP/2 calls the connection idle before its last bytes leave
+			finish := make(chan struct{})
+			addr := certServer(t, h, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, "first ")
+				_ = http.NewResponseController(w).Flush()
+				<-finish
+				_, _ = io.WriteString(w, "second")
+			})
+			var conn *endedConn
+			client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
+				ForceAttemptHTTP2: tc.http2,
+				TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},
+				DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+					c, err := (&net.Dialer{}).DialContext(ctx, network, addr)
+					conn = &endedConn{Conn: c, ended: make(chan struct{})}
+					return conn, err
+				},
+			}}
+			t.Cleanup(client.CloseIdleConnections)
+			resp, err := client.Get("https://" + addr + "/")
+			if err != nil {
+				close(finish)
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			answered := func() {
+				t.Helper()
+				close(finish)
+				if body, err := io.ReadAll(resp.Body); err != nil || string(body) != "first second" {
+					t.Errorf("the running request: %q, %v", body, err)
+				}
+			}
+			stays := func(what string) {
+				t.Helper()
+				select {
+				case <-conn.ended:
+					t.Errorf("%s: the connection was ended", what)
+				case <-time.After(3 * h.idleGrace):
+				}
+			}
+			if !tc.busy {
+				answered()
+				time.Sleep(2 * h.idleGrace)
+				h.closeIdle()
+				stays("idle, with the pair in use")
+			}
+			next := newTestCert(t, testCertSpec{cn: "next"})
+			if _, err := f.m.replaceCertificate(next.certPEM, next.keyPEM); err != nil {
+				t.Error(err)
+			}
+			if tc.busy {
+				stays("busy")
+				answered()
+			}
+			select {
+			case <-conn.ended:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the connection is still open")
+			}
+			for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+				h.mu.Lock()
+				left := len(h.conns)
+				h.mu.Unlock()
+				if left == 0 {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("%d ended connections are still in the holder's list", left)
+				}
+			}
+		})
+	}
+}
+
+// A state reported after a connection's end does not bring it back.
+func TestCertHolder_AnEndedConnectionStaysOffTheList(t *testing.T) {
+	h := newCertHolder(tls.Certificate{})
+	c, other := net.Pipe()
+	defer c.Close()
+	defer other.Close()
+	h.connContext(context.Background(), c)
+	for _, state := range []http.ConnState{http.StateNew, http.StateActive, http.StateClosed, http.StateIdle} {
+		h.connState(c, state)
+	}
+	if len(h.conns) != 0 {
+		t.Errorf("%d connections are left", len(h.conns))
+	}
+}
+
+// Only an ordinary request on a connection made with a replaced pair ends it.
+func TestCertHolder_CloseOutdatedLeavesCurrentConnectionsAndUpgradesAlone(t *testing.T) {
+	a, b := loadPair(t, newTestCert(t, testCertSpec{cn: "a"})), loadPair(t, newTestCert(t, testCertSpec{cn: "b"}))
+	h := newCertHolder(a)
+	old := h.connContext(context.Background(), nil)
+	servedConnOf(old).pair.Store(h.get())
+	h.set(b)
+	current := h.connContext(context.Background(), nil)
+	servedConnOf(current).pair.Store(h.get())
+
+	for _, tc := range []struct {
+		name, upgrade, want string
+		ctx                 context.Context
+	}{
+		{"a replaced pair", "", "close", old},
+		{"a replaced pair, an upgrade", "websocket", "", old},
+		{"the current pair", "", "", current},
+		{"no connection context", "", "", context.Background()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("GET", "/", nil).WithContext(tc.ctx)
+			if tc.upgrade != "" {
+				r.Header.Set("Upgrade", tc.upgrade)
+			}
+			rec := httptest.NewRecorder()
+			h.closeOutdated(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })).ServeHTTP(rec, r)
+			if got := rec.Header().Get("Connection"); got != tc.want || rec.Code != http.StatusNoContent {
+				t.Errorf("Connection %q, status %d; want %q, 204", got, rec.Code, tc.want)
+			}
+		})
 	}
 }
 

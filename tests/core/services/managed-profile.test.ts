@@ -2,7 +2,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createManagedProfile, isSessionEnded, type ManagedDialer } from '../../../src/core/services/managed-profile';
 import type { ManagedProfile } from '../../../src/core/services/managed-service';
-import { DEFAULT_MAX_MESSAGES_PER_QUEUE, PROVISIONED_SDK_CONNECT } from '../../../src/core/connections/defaults';
+import { DEFAULT_MAX_MESSAGES_PER_QUEUE } from '../../../src/core/connections/defaults';
+import { dialAnswer } from '../../helpers/dialAnswer';
 
 /**
  * The core managed profile: provisioned names in, connection payloads out.
@@ -13,17 +14,15 @@ const PROFILE: ManagedProfile = {
     username: 'alice', admin: false, modules: [],
     operate: [], readOnly: [{ brokers: '*', msgVpns: '*', queues: '*' }],
     brokers: [
-        { broker: 'b1', msgVpns: [{ name: 'v1' }, { name: 'v2' }] },
-        { broker: 'b2', msgVpns: [] },
+        { broker: 'b1', id: 'id-b1', msgVpns: [{ name: 'v1' }, { name: 'v2' }] },
+        { broker: 'b2', id: 'id-b2', msgVpns: [] },
     ],
 };
 
 function dialer(over: Partial<ManagedDialer> = {}): ManagedDialer {
     return {
-        dial: vi.fn(async (broker: string, vpn: string) => ({
-            ok: true as const, data: { smfPath: `/managed/smf/${broker}/${vpn}`, vpn, user: `u-${vpn}`, pass: `pw-${vpn}` },
-        })),
-        relayBase: (broker: string) => `/managed/relay/${broker}`,
+        dial: vi.fn(async (broker: string, _id: string, vpn: string) => dialAnswer(broker, vpn)),
+        relayBase: (broker: string, id: string) => `/managed/relay/${broker}~${id}`,
         ...over,
     };
 }
@@ -64,7 +63,7 @@ describe('core/services/managed-profile -- dial', () => {
         await signedIn(d).dial({ broker: 'b1', kind: 'semp' }, { connect });
         expect(connect).toHaveBeenCalledWith({
             kind: 'semp', broker: 'b1',
-            cfg: { protocol: 'https', port: '', urlPath: '', user: '', relayBase: '/managed/relay/b1' },
+            cfg: { protocol: 'https', port: '', urlPath: '', user: '', relayBase: '/managed/relay/b1~id-b1' },
         });
         expect(d.dial).not.toHaveBeenCalled();
     });
@@ -75,18 +74,43 @@ describe('core/services/managed-profile -- dial', () => {
         const p = signedIn(d);
         await p.dial({ broker: 'b1', vpn: 'v2', kind: 'solace' }, { connect });
 
-        expect(d.dial).toHaveBeenCalledWith('b1', 'v2');
+        expect(d.dial).toHaveBeenCalledWith('b1', 'id-b1', 'v2');
         const conn = connect.mock.calls[0][0];
         expect(conn).toMatchObject({ kind: 'solace', broker: 'b1', pass: 'pw-v2' });
         expect(conn.cfg).toMatchObject({
             protocol: 'wss', vpn: 'v2', user: 'u-v2', authMode: 'basic', smfPath: '/managed/smf/b1/v2',
-            ...PROVISIONED_SDK_CONNECT, maxMessagesPerQueue: DEFAULT_MAX_MESSAGES_PER_QUEUE,
+            maxMessagesPerQueue: DEFAULT_MAX_MESSAGES_PER_QUEUE,
         });
         // The clientName embeds the cfg's own id, so the two always match.
         expect(conn.clientName).toMatch(new RegExp(`^SolMsgUtil/\\d{14}/${conn.cfg.clientNameId}$`));
         // Nothing is kept: a second connect dials again.
         await p.dial({ broker: 'b1', vpn: 'v2', kind: 'solace' }, { connect });
         expect(d.dial).toHaveBeenCalledTimes(2);
+    });
+
+    it('Solace: gives the SDK the connect settings the gateway answered with', async () => {
+        const answer = dialAnswer('b1', 'v1');
+        answer.data.sdk = { connectRetries: 0, connectTimeoutMs: 15_000, reconnectRetries: 5, reconnectWaitMs: 4000 };
+        const connect = vi.fn();
+        await signedIn(dialer({ dial: vi.fn(async () => answer) }))
+            .dial({ broker: 'b1', vpn: 'v1', kind: 'solace' }, { connect });
+        expect(connect.mock.calls[0][0].cfg).toMatchObject({
+            connectRetries: 0, connectTimeout: 15_000, reconnectRetries: 5, reconnectWait: 4000,
+        });
+    });
+
+    it('Solace: ends the client name in the identifier given, and generates one for a blank', async () => {
+        const p = signedIn();
+        const connect = vi.fn();
+        const target = { broker: 'b1', vpn: 'v1', kind: 'solace' } as const;
+        await p.dial(target, { connect, clientNameId: 'desk-7' });
+        await p.dial(target, { connect, clientNameId: '' });
+
+        const [given, blank] = connect.mock.calls.map(c => c[0]);
+        expect(given.cfg.clientNameId).toBe('desk-7');
+        expect(given.clientName).toMatch(/^SolMsgUtil\/\d{14}\/desk-7$/);
+        expect(blank.cfg.clientNameId).toMatch(/^[0-9a-f-]{36}$/);
+        expect(blank.clientName.endsWith(`/${blank.cfg.clientNameId}`)).toBe(true);
     });
 
     it.each([
@@ -125,7 +149,7 @@ describe('core/services/managed-profile -- dial', () => {
         let answer!: () => void;
         const d = dialer({
             dial: vi.fn(() => new Promise<any>(resolve => {
-                answer = () => resolve({ ok: true, data: { smfPath: '/managed/smf/b1/v1', vpn: 'v1', user: 'u', pass: 'p' } });
+                answer = () => resolve(dialAnswer('b1', 'v1'));
             })),
         });
         const p = signedIn(d);
@@ -139,7 +163,7 @@ describe('core/services/managed-profile -- dial', () => {
 
     it('refuses a socket path outside the SMF gate', async () => {
         const p = signedIn(dialer({
-            dial: vi.fn(async () => ({ ok: true as const, data: { smfPath: '/https/443/evil.example/', vpn: 'v1', user: 'u', pass: 'p' } })),
+            dial: vi.fn(async () => ({ ok: true as const, data: { ...dialAnswer('b1', 'v1').data, smfPath: '/https/443/evil.example/' } })),
         }));
         const connect = vi.fn();
         await expect(p.dial({ broker: 'b1', vpn: 'v1', kind: 'solace' }, { connect })).rejects.toThrow(/unexpected socket path/);

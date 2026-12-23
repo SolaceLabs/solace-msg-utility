@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
-    COLUMNS, DEFAULT_COLUMNS, CHOOSABLE_COLUMNS, DEFAULT_SORT, MAX_RENDERED_ROWS,
-    visibleColumns, nextSort, sortRows, numberFilter, filterRows, diffRows, headHtml, colsHtml, tableMinWidthRem, bodyHtml, changeMark, formatCount,
-    type RowDeltas,
+    COLUMNS, DEFAULT_COLUMNS, CHOOSABLE_COLUMNS, DEFAULT_SORT, GROUPS, MAX_RENDERED_ROWS, STATUSES, statusRank, quotaPercent,
+    visibleColumns, nextSort, sortRows, numberFilter, filterRows, diffRows, headHtml, colsHtml, columnsWidthRem, bodyHtml, changeMark,
+    formatCount, formatPercent, limitFormat,
+    type ColumnId, type RowDeltas,
 } from '../../../src/modules/queue-monitor/table';
 import { rowKey, type QueueRow } from '../../../src/modules/queue-monitor/parse';
-import { makeRow } from './fixtures';
+import { UNREPORTED, makeRow } from './fixtures';
 import { readSource } from '../../helpers/sources';
 
 const DEFAULTS = new Set(DEFAULT_COLUMNS);
@@ -27,15 +28,59 @@ describe('queue-monitor/table', () => {
         it('lists the fixed columns first and the choosable ones after', () => {
             expect(COLUMNS.slice(0, 2).map(c => c.id)).toEqual(['vpn', 'queue']);
             expect(CHOOSABLE_COLUMNS.map(c => c.id)).toEqual(COLUMNS.slice(2).map(c => c.id));
-            expect(CHOOSABLE_COLUMNS).toHaveLength(6);
         });
 
-        it('shows every optional column by default', () => {
-            expect(DEFAULT_COLUMNS).toEqual(['msgs', 'usage', 'highWater', 'binds', 'ingress', 'egress']);
+        it('shows five optional columns by default', () => {
+            expect(DEFAULT_COLUMNS).toEqual(['msgs', 'usage', 'topicCount', 'binds', 'status']);
+        });
+
+        it('offers the optional columns by group, each group in one run', () => {
+            const byGroup = GROUPS.map(group => [group, CHOOSABLE_COLUMNS.filter(c => c.group === group).map(c => c.id)]);
+            expect(byGroup).toEqual([
+                ['Spool', ['msgs', 'usage', 'highWater', 'quotaUsed', 'quotaMb', 'maxMsgSize']],
+                ['In and out', ['topicCount', 'binds', 'status']],
+                ['Consumers', ['unacked', 'access', 'maxBinds', 'maxUnacked']],
+                ['Message handling', ['deadMessageQueue', 'respectTtl', 'maxTtl', 'redelivery', 'maxRedelivery', 'deliveryDelay', 'rejectOnDiscard']],
+                ['Ownership', ['owner', 'permission', 'durable']],
+            ]);
+            expect(byGroup.flatMap(([, ids]) => ids)).toEqual(CHOOSABLE_COLUMNS.map(c => c.id));
         });
 
         it('starts sorted by VPN, ascending', () => {
             expect(DEFAULT_SORT).toEqual({ col: 'vpn', dir: 'asc' });
+        });
+    });
+
+    describe('statusRank', () => {
+        it.each([
+            [true, true, 'Enabled'],
+            [true, false, 'Incoming only'],
+            [false, true, 'Outgoing only'],
+            [false, false, 'Disabled'],
+        ])('reads incoming %s and outgoing %s as %s', (ingress, egress, label) => {
+            expect(STATUSES[statusRank(makeRow({ ingress, egress })) as number].label).toBe(label);
+        });
+
+        it.each([[null, true], [false, null], [null, null]])('is null when a direction is not reported (%s, %s)', (ingress, egress) => {
+            expect(statusRank(makeRow({ ingress, egress }))).toBeNull();
+        });
+    });
+
+    describe('quotaPercent', () => {
+        const MB = 1048576;
+
+        it.each([
+            [2500 * MB, 5000, 50],
+            [2265 * MB, 5000, 45.3],
+            [1 * MB, 5000, 0],
+            [0, 5000, 0],
+            [6000 * MB, 5000, 100],
+        ])('gives %d bytes of a %d MB quota as %d, with one decimal and at most 100', (usage, quotaMb, expected) => {
+            expect(quotaPercent({ usage, quotaMb })).toBe(expected);
+        });
+
+        it.each([[null, 5000], [MB, null], [MB, 0]])('is null for a usage of %s and a quota of %s', (usage, quotaMb) => {
+            expect(quotaPercent({ usage, quotaMb })).toBeNull();
         });
     });
 
@@ -60,8 +105,16 @@ describe('queue-monitor/table', () => {
             expect(nextSort({ col: 'msgs', dir: 'desc' }, 'queue')).toEqual({ col: 'queue', dir: 'asc' });
         });
 
-        it.each(['msgs', 'usage', 'ingress'] as const)('starts the %s column descending', col => {
+        it.each(['msgs', 'usage', 'topicCount', 'quotaUsed', 'maxTtl'] as const)('starts the %s column descending', col => {
             expect(nextSort(DEFAULT_SORT, col)).toEqual({ col, dir: 'desc' });
+        });
+
+        it('starts the status column ascending, so the queues that are not fully enabled come first', () => {
+            expect(nextSort(DEFAULT_SORT, 'status')).toEqual({ col: 'status', dir: 'asc' });
+        });
+
+        it('starts a yes-or-no column ascending, so No comes first', () => {
+            expect(nextSort(DEFAULT_SORT, 'durable')).toEqual({ col: 'durable', dir: 'asc' });
         });
     });
 
@@ -85,9 +138,31 @@ describe('queue-monitor/table', () => {
             expect(names(sortRows([a, b, c], { col: 'msgs', dir: 'desc' }))).toEqual(['vpn-1/b', 'vpn-2/a', 'vpn-1/a']);
         });
 
-        it('sorts flags with false before true when ascending', () => {
-            expect(names(sortRows([a, b, c], { col: 'ingress', dir: 'asc' }))).toEqual(['vpn-1/b', 'vpn-1/a', 'vpn-2/a']);
-            expect(names(sortRows([a, b, c], { col: 'ingress', dir: 'desc' }))).toEqual(['vpn-1/a', 'vpn-2/a', 'vpn-1/b']);
+        it('sorts the status from disabled to enabled when ascending, with an unknown one last either way', () => {
+            const rows = [
+                makeRow({ queue: 'enabled', ingress: true, egress: true }),
+                makeRow({ queue: 'unknown', ingress: null }),
+                makeRow({ queue: 'outgoing', ingress: false, egress: true }),
+                makeRow({ queue: 'disabled', ingress: false, egress: false }),
+                makeRow({ queue: 'incoming', ingress: true, egress: false }),
+            ];
+            const queues = (dir: 'asc' | 'desc'): string[] => sortRows(rows, { col: 'status', dir }).map(r => r.queue);
+            expect(queues('asc')).toEqual(['disabled', 'incoming', 'outgoing', 'enabled', 'unknown']);
+            expect(queues('desc')).toEqual(['enabled', 'outgoing', 'incoming', 'disabled', 'unknown']);
+        });
+
+        it.each([
+            ['durable', { durable: false }, { durable: true }, { durable: null }],
+            ['quotaUsed', { usage: 10 ** 8 }, { usage: 10 ** 9 }, { usage: null }],
+            ['quotaMb', { quotaMb: 900 }, { quotaMb: 5000 }, { quotaMb: null }],
+            ['owner', { owner: 'app-a' }, { owner: 'app-b' }, { owner: null }],
+        ] as [ColumnId, Partial<QueueRow>, Partial<QueueRow>, Partial<QueueRow>][])('sorts the %s column by its value, with an unknown one last either way', (col, low, high, unknown) => {
+            const rows = [
+                makeRow({ queue: 'unknown', ...unknown }), makeRow({ queue: 'high', ...high }), makeRow({ queue: 'low', ...low }),
+            ];
+            const queues = (dir: 'asc' | 'desc'): string[] => sortRows(rows, { col, dir }).map(r => r.queue);
+            expect(queues('asc')).toEqual(['low', 'high', 'unknown']);
+            expect(queues('desc')).toEqual(['high', 'low', 'unknown']);
         });
 
         it('puts a null value after every other value in both directions', () => {
@@ -144,6 +219,9 @@ describe('queue-monitor/table', () => {
             ['100B', 'bytes', 100, true],
             ['>100', 'bytes', 101, true],
             ['>=1.5MB', 'bytes', 1572864, true],
+            ['>80%', 'percent', 80.1, true],
+            ['>80 %', 'percent', 80, false],
+            ['45.3', 'percent', 45.3, true],
         ] as const)('%j on a %s column tests %d as %s', (text, kind, value, expected) => {
             const parsed = numberFilter(text, kind);
             expect(parsed.ok && parsed.test ? parsed.test(value) : 'not ok').toBe(expected);
@@ -155,13 +233,17 @@ describe('queue-monitor/table', () => {
 
         it.each([
             ['10MB', 'num'],
-            ['10MB', 'flag'],
+            ['10MB', 'status'],
             ['abc', 'num'],
             ['>>5', 'num'],
             ['-5', 'num'],
             ['!=5', 'num'],
             ['5 5', 'num'],
             ['10TB', 'bytes'],
+            ['10%', 'bytes'],
+            ['80%', 'num'],
+            ['80MB', 'percent'],
+            ['80%%', 'percent'],
             ['>', 'num'],
         ] as const)('rejects %j on a %s column', (text, kind) => {
             expect(numberFilter(text, kind)).toEqual({ ok: false });
@@ -169,7 +251,7 @@ describe('queue-monitor/table', () => {
     });
 
     describe('filterRows', () => {
-        const small = makeRow({ queue: 'small', msgs: 10, usage: 1024, ingress: true });
+        const small = makeRow({ queue: 'small', msgs: 10, usage: 1024, ingress: true, egress: true });
         const big = makeRow({ queue: 'big', msgs: 5000, usage: 5 * 1048576, ingress: false });
         const unknown = makeRow({ queue: 'unknown', msgs: null, usage: null, ingress: null });
         const rows = [small, big, unknown];
@@ -177,7 +259,7 @@ describe('queue-monitor/table', () => {
 
         it('keeps every row when nothing is typed', () => {
             expect(filterRows(rows, {})).toEqual(rows);
-            expect(filterRows(rows, { msgs: '', ingress: '' })).toEqual(rows);
+            expect(filterRows(rows, { msgs: '', status: '' })).toEqual(rows);
         });
 
         it('filters a number column and drops rows with no value', () => {
@@ -195,30 +277,63 @@ describe('queue-monitor/table', () => {
             expect(filterRows(rows, { msgs: '>1', usage: '<1KB' })).toEqual([]);
         });
 
-        it('filters a flag column on or off, and drops rows with no value', () => {
-            expect(names(filterRows(rows, { ingress: 'on' }))).toEqual(['small']);
-            expect(names(filterRows(rows, { ingress: 'off' }))).toEqual(['big']);
-            expect(names(filterRows(rows, { ingress: '' }))).toEqual(['small', 'big', 'unknown']);
+        it.each(STATUSES.map(s => [s.id]))('filters the status column to %s, and drops rows with no status', id => {
+            const all = [
+                makeRow({ queue: 'enabled', ingress: true, egress: true }),
+                makeRow({ queue: 'incoming', ingress: true, egress: false }),
+                makeRow({ queue: 'outgoing', ingress: false, egress: true }),
+                makeRow({ queue: 'disabled', ingress: false, egress: false }),
+                unknown,
+            ];
+            expect(names(filterRows(all, { status: id }))).toEqual([id]);
         });
 
-        it('filters nothing for text a number column cannot read or a flag column does not offer', () => {
+        it('filters a yes-or-no column, and drops rows that do not report it', () => {
+            const all = [makeRow({ queue: 'yes', durable: true }), makeRow({ queue: 'no', durable: false }), makeRow({ queue: 'unknown', durable: null })];
+            expect(names(filterRows(all, { durable: 'yes' }))).toEqual(['yes']);
+            expect(names(filterRows(all, { durable: 'no' }))).toEqual(['no']);
+            expect(names(filterRows(all, { durable: '' }))).toEqual(['yes', 'no', 'unknown']);
+        });
+
+        it('filters the quota used by its percentage, and the quota in bytes like every bytes column', () => {
+            const all = [
+                makeRow({ queue: 'full', usage: 900 * 1048576, quotaMb: 1000 }),
+                makeRow({ queue: 'roomy', usage: 900 * 1048576, quotaMb: 5000 }),
+                makeRow({ queue: 'no quota', quotaMb: 0 }),
+            ];
+            expect(names(filterRows(all, { quotaUsed: '>=90%' }))).toEqual(['full']);
+            expect(names(filterRows(all, { quotaUsed: '<90' }))).toEqual(['roomy']);
+            expect(names(filterRows(all, { quotaMb: '>1GB' }))).toEqual(['roomy']);
+            expect(names(filterRows(all, { quotaMb: '=1000MB' }))).toEqual(['full']);
+        });
+
+        it('filters nothing for text a number column cannot read or a choice column does not offer', () => {
             expect(filterRows(rows, { msgs: '>>1' })).toEqual(rows);
-            expect(filterRows(rows, { usage: '10 parsecs', ingress: 'maybe' })).toEqual(rows);
+            expect(filterRows(rows, { usage: '10 parsecs', status: 'maybe', durable: 'maybe' })).toEqual(rows);
         });
 
         it('ignores unknown ids and text columns', () => {
-            expect(filterRows(rows, { nope: '>1', queue: 'small', vpn: 'x' })).toEqual(rows);
+            expect(filterRows(rows, { nope: '>1', queue: 'small', vpn: 'x', owner: 'nobody' })).toEqual(rows);
         });
     });
 
     describe('diffRows', () => {
-        const before = makeRow({ msgs: 100, usage: 2000, binds: 2 });
+        const before = makeRow({ msgs: 100, usage: 2000, topicCount: 2, binds: 2 });
         const previous = new Map([[rowKey(before), before]]);
 
         it('records the rise or fall of each changed number, now minus before', () => {
-            const now = makeRow({ msgs: 130, usage: 1500, binds: 2 });
+            const now = makeRow({ msgs: 130, usage: 1500, topicCount: 3, binds: 2 });
             const deltas = diffRows(previous, [now]);
-            expect(deltas.get(rowKey(now))).toEqual({ msgs: 30, usage: -500 });
+            expect(deltas.get(rowKey(now))).toEqual({ msgs: 30, usage: -500, topicCount: 1 });
+        });
+
+        it('compares the quota used by the figure shown, and leaves out flags and text', () => {
+            const was = makeRow({ usage: 500 * 1048576, quotaMb: 1000 });
+            const now = { ...was, usage: 750 * 1048576, unacked: 3, durable: false, owner: 'someone-else' };
+            expect(diffRows(new Map([[rowKey(was), was]]), [now]).get(rowKey(now))).toEqual({ usage: 250 * 1048576, quotaUsed: 25, unacked: -5 });
+
+            const hardly = { ...was, usage: was.usage! + 1 };
+            expect(diffRows(new Map([[rowKey(was), was]]), [hardly]).get(rowKey(hardly))).toEqual({ usage: 1 });
         });
 
         it('gives no entry to a row where nothing changed', () => {
@@ -229,7 +344,7 @@ describe('queue-monitor/table', () => {
             expect(diffRows(previous, [makeRow({ queue: 'billing.events', msgs: 999 })]).size).toBe(0);
         });
 
-        it('skips a number that is null in either poll, and the flags', () => {
+        it('skips a number that is null in either poll, and the status', () => {
             const now = makeRow({ msgs: null, usage: 2000, binds: 2, ingress: false });
             expect(diffRows(previous, [now]).size).toBe(0);
             const reverse = new Map([[rowKey(now), now]]);
@@ -248,15 +363,22 @@ describe('queue-monitor/table', () => {
             const cells = [...headTable(headHtml(columns, {})).querySelectorAll('tr.qmon-group-row th')];
             expect(cells.map(c => [c.textContent, c.getAttribute('colspan'), c.getAttribute('scope')])).toEqual([
                 ['', '2', 'colgroup'],
-                ['Spool', '3', 'colgroup'],
-                ['Consumers', '3', 'colgroup'],
+                ['Spool', '2', 'colgroup'],
+                ['In and out', '3', 'colgroup'],
+            ]);
+        });
+
+        it('names every group once when every column is shown', () => {
+            const cells = [...headTable(headHtml(COLUMNS, {})).querySelectorAll('tr.qmon-group-row th')];
+            expect(cells.map(c => [c.textContent, c.getAttribute('colspan')])).toEqual([
+                ['', '2'], ['Spool', '6'], ['In and out', '3'], ['Consumers', '4'], ['Message handling', '7'], ['Ownership', '3'],
             ]);
         });
 
         it('leaves out the group of a column that is not chosen', () => {
-            const cols = visibleColumns(new Set(['ingress', 'egress']));
+            const cols = visibleColumns(new Set(['binds', 'status']));
             const cells = [...headTable(headHtml(cols, {})).querySelectorAll('tr.qmon-group-row th')];
-            expect(cells.map(c => [c.textContent, c.getAttribute('colspan')])).toEqual([['', '2'], ['Consumers', '2']]);
+            expect(cells.map(c => [c.textContent, c.getAttribute('colspan')])).toEqual([['', '2'], ['In and out', '2']]);
         });
 
         it('carries each group\'s dividing line down through the heading and filter of its first column', () => {
@@ -267,8 +389,8 @@ describe('queue-monitor/table', () => {
                     .flatMap((th, i) => (th.classList.contains('qmon-group-start') ? [i] : []));
                 return [headings, filters];
             };
-            expect(marked(columns)).toEqual([['msgs', 'binds'], [2, 5]]);
-            expect(marked(visibleColumns(new Set(['ingress', 'egress'])))).toEqual([['ingress'], [2]]);
+            expect(marked(columns)).toEqual([['msgs', 'topicCount'], [2, 4]]);
+            expect(marked(visibleColumns(new Set(['binds', 'status'])))).toEqual([['binds'], [2]]);
         });
 
         it('has a sortable heading for every column, marking the number columns', () => {
@@ -278,14 +400,14 @@ describe('queue-monitor/table', () => {
             expect(headings.map(h => h.getAttribute('data-col'))).toEqual(columns.map(c => c.id));
             expect(headings.every(h => h.getAttribute('scope') === 'col')).toBe(true);
             const numeric = headings.filter(h => h.classList.contains('qmon-num')).map(h => h.getAttribute('data-col'));
-            expect(numeric).toEqual(['msgs', 'usage', 'highWater', 'binds']);
+            expect(numeric).toEqual(['msgs', 'usage', 'topicCount', 'binds']);
             const button = table.querySelector('button.qmon-sort[data-sort="usage"]')!;
             expect(button.getAttribute('type')).toBe('button');
             expect(button.textContent).toBe('Spool usage');
             expect(button.querySelector('svg')).not.toBeNull();
         });
 
-        it('has a filter cell per column: nothing for text, an input for numbers, a select for flags', () => {
+        it('has a filter cell per column: nothing for text, an input for numbers, a select for the status', () => {
             const row = headTable(headHtml(columns, {})).querySelector('tr.qmon-filter-row')!;
             expect(row.children).toHaveLength(columns.length);
             expect(row.children[0].children).toHaveLength(0);
@@ -298,20 +420,34 @@ describe('queue-monitor/table', () => {
             expect(msgs.classList.contains('form-control')).toBe(true);
             expect(row.querySelector<HTMLInputElement>('input[data-filter="usage"]')!.placeholder).toBe('>10MB');
 
-            const ingress = row.querySelector<HTMLSelectElement>('select[data-filter="ingress"]')!;
-            expect([...ingress.options].map(o => [o.value, o.textContent])).toEqual([['', 'Any'], ['on', 'On'], ['off', 'Off']]);
-            expect(ingress.getAttribute('aria-label')).toBe('Filter Incoming');
+            const status = row.querySelector<HTMLSelectElement>('select[data-filter="status"]')!;
+            expect([...status.options].map(o => [o.value, o.textContent])).toEqual([
+                ['', 'Any'], ['enabled', 'Enabled'], ['outgoing', 'Outgoing only'], ['incoming', 'Incoming only'], ['disabled', 'Disabled'],
+            ]);
+            expect(status.getAttribute('aria-label')).toBe('Filter Status');
             expect(row.querySelectorAll('input')).toHaveLength(4);
-            expect(row.querySelectorAll('select')).toHaveLength(2);
+            expect(row.querySelectorAll('select')).toHaveLength(1);
         });
 
-        it('shows the typed filters, selecting the current flag option', () => {
-            const row = headTable(headHtml(columns, { msgs: '>50', egress: 'off' })).querySelector('tr.qmon-filter-row')!;
+        it('offers Yes and No under a flag, suggests a percentage under Quota used, and leaves a text column without a filter', () => {
+            const cols = visibleColumns(new Set(['quotaUsed', 'durable', 'owner']));
+            const table = headTable(headHtml(cols, { durable: 'no' }));
+            const durable = table.querySelector<HTMLSelectElement>('select[data-filter="durable"]')!;
+            expect([...durable.options].map(o => [o.value, o.textContent])).toEqual([['', 'Any'], ['yes', 'Yes'], ['no', 'No']]);
+            expect(durable.value).toBe('no');
+            expect(durable.getAttribute('aria-label')).toBe('Filter Durable');
+            expect(table.querySelector<HTMLInputElement>('input[data-filter="quotaUsed"]')!.placeholder).toBe('>80%');
+            expect(table.querySelector('[data-filter="owner"]')).toBeNull();
+            expect(table.querySelector('th[data-col="quotaUsed"]')!.classList.contains('qmon-num')).toBe(true);
+            expect(table.querySelector('th[data-col="durable"]')!.classList.contains('qmon-num')).toBe(false);
+        });
+
+        it('shows the typed filters, selecting the current status option', () => {
+            const row = headTable(headHtml(columns, { msgs: '>50', status: 'incoming' })).querySelector('tr.qmon-filter-row')!;
             expect(row.querySelector<HTMLInputElement>('input[data-filter="msgs"]')!.value).toBe('>50');
-            const egress = row.querySelector<HTMLSelectElement>('select[data-filter="egress"]')!;
-            expect(egress.value).toBe('off');
-            expect([...egress.options].filter(o => o.selected).map(o => o.value)).toEqual(['off']);
-            expect(row.querySelector<HTMLSelectElement>('select[data-filter="ingress"]')!.value).toBe('');
+            const status = row.querySelector<HTMLSelectElement>('select[data-filter="status"]')!;
+            expect(status.value).toBe('incoming');
+            expect([...status.options].filter(o => o.selected).map(o => o.value)).toEqual(['incoming']);
         });
 
         it('escapes a typed filter value', () => {
@@ -330,29 +466,36 @@ describe('queue-monitor/table', () => {
 
         it('gives each shown column one col, in column order, with the class of its kind', () => {
             expect(classes(colsHtml(visibleColumns(DEFAULTS)))).toEqual([
-                'qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-num', 'qmon-col-flag', 'qmon-col-flag',
+                'qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-num', 'qmon-col-wide', 'qmon-col-num', 'qmon-col-status',
+            ]);
+        });
+
+        it('gives text columns a wider col, a flag that of a number, and a long heading one that holds its longest word', () => {
+            const ids = ['unacked', 'maxRedelivery', 'durable', 'owner'];
+            expect(classes(colsHtml(visibleColumns(new Set(ids)))).slice(2)).toEqual([
+                'qmon-col-wider', 'qmon-col-wide', 'qmon-col-text', 'qmon-col-num',
             ]);
         });
 
         it('gives a reduced set only the cols of its columns', () => {
-            expect(classes(colsHtml(visibleColumns(new Set(['usage', 'egress']))))).toEqual([
-                'qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-flag',
+            expect(classes(colsHtml(visibleColumns(new Set(['usage', 'status']))))).toEqual([
+                'qmon-col-vpn', 'qmon-col-queue', 'qmon-col-num', 'qmon-col-status',
             ]);
         });
     });
 
-    describe('tableMinWidthRem', () => {
+    describe('columnsWidthRem', () => {
         it('adds up the widths of every column shown', () => {
-            expect(tableMinWidthRem(visibleColumns(DEFAULTS))).toBe(55.5);
+            expect(columnsWidthRem(visibleColumns(DEFAULTS))).toBe(55.125);
         });
 
         it('is the two fixed columns alone when no other is chosen', () => {
-            expect(tableMinWidthRem(visibleColumns(new Set()))).toBe(13.5);
+            expect(columnsWidthRem(visibleColumns(new Set()))).toBe(16.875);
         });
 
         it('adds up a reduced set by kind', () => {
-            // VPN 7.5 + Queue 6 + Messages 7.25 + Incoming 6.5
-            expect(tableMinWidthRem(visibleColumns(new Set(['msgs', 'ingress'])))).toBe(27.25);
+            // VPN 7.5 + Queue 9.375 + Messages 7.25 + Status 8
+            expect(columnsWidthRem(visibleColumns(new Set(['msgs', 'status'])))).toBe(32.125);
         });
 
         it('is worked out from the widths the stylesheet gives the columns', () => {
@@ -362,10 +505,52 @@ describe('queue-monitor/table', () => {
                 return Number(m?.[1]);
             };
             const column = (id: string) => COLUMNS.filter(c => c.id === id);
-            expect(widthOf('vpn')).toBe(tableMinWidthRem(column('vpn')));
-            expect(widthOf('num')).toBe(tableMinWidthRem(column('msgs')));
-            expect(widthOf('flag')).toBe(tableMinWidthRem(column('ingress')));
+            expect(widthOf('vpn')).toBe(columnsWidthRem(column('vpn')));
+            expect(widthOf('num')).toBe(columnsWidthRem(column('msgs')));
+            expect(widthOf('wide')).toBe(columnsWidthRem(column('topicCount')));
+            expect(widthOf('wider')).toBe(columnsWidthRem(column('unacked')));
+            expect(widthOf('text')).toBe(columnsWidthRem(column('owner')));
+            expect(widthOf('status')).toBe(columnsWidthRem(column('status')));
             expect(css).not.toMatch(/\.qmon-col-queue\s*\{/);
+        });
+
+        it('gives VPN at least 120px and Queue at least 150px', () => {
+            const px = (id: string): number => columnsWidthRem(COLUMNS.filter(c => c.id === id)) * 16;
+            expect(px('vpn')).toBe(120);
+            expect(px('queue')).toBe(150);
+        });
+
+        it('is worked out from the figures the stylesheet squeezes the columns by, which leave VPN and Queue their least widths', () => {
+            const css = readSource('src/modules/queue-monitor/styles.css');
+            const names = columnsWidthRem(visibleColumns(new Set()));
+            expect(css).toContain(`.qmon-table-fit { --qmon-rem: calc((100cqw - ${names}rem) / (var(--qmon-full-rem) - ${names})); }`);
+            expect(css).not.toMatch(/\.qmon-table-fit \.qmon-col-(vpn|queue)/);
+            for (const [key, id] of [
+                ['num', 'msgs'], ['wide', 'topicCount'], ['wider', 'unacked'], ['text', 'owner'], ['status', 'status'],
+            ]) {
+                const width = columnsWidthRem(COLUMNS.filter(c => c.id === id));
+                expect(css).toContain(`.qmon-table-fit .qmon-col-${key} { width: min(${width}rem, calc(${width} * var(--qmon-rem))); }`);
+            }
+            expect(css).toContain('.qmon-table-frame { container-type: inline-size; }');
+        });
+    });
+
+    describe('the columns that stay in view', () => {
+        const css = readSource('src/modules/queue-monitor/styles.css');
+
+        it('are VPN and Queue, first in every row, under one group cell of their own', () => {
+            for (const chosen of [new Set<string>(), DEFAULTS, new Set(COLUMNS.map(c => c.id))]) {
+                const cols = visibleColumns(chosen);
+                expect(cols.slice(0, 2).map(c => c.id)).toEqual(['vpn', 'queue']);
+                expect(headTable(headHtml(cols, {})).querySelector('tr.qmon-group-row th')!.getAttribute('colspan')).toBe('2');
+            }
+        });
+
+        it('stick at the widths they have: Queue at the width of VPN, and the focus clear of both', () => {
+            const vpn = columnsWidthRem(COLUMNS.filter(c => c.id === 'vpn'));
+            const both = columnsWidthRem(visibleColumns(new Set()));
+            expect(css).toContain(`.qmon-table tr:not(.qmon-group-row) > :nth-child(2) { left: ${vpn}rem; }`);
+            expect(css).toContain(`.qmon-table-frame { scroll-padding-left: ${both}rem; }`);
         });
     });
 
@@ -376,20 +561,78 @@ describe('queue-monitor/table', () => {
             const tbody = bodyTable(bodyHtml([makeRow()], columns, new Map(), 'none'));
             const tds = tbody.querySelectorAll('tr > td');
             expect(tds).toHaveLength(columns.length);
-            expect([...tds].slice(0, 5).map(td => td.textContent)).toEqual(['vpn-1', 'orders.new', '1,200', '1.95 MB', '5 MB']);
+            expect([...tds].map(td => td.textContent)).toEqual(['vpn-1', 'orders.new', '1,200', '1.95 MB', '2', '3', 'Incoming only']);
             expect(tds[2].classList.contains('qmon-num')).toBe(true);
-            expect(tds[5].textContent).toBe('3');
-            expect(tds[6].textContent).toBe('On');
-            expect(tds[6].querySelector('span')).toBeNull();
-            expect(tds[7].querySelector('span.qmon-flag-off')!.textContent).toBe('Off');
+            expect(tds[4].classList.contains('qmon-num')).toBe(true);
+        });
+
+        it('writes the highest usage in bytes when its column is chosen', () => {
+            const tds = bodyTable(bodyHtml([makeRow()], visibleColumns(new Set(['highWater'])), new Map(), 'none')).querySelectorAll('td');
+            expect(tds[2].textContent).toBe('5 MB');
+        });
+
+        const optional = visibleColumns(new Set(CHOOSABLE_COLUMNS.map(c => c.id).filter(id => !DEFAULTS.has(id))));
+        const textsOf = (row: QueueRow): Record<string, string | null> => {
+            const tds = bodyTable(bodyHtml([row], optional, new Map(), 'none')).querySelectorAll('td');
+            return Object.fromEntries(optional.map((c, i) => [c.id, tds[i].textContent]).slice(2));
+        };
+
+        it('writes each column the picker adds with its unit', () => {
+            expect(textsOf(makeRow({ usage: 2265 * 1048576 }))).toEqual({
+                highWater: '5 MB', quotaUsed: '45.3%', quotaMb: '5,000 MB', maxMsgSize: '9.54 MB',
+                unacked: '8', access: 'exclusive', maxBinds: '1,000', maxUnacked: '10,000',
+                deadMessageQueue: '#DEAD_MSG_QUEUE', respectTtl: 'No', maxTtl: '3,600 s', redelivery: 'Yes', maxRedelivery: '5',
+                deliveryDelay: '30 s', rejectOnDiscard: 'Yes',
+                owner: 'app-orders', permission: 'Consume (1100)', durable: 'Yes',
+            });
+        });
+
+        it('says "no limit" for a zero limit, but not for a zero delay', () => {
+            expect(textsOf(makeRow({ maxTtl: 0, maxRedelivery: 0, deliveryDelay: 0 }))).toMatchObject({
+                maxTtl: '0 (no limit)', maxRedelivery: '0 (no limit)', deliveryDelay: '0 s',
+            });
+        });
+
+        it('shows a dash for each of them the broker did not report, and None for no dead message queue', () => {
+            const texts = textsOf(makeRow(UNREPORTED));
+            expect(texts.deadMessageQueue).toBe('None');
+            expect(Object.entries(texts).filter(([, text]) => text !== '-').map(([id]) => id)).toEqual(['deadMessageQueue']);
+        });
+
+        it('writes a hostile owner as text', () => {
+            const tbody = bodyTable(bodyHtml([makeRow({ owner: '<img src=x onerror=alert(1)>' })], visibleColumns(new Set(['owner'])), new Map(), 'none'));
+            expect(tbody.querySelector('img')).toBeNull();
+            expect(tbody.querySelectorAll('td')[2].textContent).toBe('<img src=x onerror=alert(1)>');
+        });
+
+        it('writes the size of a change as its column is written', () => {
+            const row = makeRow();
+            const deltas: RowDeltas = new Map([[rowKey(row), { quotaUsed: 45.3 - 45.2, quotaMb: -1000 * 1048576, maxTtl: 60 }]]);
+            const tds = bodyTable(bodyHtml([row], visibleColumns(new Set(['quotaUsed', 'quotaMb', 'maxTtl'])), deltas, 'none')).querySelectorAll('td');
+            expect([...tds].slice(2).map(td => td.getAttribute('title'))).toEqual([
+                'Rose by 0.1% since the last poll', 'Fell by 1,000 MB since the last poll', 'Rose by 60 s since the last poll',
+            ]);
+        });
+
+        it.each([
+            [true, true, 'Enabled', false, 'Incoming: On. Outgoing: On.'],
+            [true, false, 'Incoming only', true, 'Incoming: On. Outgoing: Off.'],
+            [false, true, 'Outgoing only', true, 'Incoming: Off. Outgoing: On.'],
+            [false, false, 'Disabled', true, 'Incoming: Off. Outgoing: Off.'],
+            [null, false, '-', false, 'Incoming: not reported. Outgoing: Off.'],
+        ])('writes incoming %s and outgoing %s as %s, warning unless both are on, with both in the title', (ingress, egress, text, warned, title) => {
+            const td = bodyTable(bodyHtml([makeRow({ ingress, egress })], visibleColumns(new Set(['status'])), new Map(), 'none')).querySelectorAll('td')[2];
+            expect(td.textContent).toBe(text);
+            expect(td.querySelector('span.qmon-flag-off') !== null).toBe(warned);
+            expect(td.getAttribute('title')).toBe(title);
         });
 
         it('shows a dash for a value the broker did not report', () => {
-            const row = makeRow({ msgs: null, usage: null, ingress: null });
+            const row = makeRow({ msgs: null, usage: null, topicCount: null });
             const tds = bodyTable(bodyHtml([row], columns, new Map(), 'none')).querySelectorAll('td');
             expect(tds[2].textContent).toBe('-');
             expect(tds[3].textContent).toBe('-');
-            expect(tds[6].textContent).toBe('-');
+            expect(tds[4].textContent).toBe('-');
             expect(tds[2].querySelector('.qmon-mark')!.innerHTML).toBe('');
         });
 
@@ -506,6 +749,19 @@ describe('queue-monitor/table', () => {
     describe('formatCount', () => {
         it('writes thousands separators', () => {
             expect(formatCount(1234567)).toBe('1,234,567');
+        });
+    });
+
+    describe('formatPercent', () => {
+        it.each([[0, '0%'], [0.5, '0.5%'], [45.3, '45.3%'], [100, '100%']])('writes %d as %s', (value, expected) => {
+            expect(formatPercent(value)).toBe(expected);
+        });
+    });
+
+    describe('limitFormat', () => {
+        it('writes a number with its unit, and zero as no limit', () => {
+            expect(limitFormat(' s')(3600)).toBe('3,600 s');
+            expect(limitFormat(' s')(0)).toBe('0 (no limit)');
         });
     });
 });

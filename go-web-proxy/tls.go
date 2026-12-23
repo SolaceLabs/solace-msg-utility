@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -19,6 +20,7 @@ import (
 	"log/slog"
 	"math/big"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -343,14 +345,41 @@ func appendPEMCerts(pool *x509.CertPool, data []byte) int {
 
 // certHolder holds the pair the listener serves. tls.Config.GetCertificate
 // reads it per handshake, so replacing the pair (set) reaches the next
-// handshake while open connections carry on with the one they made. Every
-// pair comes from tls.LoadX509KeyPair or tls.X509KeyPair, which fill Leaf.
+// handshake. Two things would still keep a browser on the old certificate, and
+// the holder deals with both: a resumed TLS session, in which the server sends
+// no certificate at all (serverTLS hands out no tickets), and the connection a
+// browser keeps open and reloads the page over. closeIdle ends that one once no
+// request runs on it, and closeOutdated ends it after an answer. No running
+// request is cut, and a WebSocket carries on until it closes. Every pair comes
+// from tls.LoadX509KeyPair or tls.X509KeyPair, which fill Leaf.
 type certHolder struct {
 	cur atomic.Pointer[tls.Certificate]
+
+	idleGrace time.Duration // how long a connection is idle before it may be ended
+	mu        sync.Mutex
+	conns     map[net.Conn]*servedConn // the open connections, but for WebSockets
 }
 
+// servedConn is what the holder knows of a connection: the pair its handshake
+// used (nil until then), and since when no request runs on it, zero while one
+// does. idle is guarded by certHolder.mu.
+type servedConn struct {
+	pair atomic.Pointer[tls.Certificate]
+	idle time.Time
+}
+
+// outdated reports whether the connection was made with a pair since replaced.
+func (h *certHolder) outdated(sc *servedConn) bool {
+	pair := sc.pair.Load()
+	return pair != nil && pair != h.get()
+}
+
+// certIdleGrace lets the last bytes of an answer leave: HTTP/2 calls a
+// connection idle just before it flushes them.
+const certIdleGrace = time.Second
+
 func newCertHolder(pair tls.Certificate) *certHolder {
-	h := &certHolder{}
+	h := &certHolder{idleGrace: certIdleGrace, conns: map[net.Conn]*servedConn{}}
 	h.set(pair)
 	return h
 }
@@ -359,9 +388,108 @@ func (h *certHolder) set(pair tls.Certificate) { h.cur.Store(&pair) }
 
 func (h *certHolder) get() *tls.Certificate { return h.cur.Load() }
 
-// getCertificate is the listener's tls.Config.GetCertificate.
-func (h *certHolder) getCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
-	return h.get(), nil
+// replace swaps the pair while the gateway serves, and ends the connections
+// that are idle, so a browser's next page load makes a new one.
+func (h *certHolder) replace(pair tls.Certificate) {
+	h.set(pair)
+	time.AfterFunc(h.idleGrace, h.closeIdle)
+}
+
+// connState is the server's ConnState: it keeps track of which connections are
+// idle. One that a request kept busy over a replacement ends once it is idle.
+func (h *certHolder) connState(c net.Conn, state http.ConnState) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	sc := h.conns[c]
+	if sc == nil {
+		return
+	}
+	switch state {
+	case http.StateNew, http.StateIdle:
+		sc.idle = time.Now()
+		if h.outdated(sc) {
+			time.AfterFunc(h.idleGrace, h.closeIdle)
+		}
+	case http.StateHijacked, http.StateClosed:
+		delete(h.conns, c)
+	default:
+		sc.idle = time.Time{}
+	}
+}
+
+// closeIdle ends each connection that was made with a replaced pair and has
+// been idle for idleGrace. To the browser it is the server's idle timeout.
+func (h *certHolder) closeIdle() {
+	h.mu.Lock()
+	var old []net.Conn
+	for c, sc := range h.conns {
+		if h.outdated(sc) && !sc.idle.IsZero() && time.Since(sc.idle) >= h.idleGrace {
+			old = append(old, c)
+		}
+	}
+	h.mu.Unlock() // a close reports back through connState
+	for _, c := range old {
+		_ = c.Close()
+	}
+}
+
+// serverTLS is the listener's TLS configuration. Session tickets are off: a
+// browser that resumes a session is sent no certificate and goes on showing
+// the one it remembers, for up to seven days after a replacement. Every new
+// connection makes a full handshake instead.
+func (h *certHolder) serverTLS() *tls.Config {
+	return &tls.Config{
+		MinVersion:             tls.VersionTLS12,
+		GetCertificate:         h.getCertificate,
+		SessionTicketsDisabled: true,
+	}
+}
+
+// getCertificate is the listener's tls.Config.GetCertificate. It notes the
+// pair on the connection (connContext).
+func (h *certHolder) getCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+	pair := h.get()
+	if sc := servedConnOf(hello.Context()); sc != nil {
+		sc.pair.Store(pair)
+	}
+	return pair, nil
+}
+
+type servedConnKey struct{}
+
+// connContext is the server's ConnContext: it takes the connection into the
+// holder's list. The handshake and every request on the connection find it in
+// their context.
+func (h *certHolder) connContext(ctx context.Context, c net.Conn) context.Context {
+	sc := &servedConn{}
+	h.mu.Lock()
+	h.conns[c] = sc
+	h.mu.Unlock()
+	return context.WithValue(ctx, servedConnKey{}, sc)
+}
+
+// servedConnOf is the connection connContext put in ctx, nil for none.
+func servedConnOf(ctx context.Context) *servedConn {
+	if ctx == nil { // a ClientHelloInfo that no handshake made
+		return nil
+	}
+	sc, _ := ctx.Value(servedConnKey{}).(*servedConn)
+	return sc
+}
+
+// closeOutdated ends a connection that was opened with a pair since replaced,
+// once it has answered the request at hand: "Connection: close" closes an
+// HTTP/1.1 connection and makes an HTTP/2 one finish its open streams and go
+// away. The browser's next request opens a new connection and sees the new
+// certificate. An upgrade is left alone: its Connection header is part of the
+// WebSocket handshake.
+func (h *certHolder) closeOutdated(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if sc := servedConnOf(r.Context()); sc != nil && h.outdated(sc) && r.Header.Get("Upgrade") == "" {
+			w.Header().Set("Connection", "close")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // trustState is what every outbound TLS connection verifies a broker with:
@@ -992,9 +1120,9 @@ func (m *tlsManager) writeFailed(what string, err error) error {
 
 // replaceCertificate verifies a pair, writes both files as one journaled
 // commit in the certificate's directory (certificate 0644, key 0600) and swaps
-// the listener's certificate: new handshakes use it, open connections carry
-// on. Refusals: *tlsInvalidError, errTLSReadOnly, *tlsWriteError (nothing
-// changed). It logs the subject, the expiry and the fingerprint, never the key.
+// the listener's certificate: new handshakes use it, and a connection made with
+// the old one ends while idle or after its next answer (certHolder). Refusals:
+// *tlsInvalidError, errTLSReadOnly, *tlsWriteError (nothing changed). It logs the subject, the expiry and the fingerprint, never the key.
 func (m *tlsManager) replaceCertificate(certText, keyText string) (tlsCertJSON, error) {
 	v, err := m.verifyPair(certText, keyText)
 	if err != nil {
@@ -1012,7 +1140,7 @@ func (m *tlsManager) replaceCertificate(certText, keyText string) (tlsCertJSON, 
 	if err := newJournal(filepath.Dir(m.certFile), files, m.seams.journal, m.logger).run(); err != nil {
 		return tlsCertJSON{}, m.writeFailed("certificate replacement", err)
 	}
-	m.cert.set(v.pair)
+	m.cert.replace(v.pair)
 	desc := m.describe(v.leaf)
 	m.logger.Info("TLS server certificate replaced", "subject", desc.Subject, "not_after", desc.NotAfter, "sha256_fingerprint", desc.SHA256)
 	return desc, nil

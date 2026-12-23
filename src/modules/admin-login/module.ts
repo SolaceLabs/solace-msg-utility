@@ -96,7 +96,7 @@ export const AdminLoginModule = {
             }
             app.setState('managed', {
                 admin: true, username: p.username, broker: '',
-                operate: p.operate, readOnly: p.readOnly, vpns: [], modules: p.modules,
+                operate: p.operate, readOnly: p.readOnly, vpns: [], modules: p.modules, noForwarding: p.noForwarding,
             });
             signedIn = true;
             activity.start();

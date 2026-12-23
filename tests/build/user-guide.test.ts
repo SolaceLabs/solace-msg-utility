@@ -72,6 +72,9 @@ describe('the guide\'s layout', () => {
     });
 });
 
+/** For the tests that read and parse every chapter of the manual: seconds of work on a busy machine. */
+const WHOLE_MANUAL_MS = 30_000;
+
 describe('the guide\'s chapters', () => {
     it('are those of each part\'s variant, in its order, each once: a module without one is skipped, and an entry adds its own after the base', () => {
         const root = fakeRoot({
@@ -111,7 +114,7 @@ describe('the guide\'s chapters', () => {
         expect(held.length).toBeGreaterThan(0);
         expect(new Set(held).size).toBe(held.length);
         expect(new Set(held)).toEqual(new Set(written));
-    });
+    }, WHOLE_MANUAL_MS);
 });
 
 describe('docs/user-guide.md', () => {
@@ -122,7 +125,7 @@ describe('docs/user-guide.md', () => {
         const at = made.findIndex((line, i) => line !== committed[i]);
         expect(at === -1 ? 'the same' : `line ${at + 1} should be: ${made[at]}`).toBe('the same');
         expect(committed.length).toBe(made.length);
-    });
+    }, WHOLE_MANUAL_MS);
 
     it('is written by the script when it is started as a command', async () => {
         const write = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => undefined);
@@ -135,5 +138,5 @@ describe('docs/user-guide.md', () => {
         expect(path.relative(REPO_ROOT, String(file))).toBe(path.normalize(GUIDE_FILE));
         expect(text).toBe(userGuide(REPO_ROOT, parse, GUIDE_LAYOUT));
         expect(log).toHaveBeenCalledWith(`Wrote ${GUIDE_FILE} from the chapters of the manual.`);
-    });
+    }, WHOLE_MANUAL_MS);
 });

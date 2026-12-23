@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { createUserMgmtService, type UserPayload } from '../../../src/modules/user-management/service';
 
 const PAYLOAD: UserPayload = {
-    username: 'bob', password: 'bob-password-1', admin: false, mustChangePassword: true, operate: [], readOnly: [], modules: null, rev: 0,
+    username: 'bob', password: 'bob-password-1', admin: false, mustChangePassword: true, operate: [], readOnly: [], modules: null, noForwarding: false, rev: 0,
 };
 
 const fetchMock = () => globalThis.fetch as any;
@@ -25,7 +25,7 @@ describe('user-management/service', () => {
         expect(await createUserMgmtService().saveUser({ ...PAYLOAD, rev: 3 })).toEqual({ ok: true, data: { rev: 4 } });
         expect(fetchMock()).toHaveBeenCalledWith('/managed/users/bob', expect.objectContaining({
             method: 'PUT',
-            body: JSON.stringify({ password: 'bob-password-1', admin: false, mustChangePassword: true, operate: [], readOnly: [], modules: null, rev: 3 }),
+            body: JSON.stringify({ password: 'bob-password-1', admin: false, mustChangePassword: true, operate: [], readOnly: [], modules: null, noForwarding: false, rev: 3 }),
         }));
     });
 

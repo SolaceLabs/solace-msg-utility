@@ -1,8 +1,7 @@
 /**
  * Pure SEMP v1 reply parsers for the Queue Monitor: `show queue ... detail`
- * for the table's rows, and, for one queue's popup, `show queue ... detail`
- * (every figure, setting and consumer) and `show queue ... rates`
- * (throughput). Split from the service so the XML logic can be unit-tested
+ * for the table's rows and, with the consumers and the alerts, for one queue's
+ * popup, which adds `show queue ... rates` (throughput). Split from the service so the XML logic can be unit-tested
  * without mocking fetch.
  *
  * Each reply has tables mapping a field to the element that holds it, and one
@@ -10,7 +9,7 @@
  * edit. A missing or unreadable element is null, never zero, and never throws.
  */
 
-/** One queue's row in the table. A value the broker did not report is null. */
+/** One queue's row: every field a column of the table can show. A value the broker did not report is null. */
 export interface QueueRow {
     vpn: string;
     queue: string;
@@ -19,9 +18,37 @@ export interface QueueRow {
     usage: number | null;
     /** Bytes. */
     highWater: number | null;
+    /** MB. */
+    quotaMb: number | null;
+    /** Bytes. */
+    maxMsgSize: number | null;
+    /** The number of topic subscriptions. */
+    topicCount: number | null;
     binds: number | null;
     ingress: boolean | null;
     egress: boolean | null;
+    /** Delivered messages not yet acknowledged. */
+    unacked: number | null;
+    /** The broker's text, e.g. `exclusive` or `non-exclusive`. */
+    access: string | null;
+    maxBinds: number | null;
+    /** Per consumer. */
+    maxUnacked: number | null;
+    /** Null when the queue has none. */
+    deadMessageQueue: string | null;
+    respectTtl: boolean | null;
+    /** Seconds; 0 means no limit. */
+    maxTtl: number | null;
+    redelivery: boolean | null;
+    /** 0 means no limit. */
+    maxRedelivery: number | null;
+    /** Seconds. */
+    deliveryDelay: number | null;
+    rejectOnDiscard: boolean | null;
+    owner: string | null;
+    /** What other users may do; the broker's text, e.g. `Consume (1100)`. */
+    permission: string | null;
+    durable: boolean | null;
 }
 
 /** The eight throughput figures of one queue. */
@@ -46,35 +73,6 @@ export interface QueueThreshold {
     clear: number | null;
 }
 
-/** The settings of a queue that a poll does not change. */
-export interface QueueSettings {
-    /** The broker's text, e.g. `exclusive` or `non-exclusive`. */
-    access: string | null;
-    durable: boolean | null;
-    owner: string | null;
-    /** The broker's text, e.g. `Consume (1100)`. */
-    permission: string | null;
-    /** Bytes. */
-    maxMsgSize: number | null;
-    /** Per consumer. */
-    maxUnacked: number | null;
-    /** Null when the queue has none. */
-    deadMessageQueue: string | null;
-    respectTtl: boolean | null;
-    /** Seconds; 0 means no limit. */
-    maxTtl: number | null;
-    redelivery: boolean | null;
-    /** 0 means no limit. */
-    maxRedelivery: number | null;
-    /** Seconds. */
-    deliveryDelay: number | null;
-    rejectOnDiscard: boolean | null;
-    /** The spool usage alert; null when the reply lists none. */
-    spoolAlert: QueueThreshold | null;
-    /** The consumer count alert; null when the reply lists none. */
-    bindAlert: QueueThreshold | null;
-}
-
 /** One client bound to a queue. */
 export interface QueueConsumer {
     name: string;
@@ -88,17 +86,13 @@ export interface QueueConsumer {
     windowSize: number | null;
 }
 
-/** What the `detail` reply of one queue holds, apart from the throughput. */
+/** What the `detail` reply of one queue holds, apart from the throughput: its row, its consumers and its alerts. */
 export interface QueueInfo extends QueueRow {
-    /** MB. */
-    quotaMb: number | null;
-    /** Delivered messages not yet acknowledged. */
-    unacked: number | null;
-    maxBinds: number | null;
-    /** The number of topic subscriptions; a change tells the caller to read them again. */
-    topicCount: number | null;
     consumers: QueueConsumer[];
-    settings: QueueSettings;
+    /** The spool usage alert; null when the reply lists none. */
+    spoolAlert: QueueThreshold | null;
+    /** The consumer count alert; null when the reply lists none. */
+    bindAlert: QueueThreshold | null;
 }
 
 /** Everything the popup of one queue shows that changes from poll to poll. */
@@ -117,31 +111,20 @@ interface FieldSpec {
     read?: 'status' | 'flag' | 'text';
 }
 
-/** Under `<queue><info>`: the table's row. */
+/** Under `<queue><info>`: the row. */
 const ROW_FIELDS: readonly FieldSpec[] = [
     { field: 'msgs', element: 'num-messages-spooled' },
     { field: 'usage', element: 'current-spool-usage-in-bytes' },
     { field: 'highWater', element: 'high-water-mark-in-bytes' },
+    { field: 'quotaMb', element: 'quota' },
+    { field: 'maxMsgSize', element: 'max-message-size' },
+    { field: 'topicCount', element: 'topic-subscription-count' },
     { field: 'binds', element: 'bind-count' },
     { field: 'ingress', element: 'ingress-config-status', read: 'status' },
     { field: 'egress', element: 'egress-config-status', read: 'status' },
-];
-
-/** Under `<queue><info>`: the figures the popup adds to the row's. */
-const INFO_FIELDS: readonly FieldSpec[] = [
-    { field: 'quotaMb', element: 'quota' },
     { field: 'unacked', element: 'total-delivered-unacked-msgs' },
-    { field: 'maxBinds', element: 'max-bind-count' },
-    { field: 'topicCount', element: 'topic-subscription-count' },
-];
-
-/** Under `<queue><info>`: the settings. */
-const SETTINGS_FIELDS: readonly FieldSpec[] = [
     { field: 'access', element: 'access-type', read: 'text' },
-    { field: 'durable', element: 'durable', read: 'flag' },
-    { field: 'owner', element: 'owner', read: 'text' },
-    { field: 'permission', element: 'others-permission', read: 'text' },
-    { field: 'maxMsgSize', element: 'max-message-size' },
+    { field: 'maxBinds', element: 'max-bind-count' },
     { field: 'maxUnacked', element: 'max-delivered-unacked-msgs-per-flow' },
     { field: 'deadMessageQueue', element: 'dead-message-queue', read: 'text' },
     { field: 'respectTtl', element: 'respect-ttl', read: 'flag' },
@@ -150,6 +133,9 @@ const SETTINGS_FIELDS: readonly FieldSpec[] = [
     { field: 'maxRedelivery', element: 'max-redelivery' },
     { field: 'deliveryDelay', element: 'delivery-delay' },
     { field: 'rejectOnDiscard', element: 'reject-msg-to-sender-on-discard', read: 'flag' },
+    { field: 'owner', element: 'owner', read: 'text' },
+    { field: 'permission', element: 'others-permission', read: 'text' },
+    { field: 'durable', element: 'durable', read: 'flag' },
 ];
 
 /** Under `<queue><info><event><event-thresholds>`: each alert's percentages. */
@@ -245,7 +231,7 @@ function listedQueue(doc: XMLDocument, vpn: string, queue: string) {
     return listedQueues(doc).find(q => q.vpn === vpn && q.queue === queue) ?? null;
 }
 
-/** Spool and consumer figures from a `show queue ... detail` reply, one row per listed queue. */
+/** The figures and settings from a `show queue ... detail` reply, one row per listed queue. */
 export function detailRows(doc: XMLDocument): QueueRow[] {
     return listedQueues(doc).map(({ vpn, queue, info }) => ({
         vpn,
@@ -287,13 +273,9 @@ export function parseQueueInfo(doc: XMLDocument, vpn: string, queue: string): Qu
         vpn,
         queue,
         ...readFields<Omit<QueueRow, 'vpn' | 'queue'>>(info, ROW_FIELDS),
-        ...readFields<Pick<QueueInfo, 'quotaMb' | 'unacked' | 'maxBinds' | 'topicCount'>>(info, INFO_FIELDS),
         consumers: readConsumers(info),
-        settings: {
-            ...readFields<Omit<QueueSettings, 'spoolAlert' | 'bindAlert'>>(info, SETTINGS_FIELDS),
-            spoolAlert: readThreshold(info, 'spool-usage'),
-            bindAlert: readThreshold(info, 'bind-count'),
-        },
+        spoolAlert: readThreshold(info, 'spool-usage'),
+        bindAlert: readThreshold(info, 'bind-count'),
     };
 }
 

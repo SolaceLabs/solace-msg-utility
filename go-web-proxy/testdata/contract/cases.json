@@ -11,9 +11,9 @@
             "operate": [{ "brokers": "*", "msgVpns": "*", "queues": "*" }],
             "readOnly": [],
             "brokers": [
-              { "broker": "b1", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
-              { "broker": "b2", "msgVpns": [{ "name": "v9" }] },
-              { "broker": "b3", "msgVpns": [{ "name": "v3" }] }
+              { "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
+              { "broker": "b2", "id": "0000000000000002", "msgVpns": [{ "name": "v9" }] },
+              { "broker": "b3", "id": "0000000000000003", "msgVpns": [{ "name": "v3" }] }
             ],
             "modules": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"]
           }
@@ -29,7 +29,7 @@
             "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
             "operate": [],
             "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }],
-            "brokers": [{ "broker": "b1", "msgVpns": [{ "name": "v1" }] }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }] }],
             "modules": ["queue-browser"]
           }
         }
@@ -45,8 +45,8 @@
             "operate": [{ "brokers": "b1", "msgVpns": "v2", "queues": "orders.*" }],
             "readOnly": [{ "brokers": "b2", "msgVpns": "*", "queues": "*" }],
             "brokers": [
-              { "broker": "b1", "msgVpns": [{ "name": "v2" }] },
-              { "broker": "b2", "msgVpns": [{ "name": "v9" }] }
+              { "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v2" }] },
+              { "broker": "b2", "id": "0000000000000002", "msgVpns": [{ "name": "v9" }] }
             ],
             "modules": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"]
           }
@@ -133,7 +133,7 @@
             "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
             "operate": [],
             "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }],
-            "brokers": [{ "broker": "b1", "msgVpns": [{ "name": "v1" }] }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }] }],
             "modules": ["queue-browser"]
           }
         }
@@ -152,11 +152,11 @@
         {
           "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1" }, "status": 200,
           "headers": { "Content-Type": "application/json", "Cache-Control": "no-store" },
-          "response": { "smfPath": "/managed/smf/b1/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw" }
+          "response": { "smfPath": "/managed/smf/b1~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } }
         },
         {
           "as": "operator", "method": "POST", "path": "/managed/dial", "body": { "broker": "b2", "vpn": "v9" }, "status": 200,
-          "response": { "smfPath": "/managed/smf/b2/v9", "vpn": "v9", "user": "u9", "pass": "cli-b2v9-pw" }
+          "response": { "smfPath": "/managed/smf/b2~0000000000000002/v9", "vpn": "v9", "user": "u9", "pass": "cli-b2v9-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } }
         }
       ]
     },
@@ -186,7 +186,7 @@
         { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "connectsPerMinute": 1 } }, "status": 200, "response": { "rev": "<rev>" } },
         {
           "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1" }, "status": 200,
-          "response": { "smfPath": "/managed/smf/b1/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw" }
+          "response": { "smfPath": "/managed/smf/b1~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } }
         },
         {
           "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1" }, "status": 429,
@@ -196,7 +196,7 @@
         { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b2", "vpn": "v9" }, "status": 404, "response": { "error": "not_found" } },
         {
           "as": "operator", "method": "POST", "path": "/managed/dial", "body": { "broker": "b2", "vpn": "v9" }, "status": 200,
-          "response": { "smfPath": "/managed/smf/b2/v9", "vpn": "v9", "user": "u9", "pass": "cli-b2v9-pw" }
+          "response": { "smfPath": "/managed/smf/b2~0000000000000002/v9", "vpn": "v9", "user": "u9", "pass": "cli-b2v9-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } }
         }
       ]
     },
@@ -353,7 +353,73 @@
             "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
             "operate": [],
             "readOnly": [{ "brokers": "b1", "msgVpns": "v2", "queues": "*" }],
-            "brokers": [{ "broker": "b1", "msgVpns": [{ "name": "v2" }] }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v2" }] }],
+            "modules": ["queue-browser"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "users: forwarding turned off is stored as sent, the user's profile says so at once, and a save without it allows forwarding again",
+      "steps": [
+        {
+          "as": "admin", "method": "PUT", "path": "/managed/users/viewer",
+          "body": { "rev": 1, "password": "", "admin": false, "operate": [], "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }], "modules": ["queue-browser"], "noForwarding": true },
+          "status": 200, "response": { "rev": 2 }
+        },
+        {
+          "as": "viewer", "method": "GET", "path": "/managed/me", "status": 200,
+          "response": {
+            "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
+            "operate": [],
+            "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }] }],
+            "modules": ["queue-browser"],
+            "noForwarding": true
+          }
+        },
+        {
+          "as": "admin", "method": "PUT", "path": "/managed/users/newbie",
+          "body": { "rev": 0, "password": "newbie-password-1", "admin": false, "operate": [], "readOnly": [], "modules": null, "noForwarding": true },
+          "status": 200, "response": { "rev": 3 }
+        },
+        {
+          "as": "admin", "method": "GET", "path": "/managed/users", "status": 200,
+          "response": {
+            "users": [
+              {
+                "username": "admin", "rev": 1, "admin": true, "mustChangePassword": false, "twoFactor": false,
+                "operate": [{ "brokers": "*", "msgVpns": "*", "queues": "*" }], "readOnly": [], "modules": null
+              },
+              {
+                "username": "viewer", "rev": 2, "admin": false, "mustChangePassword": false, "twoFactor": false,
+                "operate": [], "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }], "modules": ["queue-browser"], "noForwarding": true
+              },
+              {
+                "username": "operator", "rev": 1, "admin": false, "mustChangePassword": false, "twoFactor": false,
+                "operate": [{ "brokers": "b1", "msgVpns": "v2", "queues": "orders.*" }],
+                "readOnly": [{ "brokers": "b2", "msgVpns": "*", "queues": "*" }], "modules": null
+              },
+              {
+                "username": "newbie", "rev": 3, "admin": false, "mustChangePassword": false, "twoFactor": false,
+                "operate": [], "readOnly": [], "modules": null, "noForwarding": true
+              }
+            ],
+            "modules": { "catalog": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"], "offered": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"], "userDefault": "all" }
+          }
+        },
+        {
+          "as": "admin", "method": "PUT", "path": "/managed/users/viewer",
+          "body": { "rev": 2, "password": "", "admin": false, "operate": [], "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }], "modules": ["queue-browser"] },
+          "status": 200, "response": { "rev": 4 }
+        },
+        {
+          "as": "viewer", "method": "GET", "path": "/managed/me", "status": 200,
+          "response": {
+            "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
+            "operate": [],
+            "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }] }],
             "modules": ["queue-browser"]
           }
         }
@@ -373,7 +439,7 @@
             "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
             "operate": [],
             "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }],
-            "brokers": [{ "broker": "b1", "msgVpns": [{ "name": "v1" }] }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }] }],
             "modules": ["queue-browser"]
           }
         },
@@ -565,7 +631,7 @@
         },
         {
           "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1" }, "status": 200,
-          "response": { "smfPath": "/managed/smf/b1/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw" }
+          "response": { "smfPath": "/managed/smf/b1~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } }
         }
       ]
     },
@@ -600,7 +666,7 @@
             "username": "operator", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
             "operate": [{ "brokers": "b1", "msgVpns": "v2", "queues": "orders.*" }],
             "readOnly": [{ "brokers": "b2", "msgVpns": "*", "queues": "*" }],
-            "brokers": [{ "broker": "b1", "msgVpns": [{ "name": "v2" }] }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v2" }] }],
             "modules": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"]
           }
         }
@@ -618,7 +684,7 @@
               "tls": { "insecureSkipVerify": false, "standardRoots": true },
               "logLevel": "warn",
               "access": { "allow": [], "trustedProxies": [] },
-              "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 20 },
+              "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 20, "connectRetries": 1, "connectTimeoutSeconds": 10, "reconnectRetries": 1, "reconnectWaitSeconds": 3 },
               "login": { "maxFailures": 5, "perClient": true, "clientMaxFailures": 10, "resetMinutes": 15, "backoffSeconds": 30, "maxBackoffSeconds": 900, "unauthenticatedPerMinute": 1000, "passwordMinLength": 12, "twoFactorMinutes": 10, "twoFactor": "optional" },
               "modules": { "offered": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"], "userDefault": "all" },
               "audit": { "stdout": false, "access": false, "onFailure": "continue" }
@@ -743,7 +809,7 @@
               "tls": { "insecureSkipVerify": false, "standardRoots": true },
               "logLevel": "warn",
               "access": { "allow": ["192.0.2.0/24", "2001:db8::/32", "2001:db8:abcd:1000::/52", "fe80::1:0:0:1/128"], "trustedProxies": [] },
-              "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 20 },
+              "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 20, "connectRetries": 1, "connectTimeoutSeconds": 10, "reconnectRetries": 1, "reconnectWaitSeconds": 3 },
               "login": { "maxFailures": 5, "perClient": true, "clientMaxFailures": 10, "resetMinutes": 15, "backoffSeconds": 30, "maxBackoffSeconds": 900, "unauthenticatedPerMinute": 1000, "passwordMinLength": 12, "twoFactorMinutes": 10, "twoFactor": "optional" },
               "modules": { "offered": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"], "userDefault": "all" },
               "audit": { "stdout": false, "access": false, "onFailure": "continue" }
@@ -769,8 +835,8 @@
             "operate": [{ "brokers": "b1", "msgVpns": "v2", "queues": "orders.*" }],
             "readOnly": [{ "brokers": "b2", "msgVpns": "*", "queues": "*" }],
             "brokers": [
-              { "broker": "b1", "msgVpns": [{ "name": "v2" }] },
-              { "broker": "b2", "msgVpns": [{ "name": "v9" }] }
+              { "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v2" }] },
+              { "broker": "b2", "id": "0000000000000002", "msgVpns": [{ "name": "v9" }] }
             ],
             "modules": []
           }
@@ -797,7 +863,7 @@
               "tls": { "insecureSkipVerify": false, "standardRoots": true },
               "logLevel": "warn",
               "access": { "allow": [], "trustedProxies": [] },
-              "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 50 },
+              "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 50, "connectRetries": 1, "connectTimeoutSeconds": 10, "reconnectRetries": 1, "reconnectWaitSeconds": 3 },
               "login": { "maxFailures": 5, "perClient": false, "clientMaxFailures": 3, "resetMinutes": 5, "backoffSeconds": 30, "maxBackoffSeconds": 900, "unauthenticatedPerMinute": 1000, "passwordMinLength": 16, "twoFactorMinutes": 2, "twoFactor": "optional" },
               "modules": { "offered": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"], "userDefault": "all" },
               "audit": { "stdout": false, "access": false, "onFailure": "continue" }
@@ -843,7 +909,7 @@
               "tls": { "insecureSkipVerify": true, "standardRoots": true },
               "logLevel": "warn",
               "access": { "allow": [], "trustedProxies": [] },
-              "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 20 },
+              "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 20, "connectRetries": 1, "connectTimeoutSeconds": 10, "reconnectRetries": 1, "reconnectWaitSeconds": 3 },
               "login": { "maxFailures": 5, "perClient": true, "clientMaxFailures": 10, "resetMinutes": 15, "backoffSeconds": 30, "maxBackoffSeconds": 900, "unauthenticatedPerMinute": 1000, "passwordMinLength": 12, "twoFactorMinutes": 10, "twoFactor": "optional" },
               "modules": { "offered": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"], "userDefault": "all" },
               "audit": { "stdout": false, "access": false, "onFailure": "continue" }
@@ -1589,7 +1655,11 @@
               "session": {
                 "idleMinutes": 5,
                 "absoluteMinutes": 30,
-                "connectsPerMinute": 20
+                "connectsPerMinute": 20,
+                "connectRetries": 1,
+                "connectTimeoutSeconds": 10,
+                "reconnectRetries": 1,
+                "reconnectWaitSeconds": 3
               },
               "login": {
                 "maxFailures": 5,
@@ -1655,6 +1725,7 @@
             "brokers": [
               {
                 "broker": "b1",
+                "id": "0000000000000001",
                 "msgVpns": [
                   {
                     "name": "v1"
@@ -1786,7 +1857,7 @@
       "steps": [
         {
           "as": "admin", "method": "POST", "path": "/managed/dial", "body": { "broker": "b3", "vpn": "v3" }, "status": 200,
-          "response": { "smfPath": "/managed/smf/b3/v3", "vpn": "v3", "user": "u3", "pass": "cli-b3v3-pw" }
+          "response": { "smfPath": "/managed/smf/b3~0000000000000003/v3", "vpn": "v3", "user": "u3", "pass": "cli-b3v3-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } }
         }
       ]
     },
@@ -2402,7 +2473,7 @@
             "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
             "operate": [],
             "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }],
-            "brokers": [{ "broker": "b1", "msgVpns": [{ "name": "v1" }] }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }] }],
             "modules": ["queue-browser"]
           }
         },
@@ -2427,9 +2498,9 @@
             "operate": [{ "brokers": "*", "msgVpns": "*", "queues": "*" }],
             "readOnly": [],
             "brokers": [
-              { "broker": "b1", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
-              { "broker": "b2", "msgVpns": [{ "name": "v9" }] },
-              { "broker": "b3", "msgVpns": [{ "name": "v3" }] }
+              { "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
+              { "broker": "b2", "id": "0000000000000002", "msgVpns": [{ "name": "v9" }] },
+              { "broker": "b3", "id": "0000000000000003", "msgVpns": [{ "name": "v3" }] }
             ],
             "modules": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"]
           }
@@ -2445,9 +2516,9 @@
             "operate": [{ "brokers": "*", "msgVpns": "*", "queues": "*" }],
             "readOnly": [],
             "brokers": [
-              { "broker": "b1", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
-              { "broker": "b2", "msgVpns": [{ "name": "v9" }] },
-              { "broker": "b3", "msgVpns": [{ "name": "v3" }] }
+              { "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
+              { "broker": "b2", "id": "0000000000000002", "msgVpns": [{ "name": "v9" }] },
+              { "broker": "b3", "id": "0000000000000003", "msgVpns": [{ "name": "v3" }] }
             ],
             "modules": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"]
           }
@@ -2463,9 +2534,9 @@
             "operate": [{ "brokers": "*", "msgVpns": "*", "queues": "*" }],
             "readOnly": [],
             "brokers": [
-              { "broker": "b1", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
-              { "broker": "b2", "msgVpns": [{ "name": "v9" }] },
-              { "broker": "b3", "msgVpns": [{ "name": "v3" }] }
+              { "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
+              { "broker": "b2", "id": "0000000000000002", "msgVpns": [{ "name": "v9" }] },
+              { "broker": "b3", "id": "0000000000000003", "msgVpns": [{ "name": "v3" }] }
             ],
             "modules": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"]
           }
@@ -2498,9 +2569,9 @@
             "operate": [{ "brokers": "*", "msgVpns": "*", "queues": "*" }],
             "readOnly": [],
             "brokers": [
-              { "broker": "b1", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
-              { "broker": "b2", "msgVpns": [{ "name": "v9" }] },
-              { "broker": "b3", "msgVpns": [{ "name": "v3" }] }
+              { "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }, { "name": "v2" }] },
+              { "broker": "b2", "id": "0000000000000002", "msgVpns": [{ "name": "v9" }] },
+              { "broker": "b3", "id": "0000000000000003", "msgVpns": [{ "name": "v3" }] }
             ],
             "modules": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"]
           }
@@ -2623,6 +2694,126 @@
         {"as": "viewer", "method": "POST", "path": "/managed/connections/vpns", "body": {"broker": "", "hostname": "host9", "semp": {"scheme": "https", "port": "943", "user": "reader", "pass": "typed-pw"}}, "status": 403, "response": {"error": "forbidden"}},
         {"method": "POST", "path": "/managed/connections/vpns", "body": {"broker": "", "hostname": "host9", "semp": {"scheme": "https", "port": "943", "user": "reader", "pass": "typed-pw"}}, "status": 401, "response": {"error": "unauthenticated"}},
         {"as": "admin", "method": "GET", "path": "/managed/connections/vpns", "status": 404, "response": {"error": "not_found"}}
+      ]
+    },
+    {
+      "name": "settings: the messaging connect settings are held to their bounds and handed out by the next dial",
+      "steps": [
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "connectRetries": 11 } }, "status": 422, "response": { "error": "invalid", "field": "settings", "reason": "key \"session.connectRetries\" has invalid value \"11\": must be 0 to 10" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "connectTimeoutSeconds": 0 } }, "status": 422, "response": { "error": "invalid", "field": "settings", "reason": "key \"session.connectTimeoutSeconds\" has invalid value \"0\": must be 1 to 60" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "reconnectRetries": -1 } }, "status": 422, "response": { "error": "invalid", "field": "settings", "reason": "key \"session.reconnectRetries\" has invalid value \"-1\": must be 0 to 100" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "reconnectWaitSeconds": 61 } }, "status": 422, "response": { "error": "invalid", "field": "settings", "reason": "key \"session.reconnectWaitSeconds\" has invalid value \"61\": must be 1 to 60" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "connectRetries": 0, "connectTimeoutSeconds": 15, "reconnectRetries": 5, "reconnectWaitSeconds": 4 } }, "status": 200, "response": { "rev": "<rev>" } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1" }, "status": 200, "response": { "smfPath": "/managed/smf/b1~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 0, "connectTimeoutMs": 15000, "reconnectRetries": 5, "reconnectWaitMs": 4000 } } }
+      ]
+    },
+    {
+      "name": "settings: connectsPerMinute must hold one connect and its reconnects, but for the default retries",
+      "steps": [
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "reconnectRetries": 100 } }, "status": 422, "response": { "error": "invalid", "field": "settings", "reason": "key \"session.connectsPerMinute\" has invalid value \"20\": with the retries and the wait set here, one connect and its reconnects can use 22 in a minute; raise it to 22, or set fewer retries or a longer wait" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "connectsPerMinute": 7, "connectRetries": 2, "reconnectRetries": 4 } }, "status": 422, "response": { "error": "invalid", "field": "settings", "reason": "key \"session.connectsPerMinute\" has invalid value \"7\": with the retries and the wait set here, one connect and its reconnects can use 8 in a minute; raise it to 8, or set fewer retries or a longer wait" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "connectsPerMinute": 8, "connectRetries": 2, "reconnectRetries": 4 } }, "status": 200, "response": { "rev": "<rev>" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "connectsPerMinute": 7 } }, "status": 422, "response": { "error": "invalid", "field": "settings", "reason": "key \"session.connectsPerMinute\" has invalid value \"7\": with the retries and the wait set here, one connect and its reconnects can use 8 in a minute; raise it to 8, or set fewer retries or a longer wait" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/settings", "body": { "rev": "<settings-rev>", "session": { "connectsPerMinute": 1, "connectRetries": 1, "reconnectRetries": 1 } }, "status": 200, "response": { "rev": "<rev>" } }
+      ]
+    },
+    {
+      "name": "dial: the id decides which broker is meant, and the answer names that one",
+      "steps": [
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1", "id": "0000000000000001" }, "status": 200, "response": { "smfPath": "/managed/smf/b1~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1", "id": "0000000000000002" }, "status": 404, "response": { "error": "not_found" } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1", "id": "00000000000000ff" }, "status": 404, "response": { "error": "not_found" } },
+        { "as": "operator", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v9", "id": "0000000000000002" }, "status": 200, "response": { "smfPath": "/managed/smf/b2~0000000000000002/v9", "vpn": "v9", "user": "u9", "pass": "cli-b2v9-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } } }
+      ]
+    },
+    {
+      "name": "relay: a broker named with an id that is none is not_found",
+      "steps": [
+        { "as": "viewer", "method": "GET", "path": "/managed/relay/b1~/SEMP/v2/monitor/about", "status": 404, "response": { "error": "not_found" } },
+        { "as": "viewer", "method": "GET", "path": "/managed/relay/b1~xyz/SEMP/v2/monitor/about", "status": 404, "response": { "error": "not_found" } },
+        { "as": "viewer", "method": "GET", "path": "/managed/relay/b1~0000000000000009/SEMP/v2/monitor/about", "status": 404, "response": { "error": "not_found" } }
+      ]
+    },
+    {
+      "name": "connections: a rename that takes the access rows along; the old name is free, and a connected session goes on",
+      "steps": [
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1" }, "status": 200, "response": { "smfPath": "/managed/smf/b1~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } } },
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b1", "body": { "rev": 1, "rename": { "to": "b9", "updateAccess": true }, "hostname": "host1", "semp": { "port": "1943", "user": "mon", "pass": "" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u1", "pass": "" }, { "name": "v2", "user": "u2", "pass": "" }] } }, "status": 200, "response": { "rev": 2 } },
+        {
+          "as": "viewer", "method": "GET", "path": "/managed/me", "status": 200,
+          "response": {
+            "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
+            "operate": [],
+            "readOnly": [{ "brokers": "b9", "msgVpns": "v1", "queues": "*" }],
+            "brokers": [{ "broker": "b9", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }] }],
+            "modules": ["queue-browser"]
+          }
+        },
+        { "as": "viewer", "method": "GET", "path": "/managed/relay/b1~0000000000000001/SEMP/v2/monitor/about", "upstream": { "url": "https://host1:1943/SEMP/v2/monitor/about", "status": 200, "headers": { "Content-Type": "application/json" }, "body": "{\"data\":{}}" }, "status": 200, "response": { "data": {} } },
+        { "as": "viewer", "method": "GET", "path": "/managed/relay/b9~0000000000000001/SEMP/v2/monitor/about", "upstream": { "url": "https://host1:1943/SEMP/v2/monitor/about", "status": 200, "headers": { "Content-Type": "application/json" }, "body": "{\"data\":{}}" }, "status": 200, "response": { "data": {} } },
+        { "as": "viewer", "method": "GET", "path": "/managed/relay/b1/SEMP/v2/monitor/about", "status": 404, "response": { "error": "not_found" } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1" }, "status": 404, "response": { "error": "not_found" } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1", "id": "0000000000000001" }, "status": 200, "response": { "smfPath": "/managed/smf/b9~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b9", "vpn": "v1", "id": "0000000000000001" }, "status": 200, "response": { "smfPath": "/managed/smf/b9~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } } },
+        { "as": "operator", "method": "GET", "path": "/managed/me", "status": 200, "response": { "username": "operator", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false }, "operate": [{ "brokers": "b9", "msgVpns": "v2", "queues": "orders.*" }], "readOnly": [{ "brokers": "b2", "msgVpns": "*", "queues": "*" }], "brokers": [{ "broker": "b9", "id": "0000000000000001", "msgVpns": [{ "name": "v2" }] }, { "broker": "b2", "id": "0000000000000002", "msgVpns": [{ "name": "v9" }] }], "modules": ["queue-browser", "queue-copy", "queue-subscription-explorer", "queue-monitor"] } }
+      ]
+    },
+    {
+      "name": "connections: a rename that leaves the access rows; only a session that was connected goes on, also beside a new connection under the old name",
+      "steps": [
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1" }, "status": 200, "response": { "smfPath": "/managed/smf/b1~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } } },
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b1", "body": { "rev": 1, "rename": { "to": "b9", "updateAccess": false }, "hostname": "host1", "semp": { "port": "1943", "user": "mon", "pass": "" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u1", "pass": "" }, { "name": "v2", "user": "u2", "pass": "" }] } }, "status": 200, "response": { "rev": 2 } },
+        {
+          "as": "viewer", "method": "GET", "path": "/managed/me", "status": 200,
+          "response": {
+            "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
+            "operate": [],
+            "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }],
+            "brokers": [],
+            "modules": ["queue-browser"]
+          }
+        },
+        { "as": "viewer", "method": "GET", "path": "/managed/relay/b1~0000000000000001/SEMP/v2/monitor/about", "upstream": { "url": "https://host1:1943/SEMP/v2/monitor/about", "status": 200, "headers": { "Content-Type": "application/json" }, "body": "{\"data\":{}}" }, "status": 200, "response": { "data": {} } },
+        { "as": "operator", "method": "GET", "path": "/managed/relay/b1~0000000000000001/SEMP/v2/monitor/about", "status": 404, "response": { "error": "not_found" } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1" }, "status": 404, "response": { "error": "not_found" } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b9", "vpn": "v1" }, "status": 404, "response": { "error": "not_found" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b1", "body": { "rev": 0, "hostname": "host4", "semp": { "port": "1943", "user": "mon", "pass": "semp-new-pw" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u4", "pass": "cli-new-pw" }] } }, "status": 200, "response": { "rev": 3 } },
+        {
+          "as": "viewer", "method": "GET", "path": "/managed/me", "status": 200,
+          "response": {
+            "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
+            "operate": [],
+            "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000004", "msgVpns": [{ "name": "v1" }] }],
+            "modules": ["queue-browser"]
+          }
+        },
+        { "as": "viewer", "method": "GET", "path": "/managed/relay/b1~0000000000000001/SEMP/v2/monitor/about", "upstream": { "url": "https://host1:1943/SEMP/v2/monitor/about", "status": 200, "headers": { "Content-Type": "application/json" }, "body": "{\"data\":{}}" }, "status": 200, "response": { "data": {} } },
+        { "as": "viewer", "method": "GET", "path": "/managed/relay/b1~0000000000000004/SEMP/v2/monitor/about", "upstream": { "url": "https://host4:1943/SEMP/v2/monitor/about", "status": 200, "headers": { "Content-Type": "application/json" }, "body": "{\"data\":{}}" }, "status": 200, "response": { "data": {} } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1", "id": "0000000000000001" }, "status": 200, "response": { "smfPath": "/managed/smf/b9~0000000000000001/v1", "vpn": "v1", "user": "u1", "pass": "cli-b1v1-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } } },
+        { "as": "viewer", "method": "POST", "path": "/managed/dial", "body": { "broker": "b1", "vpn": "v1", "id": "0000000000000004" }, "status": 200, "response": { "smfPath": "/managed/smf/b1~0000000000000004/v1", "vpn": "v1", "user": "u4", "pass": "cli-new-pw", "sdk": { "connectRetries": 1, "connectTimeoutMs": 10000, "reconnectRetries": 1, "reconnectWaitMs": 3000 } } }
+      ]
+    },
+    {
+      "name": "connections: each refusal of a rename changes nothing, and the same name is no rename",
+      "steps": [
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b1", "body": { "rev": 1, "rename": { "to": "b2", "updateAccess": true }, "hostname": "host1", "semp": { "port": "1943", "user": "mon", "pass": "" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u1", "pass": "" }, { "name": "v2", "user": "u2", "pass": "" }] } }, "status": 409, "response": { "error": "exists" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b1", "body": { "rev": 7, "rename": { "to": "b2", "updateAccess": true }, "hostname": "host1", "semp": { "port": "1943", "user": "mon", "pass": "" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u1", "pass": "" }, { "name": "v2", "user": "u2", "pass": "" }] } }, "status": 409, "response": { "error": "stale", "rev": 1 } },
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b8", "body": { "rev": 1, "rename": { "to": "b9", "updateAccess": true }, "hostname": "host1", "semp": { "port": "1943", "user": "mon", "pass": "" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u1", "pass": "" }, { "name": "v2", "user": "u2", "pass": "" }] } }, "status": 404, "response": { "error": "not_found" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b1", "body": { "rev": 1, "rename": { "to": "b 9", "updateAccess": true }, "hostname": "host1", "semp": { "port": "1943", "user": "mon", "pass": "" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u1", "pass": "" }, { "name": "v2", "user": "u2", "pass": "" }] } }, "status": 422, "response": { "error": "invalid", "field": "connection", "reason": "broker \"b 9\" must be 1 to 64 characters from A-Z a-z 0-9 . _ -, not only dots" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b1", "body": { "rev": 0, "rename": { "to": "b9", "updateAccess": true }, "hostname": "host1", "semp": { "port": "1943", "user": "mon", "pass": "" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u1", "pass": "" }, { "name": "v2", "user": "u2", "pass": "" }] } }, "status": 422, "response": { "error": "invalid", "field": "connection", "reason": "A new connection has no name to change. Save it under the name it is to have." } },
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b1", "body": { "rev": 1, "rename": { "to": "b9", "extra": 1 }, "hostname": "host1", "semp": { "port": "1943", "user": "mon", "pass": "" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u1", "pass": "" }, { "name": "v2", "user": "u2", "pass": "" }] } }, "status": 400, "response": { "error": "bad_request" } },
+        { "as": "admin", "method": "PUT", "path": "/managed/connections/b1", "body": { "rev": 1, "rename": { "to": "b1", "updateAccess": true }, "hostname": "host1", "semp": { "port": "1943", "user": "mon", "pass": "" }, "client": { "port": "1443", "msgVpns": [{ "name": "v1", "user": "u1", "pass": "" }, { "name": "v2", "user": "u2", "pass": "" }] } }, "status": 200, "response": { "rev": 1 } },
+        {
+          "as": "viewer", "method": "GET", "path": "/managed/me", "status": 200,
+          "response": {
+            "username": "viewer", "admin": false, "twoFactor": { "mode": "optional", "enrolled": false },
+            "operate": [],
+            "readOnly": [{ "brokers": "b1", "msgVpns": "v1", "queues": "*" }],
+            "brokers": [{ "broker": "b1", "id": "0000000000000001", "msgVpns": [{ "name": "v1" }] }],
+            "modules": ["queue-browser"]
+          }
+        }
       ]
     }
   ]

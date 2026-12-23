@@ -42,6 +42,15 @@
         </div>
     </div>
 
+    <!-- Shown while the name of a saved connection is being changed. -->
+    <div id="conn-mgmt-rename" class="form-group conn-mgmt-rename hidden">
+        <label class="switch-field">
+            <span class="switch"><input type="checkbox" id="conn-mgmt-rename-access" checked><span class="switch-slider"></span></span> Update user access rows that name this broker
+        </label>
+        <div id="conn-mgmt-rename-affected" class="text-body-sm" aria-live="polite"></div>
+        <p class="text-secondary text-body-sm m-0">Users who are connected now stay connected; only a new connect uses the new name.</p>
+    </div>
+
     <!-- Each address is one row, read as a URL: scheme, hostname, port, then
          the path the broker sits under when a reverse proxy serves it: a small
          "+ URL path" button on the labels' line until a path is added

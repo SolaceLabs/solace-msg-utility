@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// The SEMP relay: /managed/relay/{broker}/SEMP... forwards a signed-in user's
+// The SEMP relay: /managed/relay/{broker~id}/SEMP... forwards a signed-in user's
 // SEMP request to a provisioned broker with the broker's stored credential,
 // which never reaches the browser, over the connection's SEMP scheme (https
 // unless the record says http). It is read-only by rule:
@@ -55,6 +55,7 @@ var relayResponseHeaders = []string{"Content-Type", "Content-Length", "Content-E
 // relayPath is a request path the relay accepted.
 type relayPath struct {
 	broker  string
+	id      string // the connection (connid.go); "" when the path has none
 	rawTail string // escaped, as received: /SEMP/v2/...
 	tail    string // decoded
 	v1      bool   // exactly /SEMP
@@ -66,23 +67,25 @@ type relayPath struct {
 // allow-lists above are the whole story in both directions.
 type sempRelay struct {
 	store    *store
+	sessions *sessions
 	upstream http.RoundTripper
 	inFlight *userCounter
 	logger   *slog.Logger
 	audit    *auditor // the audit trail (audit.go); nil records nothing
 }
 
-func newSEMPRelay(st *store, upstream http.RoundTripper, logger *slog.Logger) *sempRelay {
+func newSEMPRelay(st *store, ss *sessions, upstream http.RoundTripper, logger *slog.Logger) *sempRelay {
 	if upstream == nil {
 		upstream = http.DefaultTransport
 	}
-	return &sempRelay{store: st, upstream: upstream, inFlight: newUserCounter(relayMaxInFlight), logger: logger}
+	return &sempRelay{store: st, sessions: ss, upstream: upstream, inFlight: newUserCounter(relayMaxInFlight), logger: logger}
 }
 
 // ServeHTTP runs behind managedHandler's gates (session, throttle, cross-site
 // writes, forced password change), so sessionOf(r) is set.
 func (rl *sempRelay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	user := sessionOf(r).user
+	as := sessionOf(r)
+	user := as.user
 	// cop.Check passes safe methods, so cross-site reads are refused here.
 	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
 		rl.logger.Warn("semp relay refused a cross-site read", "user", user, "origin", r.Header.Get("Origin"), "sec_fetch_site", site)
@@ -143,12 +146,13 @@ func (rl *sempRelay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "read_only")
 		return
 	}
-	target, ok := rl.store.sempTarget(user, p.broker)
+	target, ok := rl.store.sempTarget(user, connRef{name: p.broker, id: p.id, since: rl.sessions.dialledAt(as.id, p.id)})
 	if !ok {
 		rl.logger.Warn("semp relay denied", "user", user, "broker", p.broker)
 		writeError(w, http.StatusNotFound, "not_found")
 		return
 	}
+	p.broker = target.broker // its name now, for the log and the audit trail
 	if !rl.inFlight.acquire(user) {
 		rl.logger.Warn("semp relay limited: too many requests in flight", "user", user, "broker", p.broker, "max_in_flight", relayMaxInFlight)
 		writeRateLimited(w, time.Second)
@@ -222,8 +226,8 @@ func (rl *sempRelay) forward(w http.ResponseWriter, out *http.Request, user, bro
 	rl.logger.Debug("semp relayed", "user", user, "broker", broker, "method", out.Method, "status", resp.StatusCode, "bytes", n, "err", err)
 }
 
-// parseRelayPath accepts /managed/relay/{broker}/SEMP and
-// /managed/relay/{broker}/SEMP/v2/{at least one more segment}, from the
+// parseRelayPath accepts /managed/relay/{broker~id}/SEMP and
+// /managed/relay/{broker~id}/SEMP/v2/{at least one more segment}, from the
 // escaped path: ServeMux leaves encoded dot segments in place, so every
 // decoded segment is checked here (safeSegment).
 func parseRelayPath(escaped string) (relayPath, bool) {
@@ -240,7 +244,8 @@ func parseRelayPath(escaped string) (relayPath, bool) {
 		}
 		decoded[i] = d
 	}
-	if !validName(brokerPattern, decoded[0]) || len(decoded) < 2 || decoded[1] != "SEMP" {
+	broker, id, ok := parseConnSegment(decoded[0])
+	if !ok || len(decoded) < 2 || decoded[1] != "SEMP" {
 		return relayPath{}, false
 	}
 	tail := decoded[1:]
@@ -249,7 +254,8 @@ func parseRelayPath(escaped string) (relayPath, bool) {
 		return relayPath{}, false
 	}
 	return relayPath{
-		broker:  decoded[0],
+		broker:  broker,
+		id:      id,
 		rawTail: "/" + strings.Join(segs[1:], "/"),
 		tail:    "/" + strings.Join(tail, "/"),
 		v1:      v1,

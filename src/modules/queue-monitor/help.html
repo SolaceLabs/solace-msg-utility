@@ -2,22 +2,22 @@
     <h2>Queue Monitor</h2>
     <p class="manual-lead">Watch every queue on the broker in one table, and open any queue to see its message rates, consumers, topic subscriptions and settings. Read the broker once, or turn on <strong>Auto-refresh</strong> to read it every 30 seconds.</p>
     <p>Queue Monitor needs the <strong>SEMP connection</strong> from the Connections page. Until SEMP is connected, the page shows <strong>Connection Required</strong> in place of everything below.</p>
-    <p>The table holds one row for each queue. Its columns are the spool (<strong>Messages</strong>, <strong>Spool usage</strong> and <strong>Highest usage</strong>) and the consumers (<strong>Consumers</strong>, <strong>Incoming</strong> and <strong>Outgoing</strong>). If you signed in to a gateway, the page reads only the Message VPNs provisioned for you, and shows only the queues your access covers.</p>
-    <p>Each column keeps its width. A long VPN or queue name wraps onto further lines and its row grows taller. If the window is too narrow for the columns you chose, the table scrolls sideways.</p>
+    <p>The table holds one row for each queue. Its columns are the spool (<strong>Messages</strong> and <strong>Spool usage</strong>) and what goes in and out (<strong>Subscriptions</strong>, <strong>Consumers</strong> and <strong>Status</strong>). <strong>Columns</strong> offers more: the quota, the consumer limits, how messages are handled and who owns the queue. If you signed in to a gateway, the page reads only the Message VPNs provisioned for you, and shows only the queues your access covers.</p>
+    <p>Each column keeps its width. A long VPN or queue name wraps onto further lines and its row grows taller. If the window is too narrow for the columns you chose, the table scrolls sideways while <strong>VPN</strong> and <strong>Queue</strong> stay in place, or squeezes them all into view when <strong>Fit to window</strong> is on.</p>
 
     <h3>The page at a glance</h3>
     <figure class="manual-figure">
-        <img src="help/page.svg" width="760" height="372" alt="The Queue Monitor page: a toolbar with the Auto-refresh switch turned on, a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings and a filter row under them, and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.">
+        <img src="help/page.svg" width="760" height="372" alt="The Queue Monitor page: a toolbar with the Auto-refresh switch turned on, a Refresh data button, the time of the last read, a Fit to window switch turned off and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings and a filter row under them, and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.">
         <figcaption>Queue Monitor, reading the queues of the <code>prod</code> and <code>test</code> VPNs whose names start with <code>orders</code> or <code>billing</code>.</figcaption>
     </figure>
     <ol class="manual-callouts">
         <li><strong>Auto-refresh</strong> turns reading every 30 seconds on and off; the word beside it says <strong>On</strong> or <strong>Off</strong>. <strong>Refresh data</strong> reads the broker at once.</li>
         <li>The status: when the table was last read and, with Auto-refresh on, how long until the next read. While a read is under way it shows the progress, and when the page is paused it says <strong>Paused</strong>.</li>
-        <li><strong>Columns</strong> chooses which columns the table shows. The counter beside it says how many queues the table holds.</li>
+        <li><strong>Columns</strong> chooses which columns the table shows. <strong>Fit to window</strong> squeezes them all into view instead of scrolling the table sideways. The counter says how many queues the table holds.</li>
         <li><strong>VPNs</strong> chooses which Message VPNs are read.</li>
         <li><strong>Queue name</strong> narrows the read to the queues whose names match.</li>
         <li>The headings. Click one to sort the table by it.</li>
-        <li>The filter row: one box under each number column, and a choice under each On or Off column.</li>
+        <li>The filter row: one box under each number column, and a choice under <strong>Status</strong> and every Yes or No column.</li>
         <li>A number that rose since the previous read: an up arrow on an amber tint.</li>
         <li>A number that fell since the previous read: a down arrow on a teal tint.</li>
         <li>A queue's name. Press it to open the queue's popup.</li>
@@ -51,30 +51,76 @@
         </thead>
         <tbody>
             <tr><td>A number column</td><td>A comparison and a number: <code>&gt;1000</code>, <code>&gt;=5</code>, <code>&lt;10</code> or <code>=0</code>.</td></tr>
-            <tr><td>A bytes column</td><td>The same, with a unit: <code>&gt;10MB</code>.</td></tr>
-            <tr><td><strong>Incoming</strong> and <strong>Outgoing</strong></td><td>Choose <strong>Any</strong>, <strong>On</strong> or <strong>Off</strong>.</td></tr>
+            <tr><td>A bytes column</td><td>The same, with a unit: <code>&gt;10MB</code>. <strong>Quota</strong> and <strong>Max message size</strong> are bytes columns too.</td></tr>
+            <tr><td><strong>Quota used</strong></td><td>The same, with or without a percent sign: <code>&gt;80%</code>.</td></tr>
+            <tr><td><strong>Status</strong></td><td>Choose <strong>Any</strong>, <strong>Enabled</strong>, <strong>Outgoing only</strong>, <strong>Incoming only</strong> or <strong>Disabled</strong>.</td></tr>
+            <tr><td>A Yes or No column</td><td>Choose <strong>Any</strong>, <strong>Yes</strong> or <strong>No</strong>.</td></tr>
         </tbody>
     </table>
-    <p>A row is shown only when it passes every box you filled in.</p>
+    <p>A text column, such as <strong>Owner</strong>, has no filter. Sort by it to bring equal values together. A row is shown only when it passes every box you filled in.</p>
 
     <h3>Sorting</h3>
-    <p>Click a heading to sort the table by that column. Click it again to reverse the order.</p>
+    <p>Click a heading to sort the table by that column. Click it again to reverse the order. The first click on <strong>Status</strong> puts the queues that are not fully enabled at the top, and the first click on a Yes or No column puts <strong>No</strong> at the top.</p>
 
     <h3>Choosing the columns</h3>
-    <p>Press <strong>Columns</strong> and tick the columns you want. The browser remembers your choice.</p>
+    <p>Press <strong>Columns</strong> and tick the columns you want. The browser remembers your choice. <strong>Back to the usual columns</strong> shows the five below again and hides the rest.</p>
     <table>
         <thead>
-            <tr><th>Column</th><th>What it holds</th></tr>
+            <tr><th>Usual column</th><th>What it holds</th></tr>
         </thead>
         <tbody>
             <tr><td><strong>Messages</strong></td><td>The messages spooled on the queue.</td></tr>
             <tr><td><strong>Spool usage</strong></td><td>The spool the queue uses now.</td></tr>
-            <tr><td><strong>Highest usage</strong></td><td>The most spool the queue has used.</td></tr>
+            <tr><td><strong>Subscriptions</strong></td><td>How many topic subscriptions the queue has. Open the queue to see the topics.</td></tr>
             <tr><td><strong>Consumers</strong></td><td>The consumers bound to the queue.</td></tr>
-            <tr><td><strong>Incoming</strong></td><td>Whether the queue accepts messages: On or Off.</td></tr>
-            <tr><td><strong>Outgoing</strong></td><td>Whether the queue delivers messages: On or Off.</td></tr>
+            <tr><td><strong>Status</strong></td><td>Whether the queue accepts messages (incoming) and delivers them (outgoing). Hover over it to see the two apart.</td></tr>
         </tbody>
     </table>
+    <p>The other columns are hidden until you tick them. They come with the same read, so showing them asks nothing more of the broker. <strong>0 (no limit)</strong> means that the queue sets no limit.</p>
+    <table>
+        <thead>
+            <tr><th>Group</th><th>Column</th><th>What it holds</th></tr>
+        </thead>
+        <tbody>
+            <tr><td>Spool</td><td><strong>Highest usage</strong></td><td>The most spool the queue has used.</td></tr>
+            <tr><td>Spool</td><td><strong>Quota used</strong></td><td>How much of its quota the queue's spool uses, as a percentage.</td></tr>
+            <tr><td>Spool</td><td><strong>Quota</strong></td><td>The most spool the queue may use, in MB.</td></tr>
+            <tr><td>Spool</td><td><strong>Max message size</strong></td><td>The largest message the queue accepts.</td></tr>
+            <tr><td>Consumers</td><td><strong>Unacknowledged</strong></td><td>The messages delivered but not yet acknowledged.</td></tr>
+            <tr><td>Consumers</td><td><strong>Access type</strong></td><td>Whether one consumer receives at a time (exclusive) or all of them share the messages (non-exclusive).</td></tr>
+            <tr><td>Consumers</td><td><strong>Max consumers</strong></td><td>The most consumers that may be bound at once.</td></tr>
+            <tr><td>Consumers</td><td><strong>Max unacknowledged per consumer</strong></td><td>The most unacknowledged messages one consumer may hold.</td></tr>
+            <tr><td>Message handling</td><td><strong>Dead message queue</strong></td><td>The queue that receives messages this one gives up on, or <strong>None</strong>.</td></tr>
+            <tr><td>Message handling</td><td><strong>Respect TTL</strong></td><td>Whether messages expire after their time to live.</td></tr>
+            <tr><td>Message handling</td><td><strong>Max TTL</strong></td><td>The longest time to live the queue allows, in seconds.</td></tr>
+            <tr><td>Message handling</td><td><strong>Redelivery</strong></td><td>Whether a message may be delivered again.</td></tr>
+            <tr><td>Message handling</td><td><strong>Max redeliveries</strong></td><td>How many times a message may be delivered again.</td></tr>
+            <tr><td>Message handling</td><td><strong>Delivery delay</strong></td><td>How long the queue holds a message before it delivers it, in seconds.</td></tr>
+            <tr><td>Message handling</td><td><strong>Reject to sender on discard</strong></td><td>Whether the sender is told when the queue discards a message.</td></tr>
+            <tr><td>Ownership</td><td><strong>Owner</strong></td><td>The client username that owns the queue.</td></tr>
+            <tr><td>Ownership</td><td><strong>Permission for other users</strong></td><td>What client usernames other than the owner may do with the queue.</td></tr>
+            <tr><td>Ownership</td><td><strong>Durable</strong></td><td>Whether the queue stays when no client is bound to it.</td></tr>
+        </tbody>
+    </table>
+    <p>The status is one of these. Anything but <strong>Enabled</strong> is written in red. A dash (<strong>-</strong>) means the broker did not report it.</p>
+    <table>
+        <thead>
+            <tr><th>Status</th><th>What the queue does</th></tr>
+        </thead>
+        <tbody>
+            <tr><td><strong>Enabled</strong></td><td>Accepts messages and delivers them.</td></tr>
+            <tr><td><strong>Incoming only</strong></td><td>Accepts messages, but delivers none.</td></tr>
+            <tr><td><strong>Outgoing only</strong></td><td>Delivers the messages it holds, but accepts no new one.</td></tr>
+            <tr><td><strong>Disabled</strong></td><td>Neither accepts nor delivers messages.</td></tr>
+        </tbody>
+    </table>
+
+    <h4>Fitting the columns to the window</h4>
+    <p><strong>Fit to window</strong> decides what happens when the columns are wider than the window. The browser remembers it.</p>
+    <ul>
+        <li><strong>Off</strong>, as it starts: every column keeps its width, and the table scrolls sideways. <strong>VPN</strong> and <strong>Queue</strong> stay in place at the left, so you always see which queue a row is for.</li>
+        <li><strong>On</strong>: the columns are narrowed so that all of them stay in view. <strong>VPN</strong> and <strong>Queue</strong> keep enough width for their names to be read; the others share the rest. Long headings, names and numbers wrap onto further lines. In a window with room to spare nothing changes.</li>
+    </ul>
 
     <h3>Change marks</h3>
     <p>After each read, the page compares every number with the one from the read before. A number that rose has an up arrow on an amber tint. A number that fell has a down arrow on a teal tint. The tints show direction only: a rise is not good or bad in itself. Hover over a marked number to see by how much it changed. The popup marks its numbers the same way.</p>

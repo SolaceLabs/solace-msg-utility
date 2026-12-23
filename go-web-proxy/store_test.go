@@ -746,6 +746,7 @@ func TestValidateConn_LeavesBrokerUsernamesToTheSave(t *testing.T) {
 
 func TestStore_ProfileAndEntitlement(t *testing.T) {
 	s := newStoreWithFixtures(t)
+	countConnIDs(s) // a random id could hold one of the digits looked for below
 	if _, ok := s.profile("ghost", defaultConfig().modules); ok {
 		t.Error("unknown user has no profile")
 	}
@@ -766,7 +767,7 @@ func TestStore_ProfileAndEntitlement(t *testing.T) {
 			t.Errorf("the profile holds %s: %s", leak, raw)
 		}
 	}
-	if tg, ok := s.smfTarget("admin", "b1", "v1"); !ok || tg.port != "1443" || tg.pass != "cli-b1v1-pw" {
+	if tg, ok := s.smfTarget("admin", connRef{name: "b1"}, "v1"); !ok || tg.port != "1443" || tg.pass != "cli-b1v1-pw" {
 		t.Errorf("an unquoted YAML port must become a string, the password opaque: %+v", tg)
 	}
 
@@ -1522,6 +1523,7 @@ func TestStore_SameViewAgreesWithTheOutput(t *testing.T) {
 		"read-only":     func(u *userRec) { u.ReadOnly = nil },
 		"modules":       func(u *userRec) { u.Modules = &[]string{} },
 		"modules gone":  func(u *userRec) { u.Modules = nil },
+		"no forwarding": func(u *userRec) { u.NoForwarding = true },
 		"empty operate": func(u *userRec) { u.Operate = []permRow{} },
 	}
 	for name, edit := range userEdits {
@@ -2052,7 +2054,7 @@ func TestStore_Race_ReadersNeverSeeHalfAnImport(t *testing.T) {
 					}
 				}
 				s.profile("admin", defaultConfig().modules)
-				s.sempTarget("admin", "b1")
+				s.sempTarget("admin", connRef{name: "b1"})
 			}
 		}()
 	}
@@ -2091,10 +2093,10 @@ func TestStore_ConnectionSchemes(t *testing.T) {
 				t.Fatal(err)
 			}
 			putConn(t, s, rec)
-			if st, ok := s.sempTarget("viewer", "b1"); !ok || st.scheme != c.sempScheme {
+			if st, ok := s.sempTarget("viewer", connRef{name: "b1"}); !ok || st.scheme != c.sempScheme {
 				t.Errorf("SEMP target: %+v %v, want scheme %s", st, ok, c.sempScheme)
 			}
-			if mt, ok := s.smfTarget("viewer", "b1", "v1"); !ok || mt.scheme != c.smfScheme {
+			if mt, ok := s.smfTarget("viewer", connRef{name: "b1"}, "v1"); !ok || mt.scheme != c.smfScheme {
 				t.Errorf("SMF target: %+v %v, want scheme %s", mt, ok, c.smfScheme)
 			}
 		})
@@ -2135,10 +2137,10 @@ func TestStore_ClientHostname(t *testing.T) {
 				t.Fatal(err)
 			}
 			putConn(t, s, rec)
-			if st, ok := s.sempTarget("viewer", "b1"); !ok || st.host != "host1" {
+			if st, ok := s.sempTarget("viewer", connRef{name: "b1"}); !ok || st.host != "host1" {
 				t.Errorf("SEMP target: %+v %v, want host host1", st, ok)
 			}
-			if mt, ok := s.smfTarget("viewer", "b1", "v1"); !ok || mt.host != c.wantSMF {
+			if mt, ok := s.smfTarget("viewer", connRef{name: "b1"}, "v1"); !ok || mt.host != c.wantSMF {
 				t.Errorf("SMF target: %+v %v, want host %s", mt, ok, c.wantSMF)
 			}
 		})
@@ -2185,11 +2187,11 @@ func TestStore_URLPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	putConn(t, s, rec)
-	st, ok := s.sempTarget("viewer", "b1")
+	st, ok := s.sempTarget("viewer", connRef{name: "b1"})
 	if !ok || st.path != "/semp/b1" {
 		t.Errorf("SEMP target: %+v %v, want path /semp/b1", st, ok)
 	}
-	mt, ok := s.smfTarget("viewer", "b1", "v1")
+	mt, ok := s.smfTarget("viewer", connRef{name: "b1"}, "v1")
 	if !ok || mt.path != "/smf/b1" {
 		t.Errorf("SMF target: %+v %v, want path /smf/b1", mt, ok)
 	}

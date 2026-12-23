@@ -29,7 +29,7 @@
     <p>You can bind up to <strong>3 queues at once</strong>. Switch between them in <strong>Bound Queues</strong>; each queue keeps its own messages. To stop receiving messages from a queue, select it and press <strong>Unbind</strong>. <strong>Unbind</strong> also discards the messages the page had read from that queue; bind it again to read them afresh.</p>
     <aside class="manual-note">
         <p>The table is a snapshot. Another application may have consumed a message since you bound the queue, so a message you see here may no longer be on the broker.</p>
-        <p>The page keeps the latest messages of each queue: as many as <strong>Max Messages per Queue</strong> allows (in Advanced Settings on the Connections page), and never more than 32 MiB. The oldest messages go first, at whichever limit is reached first.</p>
+        <p>The page keeps the latest messages of each queue: as many as <strong>Max Messages per Queue</strong> allows, and never more than 32 MiB. You set it on the Connections page: for a Direct connection in <strong>Advanced Settings</strong>, and for a Provisioned connection, where this app offers one, in <strong>Session Settings</strong> on the Provisioned tab. The oldest messages go first, at whichever limit is reached first.</p>
     </aside>
     <h4>When the broker ends a binding</h4>
     <p>The broker can end a binding for good: the queue is deleted or its egress is disabled, your permissions change, or an administrator unbinds the client. A message then says <code>Queue "&lt;name&gt;" was disconnected: &lt;reason&gt;. Bind it again to continue.</code> The queue leaves <strong>Bound Queues</strong> and frees its place. If it was on show, the page moves to the next bound queue. Bind it again once the cause is fixed.</p>
@@ -113,7 +113,7 @@
     </aside>
 
     <h3>Forwarding messages</h3>
-    <p>Forwarding sends a copy of one or more messages to another destination. The original stays on its queue.</p>
+    <p>Forwarding sends a copy of one or more messages to another destination. The original stays on its queue. On a Provisioned connection an administrator can switch forwarding off for your account: the page then shows no <strong>Forward</strong>, above the table or on a row.</p>
     <ol class="manual-steps">
         <li>Tick the messages and press <strong>Forward</strong> above the table, or press the forward button on one row.</li>
         <li><strong>Forward Message</strong> opens and lists the messages to send.</li>

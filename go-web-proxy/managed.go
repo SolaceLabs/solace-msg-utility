@@ -488,6 +488,7 @@ type userJSON struct {
 	Operate            []permJSON `json:"operate"`
 	ReadOnly           []permJSON `json:"readOnly"`
 	Modules            *[]string  `json:"modules"`
+	NoForwarding       bool       `json:"noForwarding,omitempty"` // left out for a user who may forward
 }
 
 // userListJSON is a user in the list answer: the view plus the rev a save or a
@@ -523,8 +524,8 @@ func queryRev(r *http.Request) (rev int, ok bool) {
 
 // userSaveJSON is the PUT /managed/users/{name} body. The username comes from
 // the path. Password is plaintext over TLS, hashed here; "" keeps it on edit.
-// Modules null or absent means the deployment default. MustChangePassword is
-// stored as sent; absent means false. Rev is the rev the admin read the user
+// Modules null or absent means the deployment default. MustChangePassword and
+// NoForwarding are stored as sent; absent means false. Rev is the rev the admin read the user
 // at, 0 for a new user.
 type userSaveJSON struct {
 	Rev                bodyRev    `json:"rev"`
@@ -534,6 +535,7 @@ type userSaveJSON struct {
 	Operate            []permJSON `json:"operate"`
 	ReadOnly           []permJSON `json:"readOnly"`
 	Modules            *[]string  `json:"modules"`
+	NoForwarding       bool       `json:"noForwarding"`
 }
 
 // modulesJSON is what the user editor needs to offer module choices.
@@ -589,12 +591,20 @@ type connListJSON struct {
 
 // connSaveJSON is the PUT /managed/connections/{broker} body; the broker name
 // comes from the path. Rev is the rev the admin read the connection at, 0 for
-// a new one.
+// a new one. Rename, when present, gives the connection another name.
 type connSaveJSON struct {
-	Rev      bodyRev    `json:"rev"`
-	Hostname string     `json:"hostname"`
-	Semp     sempJSON   `json:"semp"`
-	Client   clientJSON `json:"client"`
+	Rev      bodyRev         `json:"rev"`
+	Rename   *connRenameJSON `json:"rename"`
+	Hostname string          `json:"hostname"`
+	Semp     sempJSON        `json:"semp"`
+	Client   clientJSON      `json:"client"`
+}
+
+// connRenameJSON is the new name, and whether the access rows that name the
+// connection by its old one are rewritten.
+type connRenameJSON struct {
+	To           string `json:"to"`
+	UpdateAccess bool   `json:"updateAccess"`
 }
 
 func permsToRows(in []permJSON) []permRow {
@@ -639,6 +649,7 @@ func userToOutput(u userRec) userJSON {
 	return userJSON{
 		Username: u.Username, Admin: u.Admin, MustChangePassword: u.MustChangePassword,
 		Operate: rowsToPerms(u.Operate), ReadOnly: rowsToPerms(u.ReadOnly), Modules: u.Modules,
+		NoForwarding: u.NoForwarding,
 	}
 }
 
@@ -708,7 +719,8 @@ func (h *managedHandler) storeFailed(w http.ResponseWriter, r *http.Request, op 
 // target's sessions, the requester's own included: an admin who changes their
 // own password signs in again. mustChangePassword is stored as sent (absent
 // means false) and ends no session: it limits the user's next sign-in to the
-// password page.
+// password page. noForwarding is stored as sent too and ends no session: the
+// page follows it when it next reads the profile.
 //
 // What needs no store state comes first (422 invalid, 400 rev_required), and
 // the password is policy-checked and hashed before the writer lock. Inside it
@@ -744,7 +756,8 @@ func (h *managedHandler) saveUser(w http.ResponseWriter, r *http.Request, call *
 	rev := body.Rev.n
 	call.action = userSaveAction(rev > 0)
 	rec := userRec{Username: name, Admin: body.Admin, MustChangePassword: body.MustChangePassword,
-		Operate: permsToRows(body.Operate), ReadOnly: permsToRows(body.ReadOnly), Modules: body.Modules}
+		Operate: permsToRows(body.Operate), ReadOnly: permsToRows(body.ReadOnly), Modules: body.Modules,
+		NoForwarding: body.NoForwarding}
 	if old, found := userNamed(h.store.listUsers(), name); rev > 0 && found {
 		// Read outside the lock, for the audit entry's list of parts only. An
 		// accepted save means the user's rev has not moved since the admin
@@ -763,7 +776,7 @@ func (h *managedHandler) saveUser(w http.ResponseWriter, r *http.Request, call *
 	h.log(r).Info("user saved", "target", name, "created", rev == 0, "admin", body.Admin,
 		"password_set", body.Password != "", "must_change_password", body.MustChangePassword,
 		"operate_rows", len(body.Operate), "read_only_rows", len(body.ReadOnly),
-		"modules", modulesAttr(body.Modules), "sessions_ended", got.dropSessions, "rev", got.rev)
+		"modules", modulesAttr(body.Modules), "forwarding", !body.NoForwarding, "sessions_ended", got.dropSessions, "rev", got.rev)
 	writeJSON(w, http.StatusOK, map[string]int{"rev": got.rev})
 }
 
@@ -794,6 +807,9 @@ func userChanges(old, next userRec, newPassword bool) []string {
 	}
 	if !sameModules(old.Modules, next.Modules) {
 		out = append(out, "modules")
+	}
+	if old.NoForwarding != next.NoForwarding {
+		out = append(out, "forwarding")
 	}
 	return out
 }
@@ -864,13 +880,22 @@ func (h *managedHandler) listConnections(w http.ResponseWriter, _ *http.Request)
 }
 
 // saveConnection creates (rev 0) or edits (rev above 0) a connection and
-// answers 200 with its rev. The order of refusals is saveUser's.
+// answers 200 with its rev. The order of refusals is saveUser's. An edit may
+// rename the connection (body.Rename): a name that is taken is 409 exists.
+// The entry in the audit trail stands under the old name and says the new one,
+// the choice about the access rows and the users whose rows were rewritten.
 func (h *managedHandler) saveConnection(w http.ResponseWriter, r *http.Request, call *auditCall) {
 	var body connSaveJSON
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	rec := body.toRec(r.PathValue("broker"))
+	broker := r.PathValue("broker")
+	ren := &connRename{from: broker}
+	rec := body.toRec(broker)
+	if body.Rename != nil && body.Rename.To != broker {
+		rec.Broker, ren.access = body.Rename.To, body.Rename.UpdateAccess
+	}
+	renamed := rec.Broker != broker
 	if err := validateConn(rec); err != nil {
 		writeInvalid(w, "connection", err.Error())
 		return
@@ -884,11 +909,30 @@ func (h *managedHandler) saveConnection(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	rev := body.Rev.n
+	if renamed && rev == 0 {
+		writeInvalid(w, "connection", "A new connection has no name to change. Save it under the name it is to have.")
+		return
+	}
 	call.action = connectionSaveAction(rev > 0)
-	if old, found := connectionNamed(h.store.listConnections(), rec.Broker); rev > 0 && found {
+	if old, found := connectionNamed(h.store.listConnections(), broker); rev > 0 && found {
 		call.changed = connChanges(old, rec)
 	}
-	got, err := h.store.saveConnection(r.Context(), sessionOf(r).user, rec, rev, h.committed(r, call, h.wroteConnections))
+	if renamed {
+		call.detail = "renamed to " + rec.Broker + ", access rows left as they were"
+		if ren.access {
+			call.detail = "renamed to " + rec.Broker + ", access rows updated"
+		}
+	}
+	got, err := h.store.renameConnection(r.Context(), sessionOf(r).user, rec, rev, ren, h.committed(r, call, func() []auditWrote {
+		wrote := h.wroteConnections()
+		if len(ren.users) > 0 {
+			wrote = append(wrote, h.wroteUsers()...)
+			for _, u := range ren.users {
+				call.changed = append(call.changed, "access of "+u)
+			}
+		}
+		return wrote
+	}))
 	if err != nil {
 		h.storeFailed(w, r, "saveConnection", err)
 		return
@@ -905,6 +949,9 @@ func (h *managedHandler) saveConnection(w http.ResponseWriter, r *http.Request, 
 		"appliance", rec.Client.Hostname != "", "client_hostname", rec.clientHost(), "client_scheme", orTLS(rec.Client.Scheme, clientTLS),
 		"client_port", string(rec.Client.Port), "client_path", rec.Client.URLPath,
 		"vpns", vpns, "vpn_passwords_set", newPasswords, "rev", got.rev)
+	if renamed {
+		h.log(r).Info("connection renamed", "target", broker, "to", rec.Broker, "access_updated_for", ren.users)
+	}
 	writeJSON(w, http.StatusOK, map[string]int{"rev": got.rev})
 }
 
@@ -918,11 +965,14 @@ func connectionNamed(conns []connRec, broker string) (connRec, bool) {
 }
 
 // connChanges names the parts of a connection a save changes, for the audit
-// trail: hostname, semp, client, and "vpn <name>" for each VPN added, changed
+// trail: name, hostname, semp, client, and "vpn <name>" for each VPN added, changed
 // or removed; never a value. A password in next is one the save supplies (the
 // stored one is merged in after this runs), so it counts as a change.
 func connChanges(old, next connRec) []string {
 	var out []string
+	if old.Broker != next.Broker {
+		out = append(out, "name")
+	}
 	if old.Hostname != next.Hostname {
 		out = append(out, "hostname")
 	}

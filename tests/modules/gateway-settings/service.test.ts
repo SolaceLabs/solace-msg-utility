@@ -7,7 +7,10 @@ const SETTINGS: GatewaySettings = {
     tls: { insecureSkipVerify: false, standardRoots: true },
     logLevel: 'warn',
     access: { allow: [], trustedProxies: [] },
-    session: { idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20 },
+    session: {
+        idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20,
+        connectRetries: 1, connectTimeoutSeconds: 10, reconnectRetries: 1, reconnectWaitSeconds: 3,
+    },
     login: {
         maxFailures: 5, perClient: true, clientMaxFailures: 10, resetMinutes: 15, backoffSeconds: 30, maxBackoffSeconds: 900,
         unauthenticatedPerMinute: 60, passwordMinLength: 12, twoFactor: 'optional', twoFactorMinutes: 10,

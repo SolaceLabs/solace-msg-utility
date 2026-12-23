@@ -13,9 +13,9 @@ import type { ManagedProfile } from '../../../../src/core/services/managed-servi
 const PROFILE: ManagedProfile = {
     username: 'alice', admin: false, modules: [], operate: [], readOnly: [],
     brokers: [
-        { broker: 'b1', msgVpns: [{ name: 'v1' }, { name: 'v2' }] },
-        { broker: 'b2', msgVpns: [] },
-        { broker: 'b3', msgVpns: [{ name: 'v2' }] },
+        { broker: 'b1', id: '0000000000000001', msgVpns: [{ name: 'v1' }, { name: 'v2' }] },
+        { broker: 'b2', id: '0000000000000002', msgVpns: [] },
+        { broker: 'b3', id: '0000000000000003', msgVpns: [{ name: 'v2' }] },
     ],
 } as ManagedProfile;
 

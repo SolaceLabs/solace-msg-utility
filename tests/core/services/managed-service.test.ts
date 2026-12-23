@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { createManagedService } from '../../../src/core/services/managed-service';
+import { dialAnswer } from '../../helpers/dialAnswer';
 
 describe('core/services/managed-service', () => {
     it('me() GETs /managed/me on the session cookie and returns the profile', async () => {
@@ -22,18 +23,18 @@ describe('core/services/managed-service', () => {
         expect(globalThis.fetch).toHaveBeenCalledWith('/managed/logout', { method: 'POST', credentials: 'same-origin' });
     });
 
-    it('dial() POSTs the broker and VPN and returns the VPN credential', async () => {
-        const answer = { smfPath: '/managed/smf/b1/v1', vpn: 'v1', user: 'u1', pass: 'p1' };
+    it('dial() POSTs the broker, its id and the VPN, and returns the credential and the SDK settings', async () => {
+        const answer = dialAnswer('b1', 'v1').data;
         (globalThis.fetch as any).mockResolvedValue({ ok: true, status: 200, json: async () => answer });
-        expect(await createManagedService().dial('b1', 'v1')).toEqual({ ok: true, data: answer });
+        expect(await createManagedService().dial('b1', '01', 'v1')).toEqual({ ok: true, data: answer });
         expect(globalThis.fetch).toHaveBeenCalledWith('/managed/dial', {
             method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ broker: 'b1', vpn: 'v1' }),
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ broker: 'b1', id: '01', vpn: 'v1' }),
         });
     });
 
-    it('relayBase() is the SEMP relay path of a broker, its name escaped', () => {
-        expect(createManagedService().relayBase('b1')).toBe('/managed/relay/b1');
-        expect(createManagedService().relayBase('a b/c')).toBe('/managed/relay/a%20b%2Fc');
+    it('relayBase() is the SEMP relay path of a broker and its id, the name escaped', () => {
+        expect(createManagedService().relayBase('b1', '01')).toBe('/managed/relay/b1~01');
+        expect(createManagedService().relayBase('a b/c', '01')).toBe('/managed/relay/a%20b%2Fc~01');
     });
 });

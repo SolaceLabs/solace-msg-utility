@@ -55,7 +55,7 @@
             <tr><th>Field</th><th>What it is</th><th>What it accepts</th></tr>
         </thead>
         <tbody>
-            <tr><td><strong>Broker name</strong></td><td>The name of the connection. Users are granted brokers by this name, and the list is kept by it.</td><td>Required. 1 to 64 characters from <code>A-Z a-z 0-9 . _ -</code>, and not only dots. The name must not be in the list already. While you edit, the box is locked: the name is what identifies the connection.</td></tr>
+            <tr><td><strong>Broker name</strong></td><td>The name of the connection. Users are granted brokers by this name, and the list is kept by it.</td><td>Required. 1 to 64 characters from <code>A-Z a-z 0-9 . _ -</code>, and not only dots. The name must not be in the list already. You may change it while you edit (see "Renaming a connection" below).</td></tr>
             <tr><td><strong>Solace Event Broker Type</strong></td><td>How many addresses the broker has. A software or cloud broker answers SEMP and messaging on one hostname. A Solace appliance answers SEMP on its management address and messaging on another.</td><td><strong>Software / Cloud</strong> or <strong>Appliance</strong>. The form opens a connection as the type it was saved with.</td></tr>
             <tr><td><strong>Hostname</strong></td><td>The middle box of the first row under <strong>SEMP (management)</strong>. The address the gateway connects to: for both SEMP and messaging on a software or cloud broker, and for SEMP on an appliance, where its label reads <strong>Management hostname</strong>.</td><td>Required. A bare host name (<code>A-Z a-z 0-9 . _ -</code>, up to 253 characters, beginning and ending with a letter, a digit or <code>_</code>) or an IP address. IPv6 goes without brackets. No <code>https://</code>, no port, no path, no spaces.</td></tr>
             <tr><td><strong>Messaging hostname</strong></td><td>The middle box of the row under <strong>Client (messaging)</strong>. For <strong>Software / Cloud</strong> it is locked and shows the hostname. For <strong>Appliance</strong> it is the address the gateway connects to for messaging.</td><td>Required for an appliance, by the rules of <strong>Hostname</strong>. It starts with the hostname already typed. It may be the same hostname as the one above: the connection is stored as an appliance and opens again as <strong>Appliance</strong>.</td></tr>
@@ -130,10 +130,21 @@
     <h3>Editing a connection</h3>
     <ol class="manual-steps">
         <li>In the list, press the pencil on the row. The form opens with the title <code>Edit connection "east-prod"</code> and the stored values, without passwords.</li>
-        <li>Change what you need. The broker name cannot be changed. To rename a connection, add it again under the other name, with all its passwords, and delete the old one.</li>
+        <li>Change what you need. To give the connection another name, see "Renaming a connection" below.</li>
         <li>Press <strong>Save</strong>. The page shows <code>Connection saved</code> and returns to the list.</li>
     </ol>
     <p>Pressing <strong>Cancel</strong> returns to the list and drops your edits.</p>
+
+    <h3>Renaming a connection</h3>
+    <ol class="manual-steps">
+        <li>Open the connection with the pencil and type the new name in <strong>Broker name</strong>. The stored passwords go with the connection, so you do not type them again.</li>
+        <li>Under the boxes a part appears with a switch, <strong>Update user access rows that name this broker</strong>, which starts on, and the users the new name affects.</li>
+        <li>Leave the switch on or turn it off, check the list, and press <strong>Save</strong>.</li>
+    </ol>
+    <p>With the switch on, every user access row whose broker is exactly the old name gets the new name. With it off, the rows stay as they are, and those users lose access unless another of their rows covers it. A row that names brokers with a pattern, such as <code>east-*</code>, is never rewritten: it can stop matching the connection, or start to, because of the new name. Letter case counts.</p>
+    <p>The list follows what you type and the switch. It says <code>Lose access on new connects:</code> and <code>Gain access on new connects:</code> with the users' names, or <code>No one's access changes.</code> It compares rows with the same Message VPN and queue text, so check a user with overlapping patterns on the User Management page. If the users cannot be read, it says <code>The affected users could not be read. You can still save.</code></p>
+    <p>Users who are connected now stay connected. They can go on switching the Message VPN and opening Queue Copy destinations, and keep what they could reach under the former name until they sign out or their session ends, unless their rows no longer grant it. Their page shows the new name after the next sign-in or a reload. The old name is free for another connection, and no session that is already open reaches that one.</p>
+    <p>The part goes away if you put the saved name back. A name that another connection has is refused.</p>
 
     <h3>Deleting a connection</h3>
     <ol class="manual-steps">
@@ -158,6 +169,7 @@
     <h3>What a change does to users who are connected</h3>
     <p>A change applies at once. The gateway reads the stored connection every time it connects a user or relays a request, so no one has to sign in again.</p>
     <ul>
+        <li><strong>Renaming the connection.</strong> No one is disconnected. See "Renaming a connection" above.</li>
         <li><strong>Editing the address, ports, schemes or credentials.</strong> Management requests and connections made from then on use the values you saved. A messaging connection that is already open stays open. If it drops, the browser connects again and gets the stored credential as it is then.</li>
         <li><strong>Removing a Message VPN from the list, or changing its name.</strong> Users who are connected through that VPN are disconnected at once, because the VPN they use is not in the list under that name. A rename counts as a removal of the old name.</li>
         <li><strong>Deleting the connection.</strong> Users connected through any of its VPNs are disconnected at once. Their requests for that broker are refused with <code>Not found. It may already have been removed.</code></li>
@@ -174,7 +186,7 @@
         </thead>
         <tbody>
             <tr><td><code>Broker name is required.</code></td><td>The <strong>Broker name</strong> box is empty.</td></tr>
-            <tr><td><code>Connection "east-prod" already exists. Use Edit to change it.</code></td><td>You are adding a name that is in the list. The gateway gives the same answer if the list on your screen is out of date and another administrator added the name meanwhile.</td></tr>
+            <tr><td><code>Connection "east-prod" already exists. Use Edit to change it.</code></td><td>You are adding a connection, or renaming one, to a name that is in the list. The gateway gives the same answer if the list on your screen is out of date and another administrator added the name meanwhile.</td></tr>
             <tr><td><code>Messaging hostname is required for an appliance. Choose Software / Cloud for a broker with one hostname.</code></td><td>The type is <strong>Appliance</strong> and the <strong>Messaging hostname</strong> box is empty.</td></tr>
             <tr><td><code>VPN "qa" has no stored password to keep. Enter its password, or save the removal of the other VPN first to add this one with none.</code></td><td>A VPN row has no password, the connection holds none for that name, and a stored VPN's name has gone from the list in the same save. Type the password. If the row is a VPN you are adding with no password, save the removal of the other VPN first.</td></tr>
             <tr><td><code>SEMP username may be up to 32 characters: letters, digits, - and _.</code></td><td>The SEMP <strong>Username</strong> breaks its rule.</td></tr>

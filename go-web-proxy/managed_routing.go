@@ -103,8 +103,8 @@ func buildManagedRoutes(cfg config, lv *live, src configSource, h *hasher, geten
 	// store runs recheck after every commit that can change an entitlement, and
 	// a socket is listed before its access is checked (smf.go), so a socket
 	// that read the old snapshot is always in the list when the hook runs.
-	sockets := newSocketRegistry(func(user, broker, vpn string) bool {
-		_, ok := st.smfTarget(user, broker, vpn)
+	sockets := newSocketRegistry(func(user string, conn connRef, vpn string) bool {
+		_, ok := st.smfTarget(user, conn, vpn)
 		return ok
 	}, logger.With("component", "smf"))
 	ss.onDrop, ss.onDropUser = sockets.closeSession, sockets.closeUser
@@ -116,11 +116,11 @@ func buildManagedRoutes(cfg config, lv *live, src configSource, h *hasher, geten
 	}
 	// The relay and the Message VPN lookup are one piece: both reach a broker's
 	// SEMP over the same transport, cap and audit trail.
-	relay := newSEMPRelay(st, upstream, logger.With("component", "relay"))
+	relay := newSEMPRelay(st, ss, upstream, logger.With("component", "relay"))
 	api := newManagedHandler(st, ss, th, lv, sf, backups, tm, managedEndpoints{
 		relay: relay,
 		smf:   newSMFGate(st, ss, sockets, connects, upstream, logger.With("component", "smf")),
-		dial:  newDialer(st, connects, logger.With("component", "dial")),
+		dial:  newDialer(st, ss, connects, lv.sessionLimits, logger.With("component", "dial")),
 		vpns:  http.HandlerFunc(relay.lookupVpns),
 	}, logger.With("component", "managed"))
 	// One replay guard for the pages and the API: a reset or an import forgets

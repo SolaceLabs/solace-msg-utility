@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -304,6 +305,34 @@ func TestBackup_DiffIgnoresRev(t *testing.T) {
 	}
 	if !sameRecord("a", "a") || sameRecord("a", "b") {
 		t.Error("anything else compares as it is")
+	}
+}
+
+// A user's forwarding round trips in a backup. A backup without the key reads
+// as forwarding allowed, a difference previews as a change, and an import that
+// changes it signs nobody out.
+func TestBackup_CarriesForwarding(t *testing.T) {
+	h := testHasher(t)
+	allowed := sampleBackup(t, h)
+	off := allowed
+	off.Users = slices.Clone(allowed.Users)
+	off.Users[1].NoForwarding = true
+	open := func(doc backupDoc) []userRec {
+		got, err := openBackup(context.Background(), h, sealed(t, h, doc, testPassphrase), testPassphrase)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Users
+	}
+	without, with := open(allowed), open(off)
+	if without[1].NoForwarding || with[0].NoForwarding || !with[1].NoForwarding {
+		t.Fatalf("only the user it is off for carries it: %+v, %+v", without, with)
+	}
+	if got := diffByName(without, with, userName); !reflect.DeepEqual(got.Changed, []string{with[1].Username}) {
+		t.Errorf("the preview names the user as changed: %+v", got)
+	}
+	if got := sessionEnders(without, with); len(got) != 0 {
+		t.Errorf("the change ends no session: %v", got)
 	}
 }
 
@@ -1321,7 +1350,8 @@ func slicesIndexUser(users []userRec, name string) int {
 
 // A backup that holds none of the sign-in and session keys added to the
 // settings (login.perClient, clientMaxFailures, resetMinutes, passwordMinLength,
-// twoFactorMinutes and session.connectsPerMinute) opens with each at its
+// twoFactorMinutes, session.connectsPerMinute and the four session keys of the
+// messaging API's connects) opens with each at its
 // default, keeps the keys it does hold, and previews as no change from a
 // gateway on the defaults.
 func TestBackup_ABackupWithoutTheSignInKeysReadsThemAsTheDefaults(t *testing.T) {
@@ -1344,10 +1374,12 @@ func TestBackup_ABackupWithoutTheSignInKeysReadsThemAsTheDefaults(t *testing.T) 
 		}
 		delete(login, k)
 	}
-	if _, there := session["connectsPerMinute"]; !there {
-		t.Fatal("the sample backup must hold session.connectsPerMinute before it is taken out")
+	for _, k := range []string{"connectsPerMinute", "connectRetries", "connectTimeoutSeconds", "reconnectRetries", "reconnectWaitSeconds"} {
+		if _, there := session[k]; !there {
+			t.Fatalf("the sample backup must hold session.%s before it is taken out", k)
+		}
+		delete(session, k)
 	}
-	delete(session, "connectsPerMinute")
 	plain, err = json.Marshal(tree)
 	if err != nil {
 		t.Fatal(err)
@@ -1367,8 +1399,8 @@ func TestBackup_ABackupWithoutTheSignInKeysReadsThemAsTheDefaults(t *testing.T) 
 	}
 	want := defaultFileConfig().Login
 	want.MaxFailures = 7
-	if opened.Settings.Login != want || opened.Settings.Session.ConnectsPerMinute != 20 {
-		t.Errorf("login %+v, connectsPerMinute %d; want %+v and 20", opened.Settings.Login, opened.Settings.Session.ConnectsPerMinute, want)
+	if s := opened.Settings.Session; opened.Settings.Login != want || s != defaultFileConfig().Session {
+		t.Errorf("login %+v, session %+v; want %+v and %+v", opened.Settings.Login, s, want, defaultFileConfig().Session)
 	}
 	if !opened.Settings.Login.PerClient {
 		t.Error("login.perClient reads as on, not as the zero value false")

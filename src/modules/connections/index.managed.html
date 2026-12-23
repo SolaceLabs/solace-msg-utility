@@ -39,9 +39,20 @@
 
     <!-- Selection view: hosts the shared provisioned connection card
          (src/core/components/provisioned-connection), which managed-panel.ts
-         builds here; the card takes this Refresh button into its header. -->
+         builds here; the card takes these two buttons into its header. -->
     <div id="managed-select-view" class="hidden">
-        <button id="btn-managed-refresh" class="btn btn-secondary" type="button" title="Re-fetch your available connections">Refresh</button>
+        <div id="managed-card-actions" class="flex-row items-center gap-2">
+            <button id="btn-managed-settings" type="button" class="btn-icon" title="Session settings" aria-label="Session settings">
+                <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path
+                        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+                    </path>
+                </svg>
+            </button>
+            <button id="btn-managed-refresh" class="btn btn-secondary" type="button" title="Re-fetch your available connections">Refresh</button>
+        </div>
     </div>
 
     <!-- Connected view -->
@@ -52,4 +63,34 @@
         </div>
         <div id="managed-connected-summary" class="text-secondary"></div>
     </div>
+
+    <!-- Session Settings (native <dialog>, managed-settings.ts) -->
+    <dialog id="managed-settings-modal" aria-labelledby="managed-settings-modal-title">
+        <div class="modal-head">
+            <div class="flex-row justify-between items-center mb-4">
+                <h3 id="managed-settings-modal-title" class="m-0">Session Settings</h3>
+                <button id="btn-managed-settings-close" type="button" class="btn-icon modal-close" title="Close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="managed-max-messages">Max Messages per Queue</label>
+                <input type="number" id="managed-max-messages" class="form-control" min="1" max="10000" step="1">
+                <div class="invalid-feedback" id="managed-max-messages-error"></div>
+                <small class="text-secondary text-xs">The most messages Queue Browser keeps for each queue.</small>
+            </div>
+            <div class="form-group">
+                <label for="managed-client-name-id">Client Name Identifier</label>
+                <input type="text" id="managed-client-name-id" class="form-control" maxlength="100">
+                <div class="invalid-feedback" id="managed-client-name-id-error"></div>
+                <small class="text-secondary text-xs">Leave blank to generate one at each connect.</small>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <div class="flex-row justify-end gap-2 mt-4">
+                <button id="btn-managed-settings-cancel" type="button" class="btn btn-secondary">Cancel</button>
+                <button id="btn-managed-settings-save" type="button" class="btn btn-primary">Save</button>
+            </div>
+        </div>
+    </dialog>
 </div>

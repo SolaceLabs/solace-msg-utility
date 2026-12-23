@@ -16,7 +16,8 @@ import (
 //     (sessions.onDropUser)
 //   - any user or connection edit after which the user may no longer reach
 //     the socket's VPN (store.onChange -> recheck): an entitlement removed,
-//     the VPN removed from the broker, the broker deleted
+//     the VPN removed from the broker, the broker deleted. A broker that is
+//     renamed stays the same connection, so its sockets stay open (connid.go)
 type socketRegistry struct {
 	mu   sync.Mutex
 	next uint64
@@ -24,16 +25,20 @@ type socketRegistry struct {
 
 	// allowed is the store's entitlement check. It is called with mu held;
 	// it takes only the store's lock and never calls back in here.
-	allowed func(user, broker, vpn string) bool
+	allowed func(user string, conn connRef, vpn string) bool
 	logger  *slog.Logger
 	// perUser and total are the open-socket ceilings (maxSocketsPerUser,
 	// maxSocketsTotal); fields so tests can lower them.
 	perUser, total int
 }
 
+// openSocket is one socket. conn holds what its session's access rested on
+// when it opened, because a socket may outlive its session.
 type openSocket struct {
-	session, user, broker, vpn string
-	cancel                     context.CancelFunc // ends the socket's context: smf.go closes both sides
+	session, user string
+	conn          connRef
+	vpn           string
+	cancel        context.CancelFunc // ends the socket's context: smf.go closes both sides
 }
 
 // The ceilings on open sockets. The connect rate (session.connectsPerMinute)
@@ -46,7 +51,7 @@ const (
 	maxSocketsTotal   = 1000
 )
 
-func newSocketRegistry(allowed func(user, broker, vpn string) bool, logger *slog.Logger) *socketRegistry {
+func newSocketRegistry(allowed func(user string, conn connRef, vpn string) bool, logger *slog.Logger) *socketRegistry {
 	return &socketRegistry{
 		open: map[uint64]openSocket{}, allowed: allowed, logger: logger,
 		perUser: maxSocketsPerUser, total: maxSocketsTotal,
@@ -96,7 +101,7 @@ func (sr *socketRegistry) closeUser(user string) {
 // the snapshot from before a commit is already listed when the commit's hook
 // runs, and the hook closes it.
 func (sr *socketRegistry) recheck() {
-	sr.closeWhere("access changed", func(s openSocket) bool { return !sr.allowed(s.user, s.broker, s.vpn) })
+	sr.closeWhere("access changed", func(s openSocket) bool { return !sr.allowed(s.user, s.conn, s.vpn) })
 }
 
 // closeWhere removes the matching sockets under the lock and cancels them
@@ -113,6 +118,6 @@ func (sr *socketRegistry) closeWhere(reason string, match func(openSocket) bool)
 	sr.mu.Unlock()
 	for _, s := range closing {
 		s.cancel()
-		sr.logger.Info("smf socket closed", "user", s.user, "broker", s.broker, "vpn", s.vpn, "reason", reason)
+		sr.logger.Info("smf socket closed", "user", s.user, "broker", s.conn.name, "vpn", s.vpn, "reason", reason)
 	}
 }

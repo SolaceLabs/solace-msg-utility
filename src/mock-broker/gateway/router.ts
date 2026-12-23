@@ -21,7 +21,10 @@
  *
  * Dial counts against the user's connect window, which the SMF socket shares
  * (`session.connectsPerMinute`, throttle.ts): past it, after the entitlement
- * check, `429 rate_limited` with `Retry-After`.
+ * check, `429 rate_limited` with `Retry-After`. The `id` decides which
+ * connection is meant, or with none the broker's name of now (connid.ts). It
+ * hands out the session's SDK connect settings, and notes the connection for
+ * the session.
  *
  * Two-factor: `me` carries the setting and whether the caller is enrolled, the
  * user list a flag per user, and `DELETE /managed/users/{name}/totp` is an
@@ -44,9 +47,10 @@
  */
 import { BadRequest, boolean, list, nullableList, object, parseBody, string } from './strict';
 import { brokerUsernamesProblem, canonScheme, CATALOG, connectionProblem, moduleIdsProblem, passwordOk, PASSWORD_MAX, USERNAME_RULE, validUsername } from './validate';
+import { connSegment } from './connid';
 import { relay, RELAY_PREFIX, type Upstream } from './relay';
 import { lookupVpns } from './vpns';
-import type { GatewayStore } from './store';
+import { forwardingOf, type GatewayStore } from './store';
 import type { GatewaySessions, Session } from './sessions';
 import { refusalBody, splitRev, type GatewaySettingsFile, type Refusal } from './settings';
 import { bodyRev, exists, notFound, queryRev, revRequired, stale } from './versions';
@@ -125,16 +129,24 @@ export function createRouter({ store, sessions, settings, faults, anonymous, con
         return noContent;
     };
 
-    const dial: Handler = (req, s) => {
-        const b = object(parseBody(req.body), ['broker', 'vpn']);
-        const broker = string(b.broker);
+    const dial: Handler = (req, s, sid) => {
+        const b = object(parseBody(req.body), ['broker', 'id', 'vpn']);
+        const id = string(b.id);
         const vpn = string(b.vpn);
-        const t = store.smfTarget(s.user, broker, vpn);
+        const t = store.smfTarget(s.user, { name: string(b.broker), id, since: sessions.dialledAt(sid, id) }, vpn);
         if (!t) return error(404, 'not_found');
         if (faults().dialRateLimited) return rateLimited(60_000);
         const wait = connects.take(s.user);
         if (wait > 0) return rateLimited(wait);
-        const body: DialResponse = { smfPath: `/managed/smf/${pathEscape(broker)}/${pathEscape(vpn)}`, vpn, user: t.user, pass: t.pass };
+        sessions.noteDial(sid, t.id, t.seq);
+        const c = settings.current().session;
+        const body: DialResponse = {
+            smfPath: `/managed/smf/${pathEscape(connSegment(t.broker, t.id))}/${pathEscape(vpn)}`, vpn, user: t.user, pass: t.pass,
+            sdk: {
+                connectRetries: c.connectRetries, connectTimeoutMs: c.connectTimeoutSeconds * 1000,
+                reconnectRetries: c.reconnectRetries, reconnectWaitMs: c.reconnectWaitSeconds * 1000,
+            },
+        };
         return ok(body);
     };
 
@@ -149,12 +161,13 @@ export function createRouter({ store, sessions, settings, faults, anonymous, con
 
     /** The user's PUT: 200 with the record's rev after the save. */
     const saveUser: Handler = (req, _s, _sid, [name]) => {
-        const b = object(parseBody(req.body), ['password', 'admin', 'mustChangePassword', 'operate', 'readOnly', 'modules', 'rev']);
+        const b = object(parseBody(req.body), ['password', 'admin', 'mustChangePassword', 'operate', 'readOnly', 'modules', 'noForwarding', 'rev']);
         const password = string(b.password);
         const modules = nullableList(b.modules, string);
         const rec = {
             username: name, admin: boolean(b.admin), mustChangePassword: boolean(b.mustChangePassword),
             operate: list(b.operate, glob), readOnly: list(b.readOnly, glob), modules,
+            ...forwardingOf({ noForwarding: boolean(b.noForwarding) }),
         };
         if (!validUsername(name)) return invalid('username', `Username ${USERNAME_RULE}.`);
         const least = settings.current().login.passwordMinLength;
@@ -203,9 +216,13 @@ export function createRouter({ store, sessions, settings, faults, anonymous, con
     /**
      * saveConnection: a scheme left out, or the TLS one, is stored as the default (canonScheme).
      * A client hostname is stored as sent: it marks an appliance, also when it is the connection's.
+     * `rename: { to, updateAccess }` saves the connection called `broker` as `to`; the same name is no rename.
      */
     const saveConnection: Handler = (req, _s, _sid, [broker]) => {
-        const b = object(parseBody(req.body), ['hostname', 'semp', 'client', 'rev']);
+        const b = object(parseBody(req.body), ['hostname', 'semp', 'client', 'rev', 'rename']);
+        const ren = b.rename === undefined || b.rename === null ? null : object(b.rename, ['to', 'updateAccess']);
+        const to = ren ? string(ren.to) : broker;
+        const updateAccess = boolean(ren?.updateAccess);
         const semp = object(b.semp, ['scheme', 'port', 'urlPath', 'user', 'pass']);
         const cl = object(b.client, ['hostname', 'scheme', 'port', 'urlPath', 'msgVpns']);
         const hostname = string(b.hostname);
@@ -215,7 +232,7 @@ export function createRouter({ store, sessions, settings, faults, anonymous, con
         const sempScheme = canonScheme(string(semp.scheme), 'https');
         const clientScheme = canonScheme(string(cl.scheme), 'wss');
         const rec: ConnRec = {
-            broker,
+            broker: to,
             hostname,
             semp: {
                 ...(sempScheme ? { scheme: sempScheme } : {}),
@@ -239,7 +256,10 @@ export function createRouter({ store, sessions, settings, faults, anonymous, con
         if (problem) return invalid('connection', problem);
         const rev = bodyRev(b.rev);
         if (rev === null) return revRequired;
-        const r = store.upsertConnection(rec, rev);
+        if (to !== broker && rev === 0) {
+            return invalid('connection', 'A new connection has no name to change. Save it under the name it is to have.');
+        }
+        const r = store.upsertConnection(rec, rev, { from: broker, updateAccess });
         if (r.ok) return ok({ rev: r.rev });
         return r.error === 'exists' ? exists : r.error === 'not_found' ? notFound : stale(store.connRev(broker)!);
     };
@@ -339,7 +359,9 @@ export function createRouter({ store, sessions, settings, faults, anonymous, con
         }
         if (s.mustChange && req.path !== '/managed/logout') return error(403, 'password_change_required');
         if (req.path.startsWith(RELAY_PREFIX)) {
-            return relay(req, broker => store.sempTarget(s.user, broker), faults().relayUnreachable, upstream);
+            const sid = req.session;
+            const target = (name: string, id?: string) => store.sempTarget(s.user, { name, id, since: sessions.dialledAt(sid, id) });
+            return relay(req, target, faults().relayUnreachable, upstream);
         }
         const route = match(req.method.toUpperCase(), req.path);
         if (!route) return error(404, 'not_found');

@@ -406,6 +406,67 @@ describe('queue-browser/ui-table', () => {
         });
     });
 
+    describe('a managed user whose forwarding is off', () => {
+        const session = (noForwarding: boolean): AppState => ({
+            activeModuleId: null, isConnected: true, selectedVpn: 'v1', solaceConnection: null, sempCredentials: null, isSempConnected: true,
+            managed: {
+                admin: false, username: 'u', broker: 'b1', vpns: ['v1'], modules: [], noForwarding,
+                operate: [{ brokers: '*', msgVpns: '*', queues: '*' }], readOnly: [],
+            },
+        });
+        const forwardHidden = () => ui.getElements().btnBrowserForward.classList.contains('hidden');
+        const rowForward = () => document.querySelector<HTMLElement>('tr[data-id="a"] .btn-forward-row');
+        const ticks = () => document.querySelectorAll<HTMLInputElement>('.msg-check:checked').length;
+
+        beforeEach(() => {
+            state.displayedMessages = ['a', 'b'].map(id => ({ id, date: '', size: 100, type: 'Text', content: '' }));
+            state.allMessages = state.displayedMessages;
+        });
+
+        it('has no Forward above the table or on a row, and keeps every other button working', () => {
+            initTable(eventBus, { appState: session(true) });
+            const deleted = vi.fn();
+            eventBus.on('app:message-delete', deleted);
+            ui.renderList();
+
+            expect([forwardHidden(), rowForward()]).toEqual([true, null]);
+            expect(document.querySelector('.btn-download-content')).not.toBeNull();
+            document.querySelector<HTMLElement>('.btn-delete-row')!.click();
+            expect(deleted).toHaveBeenCalledWith({ id: 'a' });
+        });
+
+        it('follows the account when it is read again, and leaves the ticks alone when forwarding did not change', () => {
+            const appState = session(false);
+            initTable(eventBus, { appState });
+            ui.renderList();
+            document.querySelector<HTMLInputElement>('.msg-check')!.checked = true;
+
+            ui.applyForwardAccess();
+            expect([forwardHidden(), rowForward() !== null, ticks()]).toEqual([false, true, 1]);
+
+            appState.managed = session(true).managed;
+            ui.applyForwardAccess();
+            expect([forwardHidden(), rowForward()]).toEqual([true, null]);
+
+            appState.managed = null; // signed out: Direct is not held to it
+            ui.applyForwardAccess();
+            expect([forwardHidden(), rowForward() !== null]).toEqual([false, true]);
+        });
+
+        it('keeps the open message marked when the rows are drawn anew', () => {
+            const appState = session(false);
+            initTable(eventBus, { appState });
+            ui.renderList();
+            document.querySelector('tr[data-id="b"]')!.classList.add('selected');
+
+            appState.managed = session(true).managed;
+            ui.applyForwardAccess();
+
+            expect(rowForward()).toBeNull();
+            expect([...document.querySelectorAll<HTMLElement>('tr.selected')].map(tr => tr.dataset.id)).toEqual(['b']);
+        });
+    });
+
     describe('downloadMessagesZip()', () => {
         it('reports a missing JSZip in an error toast', async () => {
             const toasts = freshToasts();

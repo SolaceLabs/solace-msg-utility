@@ -6,7 +6,7 @@ import { queueFilterProblem } from '../../../src/core/utils';
 import type { AppContext, AppState } from '../../../src/core/types';
 import { completeContext } from '../../helpers/appContext';
 import {
-    detailReply, ratesReply, subscriptionsReply, DETAIL_FIELDS, INFO_FIELDS, INFO_EXTRA, RATE_FIELDS, makeDetail,
+    detailReply, ratesReply, subscriptionsReply, DETAIL_FIELDS, INFO_EXTRA, RATE_FIELDS, makeDetail,
 } from './fixtures';
 
 function createTestContext(overrides: Partial<AppState> = {}): AppContext {
@@ -236,7 +236,7 @@ async function afterPause<T>(pending: Promise<T>): Promise<T> {
 }
 
 describe('queue-monitor/service readQueue', () => {
-    const oneQueue = (name = 'orders.new', vpn = 'vpn-1') => [{ name, vpn, fields: INFO_FIELDS, extra: INFO_EXTRA }];
+    const oneQueue = (name = 'orders.new', vpn = 'vpn-1') => [{ name, vpn, fields: DETAIL_FIELDS, extra: INFO_EXTRA }];
 
     it('reads the detail, then after a pause the rates, of the one queue named, and merges them', async () => {
         vi.useFakeTimers();
@@ -296,7 +296,7 @@ describe('queue-monitor/service readQueue', () => {
         const ctx = createTestContext();
         fetchMock(ctx)
             .mockResolvedValueOnce(textRes(detailReply([
-                { name: 'orders.newer', vpn: 'vpn-1', fields: { ...INFO_FIELDS, 'bind-count': '99' } },
+                { name: 'orders.newer', vpn: 'vpn-1', fields: { ...DETAIL_FIELDS, 'bind-count': '99' } },
                 ...oneQueue(),
             ])))
             .mockResolvedValueOnce(textRes(ratesReply([

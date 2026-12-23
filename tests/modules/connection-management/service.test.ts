@@ -29,10 +29,27 @@ describe('connection-management/service', () => {
         expect(JSON.parse(fetchMock().mock.calls[0][1].body).rev).toBe(3);
     });
 
+    it('saveConnection sends a rename beside the record, under the name the connection has now', async () => {
+        fetchMock().mockResolvedValue({ ok: true, status: 200, json: async () => ({ rev: 4 }) });
+        const rename = { to: 'b9', updateAccess: true };
+        await createConnMgmtService().saveConnection(CONN, rename);
+        const { broker: _broker, ...body } = CONN;
+        expect(fetchMock()).toHaveBeenCalledWith('/managed/connections/b1', expect.objectContaining({
+            method: 'PUT', body: JSON.stringify({ ...body, rename }),
+        }));
+    });
+
     it('deleteConnection DELETEs the escaped broker path with the rev in the query', async () => {
         fetchMock().mockResolvedValue({ ok: true, status: 204 });
         expect(await createConnMgmtService().deleteConnection('b 1', 5)).toEqual({ ok: true, data: undefined });
         expect(fetchMock()).toHaveBeenCalledWith('/managed/connections/b%201?rev=5', { method: 'DELETE', credentials: 'same-origin' });
+    });
+
+    it('listAccess GETs /managed/users and answers the users', async () => {
+        const users = [{ username: 'u', operate: [], readOnly: [] }];
+        fetchMock().mockResolvedValue({ ok: true, status: 200, json: async () => ({ users }) });
+        expect(await createConnMgmtService().listAccess()).toEqual({ ok: true, data: { users } });
+        expect(fetchMock()).toHaveBeenCalledWith('/managed/users', { method: 'GET', credentials: 'same-origin' });
     });
 
     it("lookupVpns POSTs the form's SEMP details and answers the broker's Message VPN names", async () => {

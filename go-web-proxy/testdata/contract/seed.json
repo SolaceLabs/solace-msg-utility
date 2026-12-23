@@ -66,7 +66,7 @@
     },
     "logLevel": "warn",
     "access": { "allow": [], "trustedProxies": [] },
-    "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 20 },
+    "session": { "idleMinutes": 10, "absoluteMinutes": 30, "connectsPerMinute": 20, "connectRetries": 1, "connectTimeoutSeconds": 10, "reconnectRetries": 1, "reconnectWaitSeconds": 3 },
     "login": {
       "maxFailures": 5,
       "perClient": true,

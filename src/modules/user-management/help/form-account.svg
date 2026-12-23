@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" width="760" height="390" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#334155" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="0" y="0" width="760" height="390" fill="#f8fafc" rx="8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 452" width="760" height="452" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#334155" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="0" y="0" width="760" height="452" fill="#f8fafc" rx="8"/>
     <rect x="20" y="16" width="690" height="158" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
     <text x="40" y="46" font-size="15" font-weight="700">Edit user &quot;alice&quot;</text>
     <text x="40" y="74" font-size="11" fill="#64748b" font-weight="700">Username</text>
@@ -23,7 +23,7 @@
     <text x="254" y="140">Must change password at next sign-in</text>
     <circle cx="514" cy="135" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
     <text x="514" y="139" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
-    <rect x="20" y="188" width="690" height="192" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
+    <rect x="20" y="188" width="690" height="254" fill="#ffffff" rx="8" stroke="#e2e8f0"/>
     <text x="40" y="218" font-size="15" font-weight="700">Modules</text>
     <text x="40" y="238" font-size="11" fill="#64748b">The app modules this user may open.</text>
     <text x="40" y="262" font-size="11" fill="#64748b">Deployment default</text>
@@ -45,4 +45,11 @@
     <text x="95" y="355" font-weight="700" text-anchor="middle">+ Add module</text>
     <circle cx="172" cy="351" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
     <text x="172" y="355" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+    <line x1="40" y1="378" x2="690" y2="378" stroke="#e2e8f0"/>
+    <rect x="40" y="392" width="30" height="16" fill="#00C895" rx="8"/>
+    <circle cx="62" cy="400" r="6" fill="#ffffff"/>
+    <text x="78" y="405">Allow message forwarding</text>
+    <circle cx="246" cy="400" r="11" fill="#093B5F" stroke="#ffffff" stroke-width="2"/>
+    <text x="246" y="404" font-weight="700" fill="#ffffff" text-anchor="middle">8</text>
+    <text x="40" y="427" font-size="11" fill="#64748b">Shows Forward in Queue Browser.</text>
 </svg>

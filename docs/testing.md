@@ -683,7 +683,7 @@ The groups below follow the run order.
 - **2.** `/managed/me` names the entitled broker and VPN only, with no address, port or credential.
 - **3.** A relayed SEMP v2 `GET` returns the queue you named. A forged `Authorization` header is not used.
 - **4.** A SEMP v1 `<show>` passes the relay. A v2 `PATCH` gets `403 read_only`.
-- **5.** `dial` returns the SMF path and the VPN credential, with `Cache-Control: no-store`.
+- **5.** `dial` returns the SMF path, the VPN credential and the SDK connect settings, with `Cache-Control: no-store`.
 - **6.** A real SMF login through `/managed/smf` binds a queue browser to that queue.
 - **7.** The socket refuses a foreign `Origin`, a missing `Origin`, and a request without a session.
 - **8.** A broker the user is not entitled to is a `404` on relay, dial and socket, the same as an unknown one.
@@ -703,7 +703,7 @@ These use the app as a person does, in Chromium, at `https://gateway:9443` on th
 - **`B1`** signs in through the gateway's own pages (one wrong password first) and lands in the app. The session cookie passes the rules of check 1, the browser holds it `HttpOnly`, and `document.cookie` is empty.
 - **`B2`** checks that the Provisioned panel offers only the entitled broker and VPN, and that the sidebar shows Connections, Queue Browser, Queue Copy, Queue Subscriptions, Queue Monitor and About. (A fresh `config.yaml` offers all four grantable modules.)
 - **`B3`** changes `modules.userDefault` to `none` as the administrator. **Refresh** in the Provisioned panel re-reads `/managed/me`, and the sidebar keeps only Connections and About. Restoring `all` and Refresh bring the four modules back. The app re-reads `/managed/me` only on load, on sign-in and on Refresh.
-- **`B4`** connects. The browser opens its own WebSocket to `/managed/smf/<broker>/<vpn>`, sending the cookie, `Origin` and `Sec-Fetch-Site` itself, and the page shows no broker address.
+- **`B4`** connects. The browser opens its own WebSocket to `/managed/smf/<broker>~<id>/<vpn>`, sending the cookie, `Origin` and `Sec-Fetch-Site` itself, and the page shows no broker address.
 - **`B5`** binds the queue in Queue Browser. The queue is `Read-Only`, with no Delete.
 - **`B6`** checks that browser storage holds no password, store key or session cookie.
 - **`B7`** checks `/solAdmin`. It refuses the e2e user with the 403 page. The administrator signs in there and sees both users, both connections, and Backup & Restore with no schedule and a writable backup directory.

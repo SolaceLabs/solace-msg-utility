@@ -74,6 +74,7 @@ The app runs in one of three modes. [deployment.md](deployment.md#choosing-a-mod
   - [The sidebar in Provisioned mode](#the-sidebar-in-provisioned-mode)
   - [The two tabs](#the-two-tabs)
   - [Signing in](#signing-in)
+  - [Session Settings](#session-settings)
   - [Connecting to a broker](#connecting-to-a-broker)
   - [When a connection fails](#when-a-connection-fails)
   - [The connected view](#the-connected-view)
@@ -102,6 +103,7 @@ The app runs in one of three modes. [deployment.md](deployment.md#choosing-a-mod
   - [Editing a user](#editing-a-user)
   - [Deleting a user](#deleting-a-user)
   - [Modules](#modules)
+  - [Message forwarding](#message-forwarding)
   - [Entitlements](#entitlements)
   - [Testing what a user gets](#testing-what-a-user-gets)
   - [Resetting two-factor sign-in](#resetting-two-factor-sign-in)
@@ -115,6 +117,7 @@ The app runs in one of three modes. [deployment.md](deployment.md#choosing-a-mod
   - [The fields of the form](#the-fields-of-the-form)
   - [Passwords](#passwords)
   - [Editing a connection](#editing-a-connection)
+  - [Renaming a connection](#renaming-a-connection)
   - [Deleting a connection](#deleting-a-connection)
   - [What a change does to users who are connected](#what-a-change-does-to-users-who-are-connected)
   - [When the page or the gateway refuses](#when-the-page-or-the-gateway-refuses)
@@ -479,7 +482,7 @@ You can bind up to **3 queues at once**. Switch between them in **Bound Queues**
 > [!NOTE]
 > The table is a snapshot. Another application may have consumed a message since you bound the queue, so a message you see here may no longer be on the broker.
 >
-> The page keeps the latest messages of each queue: as many as **Max Messages per Queue** allows (in Advanced Settings on the Connections page), and never more than 32 MiB. The oldest messages go first, at whichever limit is reached first.
+> The page keeps the latest messages of each queue: as many as **Max Messages per Queue** allows, and never more than 32 MiB. You set it on the Connections page: for a Direct connection in **Advanced Settings**, and for a Provisioned connection, where this app offers one, in **Session Settings** on the Provisioned tab. The oldest messages go first, at whichever limit is reached first.
 
 #### When the broker ends a binding
 
@@ -559,7 +562,7 @@ Press the filter button (4 in Figure 1) to open **Filter Messages**. A filter ch
 
 ### Forwarding messages
 
-Forwarding sends a copy of one or more messages to another destination. The original stays on its queue.
+Forwarding sends a copy of one or more messages to another destination. The original stays on its queue. On a Provisioned connection an administrator can switch forwarding off for your account: the page then shows no **Forward**, above the table or on a row.
 
 1. Tick the messages and press **Forward** above the table, or press the forward button on one row.
 2. **Forward Message** opens and lists the messages to send.
@@ -995,23 +998,23 @@ Watch every queue on the broker in one table, and open any queue to see its mess
 
 Queue Monitor needs the **SEMP connection** from the Connections page. Until SEMP is connected, the page shows **Connection Required** in place of everything below.
 
-The table holds one row for each queue. Its columns are the spool (**Messages**, **Spool usage** and **Highest usage**) and the consumers (**Consumers**, **Incoming** and **Outgoing**). If you signed in to a gateway, the page reads only the Message VPNs provisioned for you, and shows only the queues your access covers.
+The table holds one row for each queue. Its columns are the spool (**Messages** and **Spool usage**) and what goes in and out (**Subscriptions**, **Consumers** and **Status**). **Columns** offers more: the quota, the consumer limits, how messages are handled and who owns the queue. If you signed in to a gateway, the page reads only the Message VPNs provisioned for you, and shows only the queues your access covers.
 
-Each column keeps its width. A long VPN or queue name wraps onto further lines and its row grows taller. If the window is too narrow for the columns you chose, the table scrolls sideways.
+Each column keeps its width. A long VPN or queue name wraps onto further lines and its row grows taller. If the window is too narrow for the columns you chose, the table scrolls sideways while **VPN** and **Queue** stay in place, or squeezes them all into view when **Fit to window** is on.
 
 ### The page at a glance
 
-![The Queue Monitor page: a toolbar with the Auto-refresh switch turned on, a Refresh data button, the time of the last read and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings and a filter row under them, and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.](../src/modules/queue-monitor/help/page.svg)
+![The Queue Monitor page: a toolbar with the Auto-refresh switch turned on, a Refresh data button, the time of the last read, a Fit to window switch turned off and a Columns button; the VPNs drop-down and the Queue name box; then a table with a group row, sortable headings and a filter row under them, and four queues whose names are links (one long name wrapped onto two lines), one number marked as risen on an amber tint and one as fallen on a teal tint.](../src/modules/queue-monitor/help/page.svg)
 
 *Figure 1. Queue Monitor, reading the queues of the `prod` and `test` VPNs whose names start with `orders` or `billing`.*
 
 1. **Auto-refresh** turns reading every 30 seconds on and off; the word beside it says **On** or **Off**. **Refresh data** reads the broker at once.
 2. The status: when the table was last read and, with Auto-refresh on, how long until the next read. While a read is under way it shows the progress, and when the page is paused it says **Paused**.
-3. **Columns** chooses which columns the table shows. The counter beside it says how many queues the table holds.
+3. **Columns** chooses which columns the table shows. **Fit to window** squeezes them all into view instead of scrolling the table sideways. The counter says how many queues the table holds.
 4. **VPNs** chooses which Message VPNs are read.
 5. **Queue name** narrows the read to the queues whose names match.
 6. The headings. Click one to sort the table by it.
-7. The filter row: one box under each number column, and a choice under each On or Off column.
+7. The filter row: one box under each number column, and a choice under **Status** and every Yes or No column.
 8. A number that rose since the previous read: an up arrow on an amber tint.
 9. A number that fell since the previous read: a down arrow on a teal tint.
 10. A queue's name. Press it to open the queue's popup.
@@ -1049,27 +1052,67 @@ The row under the headings filters the rows the page has already read. Changing 
 | Column | What you can type |
 | --- | --- |
 | A number column | A comparison and a number: `>1000`, `>=5`, `<10` or `=0`. |
-| A bytes column | The same, with a unit: `>10MB`. |
-| **Incoming** and **Outgoing** | Choose **Any**, **On** or **Off**. |
+| A bytes column | The same, with a unit: `>10MB`. **Quota** and **Max message size** are bytes columns too. |
+| **Quota used** | The same, with or without a percent sign: `>80%`. |
+| **Status** | Choose **Any**, **Enabled**, **Outgoing only**, **Incoming only** or **Disabled**. |
+| A Yes or No column | Choose **Any**, **Yes** or **No**. |
 
-A row is shown only when it passes every box you filled in.
+A text column, such as **Owner**, has no filter. Sort by it to bring equal values together. A row is shown only when it passes every box you filled in.
 
 ### Sorting
 
-Click a heading to sort the table by that column. Click it again to reverse the order.
+Click a heading to sort the table by that column. Click it again to reverse the order. The first click on **Status** puts the queues that are not fully enabled at the top, and the first click on a Yes or No column puts **No** at the top.
 
 ### Choosing the columns
 
-Press **Columns** and tick the columns you want. The browser remembers your choice.
+Press **Columns** and tick the columns you want. The browser remembers your choice. **Back to the usual columns** shows the five below again and hides the rest.
 
-| Column | What it holds |
+| Usual column | What it holds |
 | --- | --- |
 | **Messages** | The messages spooled on the queue. |
 | **Spool usage** | The spool the queue uses now. |
-| **Highest usage** | The most spool the queue has used. |
+| **Subscriptions** | How many topic subscriptions the queue has. Open the queue to see the topics. |
 | **Consumers** | The consumers bound to the queue. |
-| **Incoming** | Whether the queue accepts messages: On or Off. |
-| **Outgoing** | Whether the queue delivers messages: On or Off. |
+| **Status** | Whether the queue accepts messages (incoming) and delivers them (outgoing). Hover over it to see the two apart. |
+
+The other columns are hidden until you tick them. They come with the same read, so showing them asks nothing more of the broker. **0 (no limit)** means that the queue sets no limit.
+
+| Group | Column | What it holds |
+| --- | --- | --- |
+| Spool | **Highest usage** | The most spool the queue has used. |
+| Spool | **Quota used** | How much of its quota the queue's spool uses, as a percentage. |
+| Spool | **Quota** | The most spool the queue may use, in MB. |
+| Spool | **Max message size** | The largest message the queue accepts. |
+| Consumers | **Unacknowledged** | The messages delivered but not yet acknowledged. |
+| Consumers | **Access type** | Whether one consumer receives at a time (exclusive) or all of them share the messages (non-exclusive). |
+| Consumers | **Max consumers** | The most consumers that may be bound at once. |
+| Consumers | **Max unacknowledged per consumer** | The most unacknowledged messages one consumer may hold. |
+| Message handling | **Dead message queue** | The queue that receives messages this one gives up on, or **None**. |
+| Message handling | **Respect TTL** | Whether messages expire after their time to live. |
+| Message handling | **Max TTL** | The longest time to live the queue allows, in seconds. |
+| Message handling | **Redelivery** | Whether a message may be delivered again. |
+| Message handling | **Max redeliveries** | How many times a message may be delivered again. |
+| Message handling | **Delivery delay** | How long the queue holds a message before it delivers it, in seconds. |
+| Message handling | **Reject to sender on discard** | Whether the sender is told when the queue discards a message. |
+| Ownership | **Owner** | The client username that owns the queue. |
+| Ownership | **Permission for other users** | What client usernames other than the owner may do with the queue. |
+| Ownership | **Durable** | Whether the queue stays when no client is bound to it. |
+
+The status is one of these. Anything but **Enabled** is written in red. A dash (**-**) means the broker did not report it.
+
+| Status | What the queue does |
+| --- | --- |
+| **Enabled** | Accepts messages and delivers them. |
+| **Incoming only** | Accepts messages, but delivers none. |
+| **Outgoing only** | Delivers the messages it holds, but accepts no new one. |
+| **Disabled** | Neither accepts nor delivers messages. |
+
+#### Fitting the columns to the window
+
+**Fit to window** decides what happens when the columns are wider than the window. The browser remembers it.
+
+- **Off**, as it starts: every column keeps its width, and the table scrolls sideways. **VPN** and **Queue** stay in place at the left, so you always see which queue a row is for.
+- **On**: the columns are narrowed so that all of them stay in view. **VPN** and **Queue** keep enough width for their names to be read; the others share the rest. Long headings, names and numbers wrap onto further lines. In a window with room to spare nothing changes.
 
 ### Change marks
 
@@ -1121,16 +1164,17 @@ Provisioned connections need a gateway in Provisioned mode: the gateway serves t
 
 ### The page at a glance
 
-![The Connections page when you are signed in: the account icons at the top of the sidebar, the Direct and Provisioned tabs, and the Connect to a broker card with Refresh, Broker, Message VPN and Connect.](../src/modules/connections/help/provisioned-page.svg)
+![The Connections page when you are signed in: the account icons at the top of the sidebar, the Direct and Provisioned tabs, and the Connect to a broker card with the Session settings gear, Refresh, Broker, Message VPN and Connect.](../src/modules/connections/help/provisioned-page.svg)
 
 *Figure 1. The Provisioned tab of the Connections page, signed in and not yet connected.*
 
 1. The account control at the top of the sidebar: **Change password**, **Two-factor sign-in** and **Sign out**, then your username. See "The sidebar in Provisioned mode" below.
 2. The **Direct** and **Provisioned** tabs.
-3. **Refresh** reads your list of brokers and Message VPNs from the gateway again.
-4. **Broker**: the brokers granted to you.
-5. **Message VPN**: the Message VPNs granted to you on that broker.
-6. **Connect** opens the connection. While you are connected it reads **Disconnect**.
+3. **Session settings**, the gear, opens the settings of your connections. See "Session Settings" below.
+4. **Refresh** reads your list of brokers and Message VPNs from the gateway again.
+5. **Broker**: the brokers granted to you.
+6. **Message VPN**: the Message VPNs granted to you on that broker.
+7. **Connect** opens the connection. While you are connected it reads **Disconnect**.
 
 ### The sidebar in Provisioned mode
 
@@ -1195,6 +1239,22 @@ If the gateway asks you to choose a password first, the card's button reads **Ch
 
 Your sign-in survives a reload of the page. It ends when you sign out, after a period without activity, and a fixed time after you signed in; your administrator sets both limits. Activity is your own typing, clicking and scrolling anywhere in the app: while you work, the page keeps the sign-in in use, and a page left alone runs out. Unless your administrator has changed them, they are 10 minutes without activity and 30 minutes after you signed in. It also ends when an administrator changes your account. If it ends while you are using the page, the card says `Your session has ended. Sign in again.`
 
+### Session Settings
+
+Press **Session settings**, the gear beside **Refresh**, to open the two settings of your Provisioned connections. Change them and press **Save**. **Cancel**, the **X**, the <kbd>Esc</kbd> key or a click outside the dialog close it and discard your changes.
+
+| Field | What it sets | What it takes |
+| --- | --- | --- |
+| **Max Messages per Queue** | The most messages Queue Browser keeps for each queue, never more than 32 MiB. It changes nothing on the broker or the gateway. | A whole number from 1 to 10000. It starts at 100. |
+| **Client Name Identifier** | The last part of the client name the broker shows for your connection: `SolMsgUtil/<time>/<identifier>`. | Up to 100 letters, digits and `!@#$%^&*-=_+/.,`. Leave it blank, as it starts, to have one generated at each connect. |
+
+A value that is not allowed shows its reason under the box, for example `Must be at least 1.`, and **Save** then changes nothing. A saved change shows `Session settings saved. They apply at the next connect.`
+
+The settings are kept in this browser, for whoever signs in there, and apart from what the Direct form saves. If the browser cannot store them, an error toast says so: they then apply until you reload the page. To keep them, allow site storage or free some space, and save again.
+
+> [!IMPORTANT]
+> All Provisioned users of a Message VPN connect with the same client username, the gateway's. The Client Name Identifier is therefore the only label for one user that the broker shows. The gateway's audit trail does not record it.
+
 ### Connecting to a broker
 
 The **Connect to a broker** card, called the Connect card in this chapter, holds the lists and the button.
@@ -1226,7 +1286,7 @@ The full text of each failure goes to the notification bell. Open the bell when 
 | --- | --- |
 | `broker not reachable` | The gateway could not reach the broker. A SEMP failure that timed out reads `broker not reachable (timed out)`, and a messaging one `timed out`. Try again. If it keeps happening, tell your administrator. |
 | `broker refused the gateway's account` | The broker turned down the account the gateway holds for it. Your administrator must put it right. |
-| `not available to your account` | The gateway does not offer you that broker or Message VPN. Press **Refresh**, then ask your administrator if it is still missing. |
+| `not available to your account` | The gateway does not offer you that broker or Message VPN. Press **Refresh**, then ask your administrator if it is still missing. If an administrator renamed the broker, the failed **Connect** already reads your list again, so choose the new name and connect. |
 | `too many attempts, wait a minute` | The gateway limits how often you may connect. Wait a minute and try again. |
 | `gateway not reachable` | This page could not reach the gateway. Check your network. |
 | `gateway did not answer in time` | The gateway took too long to answer. Try again. |
@@ -1248,7 +1308,7 @@ If your session has ended while you connect, you return to the **Sign in** card,
 
 The other pages of the sidebar now work on this connection, limited to what you were granted.
 
-While you are connected, the Connect card and its **Refresh** button are hidden. To change broker or Message VPN, or to press **Refresh**, press **Disconnect** first.
+While you are connected, the Connect card, with its gear and its **Refresh** button, is hidden. To change broker or Message VPN, to open **Session Settings** or to press **Refresh**, press **Disconnect** first.
 
 If the messaging connection drops without you asking, SEMP is closed too and the card returns with `Messaging (client): connection dropped, so SEMP was closed too`. Press **Connect** again. **Disconnect** and **Sign out** are not faults, so the card simply reads as not connected.
 
@@ -1344,6 +1404,7 @@ The gateway shows you only what an administrator granted you. Each grant names b
 
 - The **Broker** and **Message VPN** lists, and the queue lists in the pages, hold only what you were granted.
 - If you type the name of a queue you were not granted, it does not bind, and Queue Browser says `You are not entitled to browse queue "orders.private".`
+- If Queue Browser shows no **Forward** on any queue, an administrator switched message forwarding off for your account. The levels above still give the rest.
 - In Queue Copy, the queue lists of the destination hold only queues on which you hold Operate, because copying into a queue changes it.
 - The page applies the queue limits itself: the gateway checks that you were granted the broker, and the page then narrows each list to the queues you were granted.
 - Queue Subscriptions lists only subscriptions on queues you may see, as the Queue Subscriptions chapter says.
@@ -1682,13 +1743,13 @@ An empty list says `No users.` A search that finds nothing says `No users match 
 2. Type the **Username** and the **Password**. The rules are in the table below.
 3. Switch on **Administrator** only if this person is to manage the gateway.
 4. Leave **Must change password at next sign-in** on, so that the person replaces the password you chose with one only they know.
-5. In **Modules**, leave **Deployment default** selected, or choose the modules for this user (see below).
+5. In **Modules**, leave **Deployment default** selected, or choose the modules for this user (see below). Switch off **Allow message forwarding** if this person is not to forward messages from Queue Browser.
 6. In **Entitlements**, add the rows that give the user their brokers, Message VPNs and queues (see below).
 7. Press **Save**. The toast `User saved` appears and the list returns with the user in it. **Cancel** returns to the list and keeps nothing.
 
 ### The account card
 
-![The user form for alice: the account card with username, password, the Administrator switch and the Must change password at next sign-in switch, and the Modules card with its switch between two answers, two module pills and an Add module button.](../src/modules/user-management/help/form-account.svg)
+![The user form for alice: the account card with username, password, the Administrator switch and the Must change password at next sign-in switch, and the Modules card with its switch between two answers, two module pills, an Add module button and, below a line, the Allow message forwarding switch.](../src/modules/user-management/help/form-account.svg)
 
 *Figure 2. The first two cards of the user form, here editing alice with a list of modules of her own.*
 
@@ -1699,6 +1760,7 @@ An empty list says `No users.` A search that finds nothing says `No users match 
 5. The switch for the user's modules, between **Deployment default** and **Choose for this user**. The answer in bold is the choice. While **Choose for this user** is on, a line under the switch names what the default gives.
 6. The modules the user may open, each as a pill.
 7. **+ Add module**, which lists the modules you can still add.
+8. The **Allow message forwarding** switch.
 
 | Field | What it accepts | Default |
 | --- | --- | --- |
@@ -1706,6 +1768,7 @@ An empty list says `No users.` A search that finds nothing says `No users match 
 | **Password** | 12 to 128 characters. The lower limit is the **Minimum password length** of Gateway Settings when that is higher than 12. The page sends the password over TLS and the gateway stores only a hash of it. It is never shown again. When you edit a user, leave the box empty to keep the stored password. | Empty |
 | **Administrator** | A switch. It lets the user open `/solAdmin`. It gives no access to any broker by itself: an administrator needs entitlement rows like anybody else. | Off |
 | **Must change password at next sign-in** | A switch. While it is on, the user's next sign-in leads only to the gateway's password page until they set a new password. See "Forcing a password change" below. | On for a new user. What is saved, when you edit one. |
+| **Allow message forwarding** | A switch, in the Modules card. While it is off, Queue Browser shows this user no **Forward**. See "Message forwarding" below. | On for a new user. What is saved, when you edit one. |
 
 > [!TIP]
 > The password box forgets what you typed when you press **Cancel**, save, sign out or lose your session. Nothing you typed there stays in the page.
@@ -1716,7 +1779,7 @@ An empty list says `No users.` A search that finds nothing says `No users match 
 2. Change what you need. Leave **Password** empty unless you are setting a password.
 3. Press **Save**.
 
-The page sends the whole user each time, so a save replaces the user's two switches, modules and both lists of entitlements with what the form shows.
+The page sends the whole user each time, so a save replaces the user's three switches, modules and both lists of entitlements with what the form shows.
 
 ### Deleting a user
 
@@ -1737,6 +1800,14 @@ The **Modules** card sets which pages of the app a user may open: Queue Browser,
 A pill marked `not offered` is a module the gateway does not offer. It has no effect until Gateway Settings offer it, and you can remove it. The gateway never gives a user a module it does not offer.
 
 When you slide the switch back to **Deployment default**, the user's own list is dropped on save.
+
+### Message forwarding
+
+**Allow message forwarding**, under the modules, decides whether Queue Browser shows this user **Forward**: the button above the message table and the one on each row. It holds for all the user's queues, and for administrators too.
+
+- The switch is separate from Queue Copy, which also sends messages. With forwarding off, a user who may open Queue Copy can still send with it, and the page says so under the switch: `This user can still send messages with Queue Copy.` To take that away too, leave Queue Copy out of the user's modules.
+- The change shows when the user's page next reads the account: on **Refresh** on the Connections page, on a reload, or at the next sign-in. A Forward Message window that is already open can still send.
+- The switch hides the buttons. It does not stop someone from sending with the Message VPN's client username outside the app: the ACL profile of that client username on the broker does.
 
 ### Entitlements
 
@@ -1802,6 +1873,8 @@ The **Permission test** card, under the list, shows what a saved user gets on on
 | **Read-only** | Browse and forward messages; no delete, no copy into this queue. | No operate row matches, and a read-only row does. |
 | **Queue hidden** | Reaches this Message VPN, but no row's queue pattern matches this queue. | A row matches the broker and the Message VPN, but none matches the queue. |
 | **No access** | No row matches this broker and Message VPN. | The user does not reach this Message VPN. |
+
+When message forwarding is switched off for the user, the first two answers say `no forward`.
 
 Under the answer, `Matching row:` names the row that gave it, as its three boxes, and `Modules:` lists the modules the user may open, or `none`. The test reads the user as saved, never the form you have open. It cannot see the broker's own queue permissions, which still apply, and the broker and Message VPN must be in Connection Management for anyone to reach them.
 
@@ -1934,7 +2007,7 @@ The form is the same one you use to edit a connection, so Figure 2 shows it with
 
 | Field | What it is | What it accepts |
 | --- | --- | --- |
-| **Broker name** | The name of the connection. Users are granted brokers by this name, and the list is kept by it. | Required. 1 to 64 characters from `A-Z a-z 0-9 . _ -`, and not only dots. The name must not be in the list already. While you edit, the box is locked: the name is what identifies the connection. |
+| **Broker name** | The name of the connection. Users are granted brokers by this name, and the list is kept by it. | Required. 1 to 64 characters from `A-Z a-z 0-9 . _ -`, and not only dots. The name must not be in the list already. You may change it while you edit (see "Renaming a connection" below). |
 | **Solace Event Broker Type** | How many addresses the broker has. A software or cloud broker answers SEMP and messaging on one hostname. A Solace appliance answers SEMP on its management address and messaging on another. | **Software / Cloud** or **Appliance**. The form opens a connection as the type it was saved with. |
 | **Hostname** | The middle box of the first row under **SEMP (management)**. The address the gateway connects to: for both SEMP and messaging on a software or cloud broker, and for SEMP on an appliance, where its label reads **Management hostname**. | Required. A bare host name (`A-Z a-z 0-9 . _ -`, up to 253 characters, beginning and ending with a letter, a digit or `_`) or an IP address. IPv6 goes without brackets. No `https://`, no port, no path, no spaces. |
 | **Messaging hostname** | The middle box of the row under **Client (messaging)**. For **Software / Cloud** it is locked and shows the hostname. For **Appliance** it is the address the gateway connects to for messaging. | Required for an appliance, by the rules of **Hostname**. It starts with the hostname already typed. It may be the same hostname as the one above: the connection is stored as an appliance and opens again as **Appliance**. |
@@ -2005,10 +2078,24 @@ Passwords are sent to the gateway as you type them, over the connection to the g
 ### Editing a connection
 
 1. In the list, press the pencil on the row. The form opens with the title `Edit connection "east-prod"` and the stored values, without passwords.
-2. Change what you need. The broker name cannot be changed. To rename a connection, add it again under the other name, with all its passwords, and delete the old one.
+2. Change what you need. To give the connection another name, see "Renaming a connection" below.
 3. Press **Save**. The page shows `Connection saved` and returns to the list.
 
 Pressing **Cancel** returns to the list and drops your edits.
+
+### Renaming a connection
+
+1. Open the connection with the pencil and type the new name in **Broker name**. The stored passwords go with the connection, so you do not type them again.
+2. Under the boxes a part appears with a switch, **Update user access rows that name this broker**, which starts on, and the users the new name affects.
+3. Leave the switch on or turn it off, check the list, and press **Save**.
+
+With the switch on, every user access row whose broker is exactly the old name gets the new name. With it off, the rows stay as they are, and those users lose access unless another of their rows covers it. A row that names brokers with a pattern, such as `east-*`, is never rewritten: it can stop matching the connection, or start to, because of the new name. Letter case counts.
+
+The list follows what you type and the switch. It says `Lose access on new connects:` and `Gain access on new connects:` with the users' names, or `No one's access changes.` It compares rows with the same Message VPN and queue text, so check a user with overlapping patterns on the User Management page. If the users cannot be read, it says `The affected users could not be read. You can still save.`
+
+Users who are connected now stay connected. They can go on switching the Message VPN and opening Queue Copy destinations, and keep what they could reach under the former name until they sign out or their session ends, unless their rows no longer grant it. Their page shows the new name after the next sign-in or a reload. The old name is free for another connection, and no session that is already open reaches that one.
+
+The part goes away if you put the saved name back. A name that another connection has is refused.
 
 ### Deleting a connection
 
@@ -2032,6 +2119,7 @@ Pressing **Cancel** returns to the list and drops your edits.
 
 A change applies at once. The gateway reads the stored connection every time it connects a user or relays a request, so no one has to sign in again.
 
+- **Renaming the connection.** No one is disconnected. See "Renaming a connection" above.
 - **Editing the address, ports, schemes or credentials.** Management requests and connections made from then on use the values you saved. A messaging connection that is already open stays open. If it drops, the browser connects again and gets the stored credential as it is then.
 - **Removing a Message VPN from the list, or changing its name.** Users who are connected through that VPN are disconnected at once, because the VPN they use is not in the list under that name. A rename counts as a removal of the old name.
 - **Deleting the connection.** Users connected through any of its VPNs are disconnected at once. Their requests for that broker are refused with `Not found. It may already have been removed.`
@@ -2048,7 +2136,7 @@ Before it sends a save, the page checks a few things and says what is wrong unde
 | Message | Meaning |
 | --- | --- |
 | `Broker name is required.` | The **Broker name** box is empty. |
-| `Connection "east-prod" already exists. Use Edit to change it.` | You are adding a name that is in the list. The gateway gives the same answer if the list on your screen is out of date and another administrator added the name meanwhile. |
+| `Connection "east-prod" already exists. Use Edit to change it.` | You are adding a connection, or renaming one, to a name that is in the list. The gateway gives the same answer if the list on your screen is out of date and another administrator added the name meanwhile. |
 | `Messaging hostname is required for an appliance. Choose Software / Cloud for a broker with one hostname.` | The type is **Appliance** and the **Messaging hostname** box is empty. |
 | `VPN "qa" has no stored password to keep. Enter its password, or save the removal of the other VPN first to add this one with none.` | A VPN row has no password, the connection holds none for that name, and a stored VPN's name has gone from the list in the same save. Type the password. If the row is a VPN you are adding with no password, save the removal of the other VPN first. |
 | `SEMP username may be up to 32 characters: letters, digits, - and _.` | The SEMP **Username** breaks its rule. |
@@ -2197,8 +2285,26 @@ A session is a signed-in browser. These limits apply to every user, administrato
 | **Idle limit (minutes)** | A session ends after this long without a request. The app sends one while its user types, clicks or scrolls, so this is time away from the page. | A whole number from 1 up to the absolute limit. | 10 |
 | **Absolute limit (minutes)** | A session ends this long after sign-in, however busy it is. | A whole number from 1 to 1440 (a day). | 30 |
 | **Broker connects per user per minute** | How many broker credential requests and messaging sockets one user may open in a minute. | A whole number from 1 to 1000. | 20 |
+| **Messaging connect retries** | How many more times a browser tries a messaging connect to a broker that fails. | A whole number from 0 to 10. | 1 |
+| **Messaging connect timeout (seconds)** | How long one try may take before it counts as failed. | A whole number from 1 to 60. | 10 |
+| **Messaging reconnect retries** | How many times a browser tries to get a dropped messaging connection back. There is no "without end". | A whole number from 0 to 100. | 1 |
+| **Wait between messaging reconnects (seconds)** | The pause between two reconnect tries. | A whole number from 1 to 60. | 3 |
 
 The gateway also caps how many messaging sockets stay open at once: 20 for one user and 1000 for the whole gateway. Both are fixed and have no setting. A socket beyond either cap is refused until one closes. The connects per minute limit above bounds how fast sockets open, and these caps bound how many stay open.
+
+#### Messaging retries and the connect limit
+
+The four messaging settings apply to every Provisioned session. A saved change reaches a user at their next connect; a connection that is already open keeps the values it was made with.
+
+Every try to connect or reconnect counts against **Broker connects per user per minute**. The gateway therefore works out how many one connect and the reconnects after it can use in a minute, and refuses a save that asks for more than the limit allows:
+
+- The tries are 1, plus the connect retries, plus the reconnect retries.
+- The wait limits how many of them fit into a minute: 60 divided by the wait, rounded up, plus 1.
+- The gateway takes the smaller of those two numbers and adds 1, for the credential request. The result must not be above the limit.
+
+For example, with 1 connect retry, 30 reconnect retries and a 3-second wait there are 32 tries, and 21 fit into a minute, so one connect can use 22. With a limit of 20 the save is refused: raise the limit to 22 or more, set fewer retries, or set a longer wait. A 5-second wait fits 13 tries, so one connect uses 14 and a limit of 20 is enough.
+
+The limit is shared by everything one user connects in that minute, so leave room above the figure for users who open more than one connection. With all four messaging settings at their defaults, the gateway does not make this check.
 
 ### Sign-in throttle
 
@@ -2286,10 +2392,11 @@ A whole-number field that is empty, or holds anything but a whole number, stops 
 
 #### A value the gateway refuses
 
-The gateway checks every value as it does at start and answers with the setting and the allowed range, in this form: `key "session.absoluteMinutes" has invalid value "2000": must be 1 to 1440`. The ranges are those in the tables above. Two refusals carry a second figure:
+The gateway checks every value as it does at start and answers with the setting and the allowed range, in this form: `key "session.absoluteMinutes" has invalid value "2000": must be 1 to 1440`. The ranges are those in the tables above. Three refusals carry a second figure:
 
 - An idle limit above the absolute limit: `key "session.idleMinutes" has invalid value "40": must be 1 to 30 (session.absoluteMinutes is 30)`.
 - A first back-off above the longest back-off: `key "login.backoffSeconds" has invalid value "60": must be 1 to 30 (login.maxBackoffSeconds is 30)`.
+- A connect limit too low for the messaging retries: `key "session.connectsPerMinute" has invalid value "20": with the retries and the wait set here, one connect and its reconnects can use 22 in a minute; raise it to 22, or set fewer retries or a longer wait`.
 
 A bad line in an address list is named by its position, counting from 0: `key "access.allow[0]" has invalid value "10.0.0.1": want CIDR such as 10.0.0.0/8 or 192.0.2.7/32 (...)`, or `use the IPv4 form` for an IPv6-mapped address.
 
@@ -2424,7 +2531,8 @@ You need two things from your certificate authority: the certificate (it may car
 2. Press **Replace certificate**. The gateway checks the pair and writes nothing yet. If it refuses, a red line under the boxes says why; see Refusals below.
 3. Read the preview on the page behind the box. Look at **Names**: the gateway does not compare them with the address people use to reach it.
 4. A box asks the question below, with the subject, the end of validity and the fingerprint of the certificate. Press **Install** to go on, or **Cancel** to stop. The preview closes when you answer.
-5. The toast `Certificate replaced. New connections use it now.` appears, and the card shows the certificate you installed.
+5. The toast `Certificate replaced. Reload the page to use it.` appears, and the card shows the certificate you installed.
+6. Reload the page. The browser opens a new connection, and its own certificate view (the icon beside the address) shows the certificate you installed.
 
 ![The confirmation box that asks whether to install the certificate, with its Cancel and Install buttons.](../src/modules/tls-certificates/help/install.svg)
 
@@ -2450,7 +2558,7 @@ The page sends the key once and keeps no copy. The gateway writes it to its key 
 
 #### What applies at once
 
-Connections to the gateway made from then on present the installed certificate. Connections already open carry on with the old one until they close. The gateway keeps the certificate and the key in its files, so they are still in place after a restart. Each replacement is written to the audit trail with the subject and the end of validity.
+Connections to the gateway made from then on present the installed certificate. Nobody is signed out or cut off: an answer on its way is finished, and broker connections already open carry on until they close. A browser that was already open connects again, so reload its page, or open a private window, to see the new certificate there. If a page was loading at that moment, its next reload shows it. If a proxy or load balancer in front of the gateway ends TLS, browsers see its certificate, not this one. The gateway keeps the certificate and the key in its files, so they are still in place after a restart. Each replacement is written to the audit trail with the subject and the end of validity.
 
 ### Reading the trusted broker CAs
 

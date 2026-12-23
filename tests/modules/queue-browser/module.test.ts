@@ -619,6 +619,21 @@ describe('queue-browser/module', () => {
             consoleSpy.mockRestore();
         });
 
+        it('app:state-change managed takes Forward away from a user whose forwarding is off', async () => {
+            const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+            await QueueBrowserModule.install(ctx);
+            const forward = container.querySelector('#btn-browser-forward')!;
+            expect(forward.classList.contains('hidden')).toBe(false);
+
+            ctx.appState.managed = {
+                admin: false, username: 'u', broker: '', vpns: [], operate: [], readOnly: [], modules: [], noForwarding: true,
+            };
+            eventBus.emit('app:state-change', { key: 'managed', value: ctx.appState.managed });
+
+            expect(forward.classList.contains('hidden')).toBe(true);
+            consoleSpy.mockRestore();
+        });
+
         it('app:state-change with an unrelated key is a no-op', async () => {
             // Covers the false branch of `else if (key === 'selectedVpn')` in
             // queue-browser/module.ts's app:state-change listener -- for any key that's neither

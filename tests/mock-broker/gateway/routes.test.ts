@@ -48,6 +48,8 @@ const settings = createSettingsService();
 const backup = createBackupService();
 const tls = createTlsService();
 const PASS = 'a long passphrase';
+/** The fake's id of the seed's first connection, b1. */
+const B1 = '0000000000000001';
 /** Well-formed PEM the fake accepts (it cannot read X.509): a certificate, and a throwaway block standing for its key. */
 const PAIR = {
     certificate: '-----BEGIN CERTIFICATE-----\nZmFrZSBjZXJ0aWZpY2F0ZQ==\n-----END CERTIFICATE-----\n',
@@ -90,7 +92,9 @@ function routeKeys(source: string): string[] {
     }
     const calls = (code.match(/managedRequest(?:<[^(]*>)?\(/g) ?? []).length - (code.match(/function managedRequest\b/g) ?? []).length;
     if (calls !== matched) throw new Error(`${calls} managedRequest calls but ${matched} read: a call whose path is a variable or not a plain literal or one-line helper is not scanned; teach routeKeys to read it`);
-    for (const m of code.matchAll(/`(\/managed\/relay\/[^`]*)`/g)) keys.push(norm(`GET ${m[1]}`));
+    // A path parameter built from a template of its own (the relay's `name~id`) is one parameter.
+    const flat = code.replace(/\$\{encodeURIComponent\(`[^`]*`\)\}/g, '{}');
+    for (const m of flat.matchAll(/`(\/managed\/relay\/[^`]*)`/g)) keys.push(norm(`GET ${m[1]}`));
     if (/'\/managed\/smf\/'/.test(code)) keys.push('GET /managed/smf/{}/{}');
     return keys;
 }
@@ -101,12 +105,12 @@ type Outcome = { ok: boolean };
 /** One route, keyed by method + path template (`{x}` for a path parameter), and the app's call to it. */
 const ROWS: { key: string; route: string; call: () => Promise<Outcome> }[] = [
     { key: 'GET /managed/me', route: 'GET /managed/me', call: () => managed.me() },
-    { key: 'POST /managed/dial', route: 'POST /managed/dial', call: () => managed.dial('b1', 'v1') },
+    { key: 'POST /managed/dial', route: 'POST /managed/dial', call: () => managed.dial('b1', B1, 'v1') },
     {
         key: 'GET /managed/smf/{broker}/{vpn}',
         route: 'the socket path a dial names, through the SDK\'s socket gate',
         call: async () => {
-            const d = await managed.dial('b1', 'v1');
+            const d = await managed.dial('b1', B1, 'v1');
             if (!d.ok || !d.data.smfPath.startsWith('/managed/smf/')) return { ok: false };
             return gw.sockets.gate({ broker: 'b1', vpn: 'v1', vpnName: d.data.vpn, user: d.data.user, pass: d.data.pass }, () => {});
         },
@@ -117,7 +121,7 @@ const ROWS: { key: string; route: string; call: () => Promise<Outcome> }[] = [
         call: async () => {
             let connected = false;
             const semp = createServiceSemp({ onConnected: () => { connected = true; }, onDisconnected: () => {} });
-            await semp.connect({ protocol: 'https', port: '', urlPath: '', user: '', relayBase: managed.relayBase('b1') }, 'b1', '');
+            await semp.connect({ protocol: 'https', port: '', urlPath: '', user: '', relayBase: managed.relayBase('b1', B1) }, 'b1', '');
             return { ok: connected };
         },
     },

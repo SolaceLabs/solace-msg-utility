@@ -61,6 +61,11 @@ type userRec struct {
 	// within config.yaml's modules.offered. nil (key absent) means the
 	// deployment's modules.userDefault; an empty list means none.
 	Modules *[]string `yaml:"modules,omitempty"`
+	// NoForwarding takes the Forward buttons out of the user's Queue Browser.
+	// The key is absent for a user who may forward, which is the default. It is
+	// a rule for the page only: the gateway cannot tell a forward from any other
+	// message the VPN's client username sends.
+	NoForwarding bool `yaml:"noForwarding,omitempty"`
 	// TOTP is the user's two-factor sign-in: nil (key absent) when they have
 	// not set it up. Only the field-scoped writes below (setTOTP,
 	// useRecoveryCode, clearTOTP) and an import change it; an administrator's
@@ -189,6 +194,7 @@ type respVpn struct {
 }
 type respBroker struct {
 	Broker  string    `json:"broker"`
+	ID      string    `json:"id"` // which connection it is, whatever it is called later (connid.go)
 	MsgVpns []respVpn `json:"msgVpns"`
 }
 type profileResponse struct {
@@ -198,6 +204,8 @@ type profileResponse struct {
 	ReadOnly []respPerm   `json:"readOnly"`
 	Brokers  []respBroker `json:"brokers"`
 	Modules  []string     `json:"modules"` // the app modules this user may open
+	// NoForwarding hides Forward in Queue Browser; left out for a user who may forward.
+	NoForwarding bool `json:"noForwarding,omitempty"`
 }
 
 // ----- store ------------------------------------------------------------------
@@ -219,6 +227,9 @@ type store struct {
 	connsPath string // retained for CRUD persistence
 	seal      *sealer
 	hasher    *hasher
+
+	// ids are the connections' ids (connid.go), swapped with conns.
+	ids connIDs
 
 	// wr is the one writer of the data directory, made by loadStore with the
 	// checksums of the store key (sums). The settings and the backup schedule
@@ -264,6 +275,7 @@ func loadStore(opts storeOptions, logger *slog.Logger) (*store, error) {
 	s := &store{
 		usersPath: opts.usersPath, connsPath: opts.connsPath, seal: sl, hasher: opts.hasher,
 		sums: sums, wr: newWriter(filepath.Dir(opts.usersPath), sums, logger),
+		ids: connIDs{next: newConnID},
 	}
 
 	if _, err := os.Stat(opts.usersPath); errors.Is(err, os.ErrNotExist) {
@@ -304,7 +316,7 @@ func loadStore(opts storeOptions, logger *slog.Logger) (*store, error) {
 		if err := validateConnRevs(doc.Connections, doc.Seq); err != nil {
 			return nil, fmt.Errorf("connections file %q: %w", opts.connsPath, err)
 		}
-		s.conns, s.connsSeq = doc.Connections, doc.Seq
+		s.publish(nil, &doc)
 	}
 	// What is on disk now is what the writer compares with before every write
 	// (the changed-on-disk refusal). A connections file that does not exist is
@@ -629,6 +641,8 @@ func (s *store) profile(username string, ms moduleSettings) (*profileResponse, b
 		ReadOnly: toRespPerms(u.ReadOnly),
 		Brokers:  []respBroker{},
 		Modules:  ms.forUser(u.Modules),
+
+		NoForwarding: u.NoForwarding,
 	}
 	for _, c := range s.conns {
 		vpns := []respVpn{}
@@ -636,15 +650,15 @@ func (s *store) profile(username string, ms moduleSettings) (*profileResponse, b
 			vpns = append(vpns, respVpn{Name: v.Name})
 		}
 		if len(vpns) > 0 {
-			resp.Brokers = append(resp.Brokers, respBroker{Broker: c.Broker, MsgVpns: vpns})
+			resp.Brokers = append(resp.Brokers, respBroker{Broker: c.Broker, ID: s.ids.byName[c.Broker], MsgVpns: vpns})
 		}
 	}
 	return resp, true
 }
 
 // entitledVPNs lists the VPNs of c the user may connect to. The profile and
-// the relay share it, so what the browser is shown and what the gateway lets
-// through cannot drift apart.
+// the relay (find) share it, so what the browser is shown and what the gateway
+// lets through cannot drift apart.
 func entitledVPNs(u *userRec, c connRec) []vpnRec {
 	var out []vpnRec
 	for _, v := range c.Client.MsgVpns {
@@ -658,9 +672,13 @@ func entitledVPNs(u *userRec, c connRec) []vpnRec {
 // brokerTarget is a broker address, the scheme to reach it with (https or
 // http for SEMP, wss or ws for SMF), the URL path its own paths sit under
 // (blank for none) and the credential the gateway uses or hands out there. A
-// copy: the store may change while a request runs.
+// copy: the store may change while a request runs. broker and id are the
+// connection's name now and its id, and seq that of connections.yaml when it
+// was read.
 type brokerTarget struct {
 	scheme, host, port, path, user, pass string
+	broker, id                           string
+	seq                                  int
 }
 
 // under is the path of a URL on the target: its URL path, then tail, the path
@@ -677,40 +695,38 @@ func (t brokerTarget) under(tail string) string {
 // profile lists the broker) and a SEMP port is set. An unknown user, an
 // unknown broker, no entitlement and no SEMP all return false, and the relay
 // answers them alike. Read per request, so an edit applies to the next call.
-func (s *store) sempTarget(username, broker string) (brokerTarget, bool) {
+func (s *store) sempTarget(username string, ref connRef) (brokerTarget, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	u, ok := s.findUser(username)
-	if !ok {
+	u, known := s.findUser(username)
+	c, id, vpns, ok := s.find(&u, ref)
+	if !known || !ok || c.Semp.Port == "" || len(vpns) == 0 {
 		return brokerTarget{}, false
 	}
-	for _, c := range s.conns {
-		if c.Broker == broker && c.Semp.Port != "" && len(entitledVPNs(&u, c)) > 0 {
-			return brokerTarget{scheme: orTLS(c.Semp.Scheme, sempTLS), host: c.Hostname, port: string(c.Semp.Port), path: c.Semp.URLPath, user: c.Semp.Username, pass: c.Semp.Password}, true
-		}
-	}
-	return brokerTarget{}, false
+	return brokerTarget{
+		scheme: orTLS(c.Semp.Scheme, sempTLS), host: c.Hostname, port: string(c.Semp.Port), path: c.Semp.URLPath,
+		user: c.Semp.Username, pass: c.Semp.Password, broker: c.Broker, id: id, seq: s.connsSeq,
+	}, true
 }
 
 // smfTarget returns the broker's SMF address and the VPN's client credential
 // when the user is entitled to that VPN: what dial hands out and where the
 // SMF gate connects. validateConn guarantees client.port wherever a VPN is
 // listed. Read per call, so a socket re-check sees the latest edit.
-func (s *store) smfTarget(username, broker, vpn string) (brokerTarget, bool) {
+func (s *store) smfTarget(username string, ref connRef, vpn string) (brokerTarget, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	u, ok := s.findUser(username)
-	if !ok {
+	u, known := s.findUser(username)
+	c, id, vpns, ok := s.find(&u, ref)
+	if !known || !ok {
 		return brokerTarget{}, false
 	}
-	for _, c := range s.conns {
-		if c.Broker != broker {
-			continue
-		}
-		for _, v := range entitledVPNs(&u, c) {
-			if v.Name == vpn {
-				return brokerTarget{scheme: orTLS(c.Client.Scheme, clientTLS), host: c.clientHost(), port: string(c.Client.Port), path: c.Client.URLPath, user: v.Username, pass: v.Password}, true
-			}
+	for _, v := range vpns {
+		if v.Name == vpn {
+			return brokerTarget{
+				scheme: orTLS(c.Client.Scheme, clientTLS), host: c.clientHost(), port: string(c.Client.Port), path: c.Client.URLPath,
+				user: v.Username, pass: v.Password, broker: c.Broker, id: id, seq: s.connsSeq,
+			}, true
 		}
 	}
 	return brokerTarget{}, false
@@ -910,16 +926,27 @@ func (s *store) connsNow() ([]connRec, int) {
 
 // publish swaps memory for the committed documents, nil leaving a list alone,
 // in one critical section: a reader sees the old state or the new, never one
-// list of an import from each. It runs from tx.onPublish.
-func (s *store) publish(u *usersDoc, c *connsDoc) {
+// list of an import from each. It runs from tx.onPublish. The ids follow the
+// connections (connid.go).
+func (s *store) publish(u *usersDoc, c *connsDoc) { s.publishRenamed(u, c, "", "") }
+
+// publishRenamed is publish for a commit that renamed the connection from to
+// to (the same name for none).
+func (s *store) publishRenamed(u *usersDoc, c *connsDoc, from, to string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	var had map[string][]string
+	if from != to {
+		had = s.reachedAs(from) // before either list moves
+	}
 	if u != nil {
 		s.users, s.usersSeq = u.Users, u.Seq
 	}
 	if c != nil {
 		s.conns, s.connsSeq = c.Connections, c.Seq
+		s.ids.follow(c.Connections, c.Seq, from, to, had)
 	}
+	s.prune()
 }
 
 // changed is the after-commit hook of every change that can alter an
@@ -972,7 +999,7 @@ func checkRev(found bool, cur, rev int) error {
 // again, or using a recovery code, is not a visible change.
 func sameUserView(a, b userRec) bool {
 	return a.Username == b.Username && a.Admin == b.Admin && a.MustChangePassword == b.MustChangePassword &&
-		a.twoFactorOn() == b.twoFactorOn() &&
+		a.NoForwarding == b.NoForwarding && a.twoFactorOn() == b.twoFactorOn() &&
 		slices.Equal(a.Operate, b.Operate) && slices.Equal(a.ReadOnly, b.ReadOnly) && sameModules(a.Modules, b.Modules)
 }
 
@@ -1337,6 +1364,23 @@ func (s *store) hasConnection(broker string) bool {
 // now (mergeConnSecrets). A change to a password alone moves seq and keeps
 // the rev. The caller validates the record (validateConn) before the call.
 func (s *store) saveConnection(ctx context.Context, caller string, c connRec, rev int, committed ...func()) (savedConn, error) {
+	return s.renameConnection(ctx, caller, c, rev, &connRename{from: c.Broker}, committed...)
+}
+
+// connRename is what a save that renames a connection adds to the record.
+type connRename struct {
+	from   string   // the name the connection has until now
+	access bool     // rewrite the access rows that name it
+	users  []string // set by the save, before committed runs: whose rows it rewrote
+}
+
+// renameConnection is saveConnection for the connection called ren.from,
+// which is called c.Broker from then on. A new name that is taken is
+// errExists. The connection keeps its id, so a session connected through it
+// goes on (connid.go). With ren.access every access row whose brokers cell is
+// exactly the old name gets the new one, in the same transaction; a pattern
+// is never rewritten. The rewrite moves those users' rev and ends no session.
+func (s *store) renameConnection(ctx context.Context, caller string, c connRec, rev int, ren *connRename, committed ...func()) (savedConn, error) {
 	if rev < 0 {
 		return savedConn{}, errRevRequired
 	}
@@ -1345,17 +1389,24 @@ func (s *store) saveConnection(ctx context.Context, caller string, c connRec, re
 		if err := s.checkCaller(caller); err != nil {
 			return err
 		}
-		if err := tx.check(s.connsPath); err != nil {
+		files := []string{s.connsPath}
+		if ren.access {
+			files = append(files, s.usersPath)
+		}
+		if err := tx.check(files...); err != nil {
 			return err
 		}
 		cur, seq := s.connsNow()
-		i := slices.IndexFunc(cur, func(r connRec) bool { return r.Broker == c.Broker })
+		i := slices.IndexFunc(cur, func(r connRec) bool { return r.Broker == ren.from })
 		old := connRec{}
 		if i >= 0 {
 			old = cur[i]
 		}
 		if err := checkRev(i >= 0, old.Rev, rev); err != nil {
 			return err
+		}
+		if _, taken := connectionNamed(cur, c.Broker); taken && c.Broker != ren.from {
+			return errExists
 		}
 		next, rec, newSeq := slices.Clone(cur), c, seq+1
 		if i >= 0 {
@@ -1371,7 +1422,13 @@ func (s *store) saveConnection(ctx context.Context, caller string, c connRec, re
 		}
 		doc := connsDoc{Seq: newSeq, Connections: next}
 		s.seal.stageDoc(tx, roleConns, s.connsPath, doc)
-		tx.onPublish(func() { s.publish(nil, &doc) })
+		var udoc *usersDoc
+		if ren.access {
+			if udoc, ren.users = s.renamedInAccess(ren.from, c.Broker); udoc != nil {
+				s.seal.stageDoc(tx, roleUsers, s.usersPath, *udoc)
+			}
+		}
+		tx.onPublish(func() { s.publishRenamed(udoc, &doc, ren.from, c.Broker) })
 		tx.afterCommit(s.changed)
 		tx.afterCommit(committed...)
 		out = savedConn{rev: rec.Rev, seq: newSeq}
@@ -1381,6 +1438,35 @@ func (s *store) saveConnection(ctx context.Context, caller string, c connRec, re
 		return savedConn{}, err
 	}
 	return out, nil
+}
+
+// renamedInAccess is users.yaml with the access rows for the broker from, by
+// that exact name, made rows for to, and the users that changes; nil when no
+// row names it.
+func (s *store) renamedInAccess(from, to string) (*usersDoc, []string) {
+	users, seq := s.usersNow()
+	var changed []string
+	rename := func(rows []permRow) ([]permRow, bool) {
+		out, hit := slices.Clone(rows), false
+		for i := range out {
+			if string(out[i].Brokers) == from {
+				out[i].Brokers, hit = flexStr(to), true
+			}
+		}
+		return out, hit
+	}
+	for i := range users {
+		operate, inOperate := rename(users[i].Operate)
+		readOnly, inReadOnly := rename(users[i].ReadOnly)
+		if inOperate || inReadOnly {
+			users[i].Operate, users[i].ReadOnly, users[i].Rev = operate, readOnly, seq+1
+			changed = append(changed, users[i].Username)
+		}
+	}
+	if len(changed) == 0 {
+		return nil, nil
+	}
+	return &usersDoc{Seq: seq + 1, Users: users}, changed
 }
 
 // mergeConnSecrets fills blank password fields in `c` from the existing

@@ -31,7 +31,7 @@ import { refusalBody, settingsFromBackup } from './settings';
 import { bodyRev, exists, notFound, queryRev, revRequired, stale } from './versions';
 import type { GatewaySessions, Session } from './sessions';
 import type { GatewaySettingsFile } from './settings';
-import type { GatewayStore } from './store';
+import { forwardingOf, type GatewayStore } from './store';
 import type { ConnRec, GatewayRequest, GatewayResponse, GatewaySettings, UserRec, UserTotp } from './types';
 import type { QGlob } from '../../core/types';
 
@@ -138,6 +138,7 @@ function plainOf(d: BackupDoc): string {
             operate: globRows(u.operate),
             'read-only': globRows(u.readOnly),
             ...(u.modules ? { modules: [...u.modules] } : {}),
+            ...forwardingOf(u),
             ...(u.totp ? { totp: { secret: u.totp.secret, recovery: [...u.totp.recovery] } } : {}),
         })),
         'msg-utility-connections': d.connections,
@@ -187,11 +188,12 @@ function docOf(raw: unknown): BackupDoc {
         created: string(o.created),
         gateway: string(o.gateway),
         users: list(o['msg-utility-users'], x => {
-            const u = object(x, ['username', 'password', 'mustChangePassword', 'admin', 'operate', 'read-only', 'modules', 'totp', 'rev']);
+            const u = object(x, ['username', 'password', 'mustChangePassword', 'admin', 'operate', 'read-only', 'modules', 'noForwarding', 'totp', 'rev']);
             return {
                 username: string(u.username), password: string(u.password), admin: boolean(u.admin),
                 mustChangePassword: boolean(u.mustChangePassword),
                 operate: list(u.operate, glob), readOnly: list(u['read-only'], glob), modules: nullableList(u.modules, string),
+                ...forwardingOf({ noForwarding: boolean(u.noForwarding) }),
                 ...(u.totp === undefined || u.totp === null ? {} : { totp: totpDoc(u.totp) }),
             };
         }),
@@ -268,7 +270,7 @@ export async function openBackup(file: string, passphrase: string): Promise<Back
 export interface NameDiff { added: string[]; changed: string[]; removed: string[] }
 
 const canonRows = (rs: QGlob[]) => rs.map(r => [r.brokers, r.msgVpns, r.queues]);
-const canonUser = (u: UserRec) => JSON.stringify([u.username, u.password, u.mustChangePassword, u.admin, canonRows(u.operate), canonRows(u.readOnly), u.modules,
+const canonUser = (u: UserRec) => JSON.stringify([u.username, u.password, u.mustChangePassword, u.admin, canonRows(u.operate), canonRows(u.readOnly), u.modules, u.noForwarding ?? false,
     u.totp ? [u.totp.secret, u.totp.recovery] : null]);
 const canonConn = (c: ConnRec) => JSON.stringify([c.broker, c.hostname, c.semp.scheme ?? '', c.semp.port, c.semp.urlPath ?? '', c.semp.username, c.semp.password,
     c.client.hostname ?? '', c.client.scheme ?? '', c.client.port, c.client.urlPath ?? '', c.client.msgVpns.map(v => [v.name, v.username, v.password])]);

@@ -568,7 +568,8 @@ describe('Queue Monitor in the demos', () => {
             expect(bulkCells()[at('msgs')].querySelector('span')!.textContent).toBe(String(bulk.messages.length));
             expect(bulkCells()[at('binds')].querySelector('span')!.textContent).toBe('3');
             expect(cellsOf('vpn-prod', 'Q/ORDER/NEW')![at('binds')].querySelector('span')!.textContent).toBe('2');
-            expect(cellsOf('vpn-prod', 'Q/DENIED')![at('egress')].textContent).toBe('Off');
+            expect(cellsOf('vpn-prod', 'Q/DENIED')![at('status')].textContent).toBe('Incoming only');
+            expect(cellsOf('vpn-prod', 'Q/LOGS/AUDIT')![at('topicCount')].querySelector('span')!.textContent).toBe('2');
             expect(bulkCells()[at('msgs')].classList.contains('qmon-rose')).toBe(false);
 
             // The panel's Publish control, then the next poll 30 s after the last one ended.

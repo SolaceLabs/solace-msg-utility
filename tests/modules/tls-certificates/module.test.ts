@@ -294,7 +294,7 @@ describe('tls-certificates -- replace certificate', () => {
         const question = await answer(false);
         expect(question).toBe(
             'Install this certificate? Subject: CN=new.example.com. Valid to 2028-01-01 00:00 UTC. '
-            + "Fingerprint (SHA-256): 11:22:33. It replaces the gateway's certificate at once; open connections carry on.");
+            + "Fingerprint (SHA-256): 11:22:33. It replaces the gateway's certificate at once; open broker connections carry on.");
         expect(svc.replace).not.toHaveBeenCalled();
         expect(value(c, '#tls-key-pem')).toBe('');
         expect(hidden(c, '#tls-cert-preview')).toBe(true);
@@ -310,7 +310,7 @@ describe('tls-certificates -- replace certificate', () => {
         await flush();
         await answer(true);
         expect(svc.replace).toHaveBeenCalledWith({ certificate: CERT_PEM, key: KEY });
-        expect(toastMock.showToast).toHaveBeenCalledWith('Certificate replaced. New connections use it now.', 'ok');
+        expect(toastMock.showToast).toHaveBeenCalledWith('Certificate replaced. Reload the page to use it.', 'ok');
         expect(text(c, '#tls-cert-details dd')).toBe('CN=new.example.com');
         expect(value(c, '#tls-key-pem')).toBe('');
         expect(value(c, '#tls-cert-pem')).toBe('');

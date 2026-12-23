@@ -12,10 +12,14 @@
         <div id="qmon-status" class="qmon-status"></div>
         <div class="qmon-toolbar-end">
             <span id="qmon-count" class="qmon-count"></span>
+            <label class="switch-field qmon-fit" title="Squeeze the columns into the window instead of scrolling the table sideways">
+                <span>Fit to window</span>
+                <span class="switch"><input type="checkbox" id="qmon-fit"><span class="switch-slider"></span></span>
+            </label>
             <div class="qmon-pop-anchor">
                 <button id="btn-qmon-columns" type="button" class="btn btn-secondary btn-compact"
                     aria-expanded="false" aria-controls="qmon-pop-columns">Columns</button>
-                <div id="qmon-pop-columns" class="qmon-pop qmon-pop-end hidden"></div>
+                <div id="qmon-pop-columns" class="qmon-pop qmon-pop-end qmon-pop-columns hidden"></div>
             </div>
         </div>
     </div>
@@ -41,7 +45,7 @@
 
     <div id="qmon-warning" class="banner-warning qmon-warning hidden"></div>
 
-    <div class="data-table-frame">
+    <div class="data-table-frame qmon-table-frame">
         <table id="qmon-table" class="data-table qmon-table">
             <colgroup id="qmon-cols"></colgroup>
             <thead id="qmon-head"></thead>

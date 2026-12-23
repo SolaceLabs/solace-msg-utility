@@ -20,10 +20,15 @@
  * through `upsertUser` never carries or clears it: it keeps the stored record,
  * as a blank password keeps the hash.
  *
+ * Each connection also has an id (connid.ts), which a rename keeps. A rename
+ * may rewrite the access rows that name the broker exactly, in the same
+ * commit: those users' rev moves and their sessions stay.
+ *
  * Mock-only.
  */
 import { matchGlob } from '../../core/rbac';
 import type { QGlob } from '../../core/types';
+import { createConnIds, type ConnIdsDump, type ConnRef, type Renamed } from './connid';
 import type { ConnRec, GatewaySeed, ListedConn, ListedUser, ManagedProfile, UserRec, UserTotp } from './types';
 
 /** The modules block a profile is computed with (configfile.go moduleSettings). */
@@ -49,6 +54,9 @@ export function entitled(u: UserRec, broker: string, vpn: string): boolean {
     return anyMatch(u.operate, broker, vpn) || anyMatch(u.readOnly, broker, vpn);
 }
 
+/** The forwarding key of a record: left out for a user who may forward (a spread). */
+export const forwardingOf = (u: { noForwarding?: boolean }): { noForwarding?: true } => (u.noForwarding ? { noForwarding: true } : {});
+
 /** What `GET /managed/users` shows of a record, but its rev: the rev moves when this does. */
 const userView = (u: UserRec): Omit<ListedUser, 'rev'> => ({
     username: u.username,
@@ -57,6 +65,7 @@ const userView = (u: UserRec): Omit<ListedUser, 'rev'> => ({
     operate: rows(u.operate),
     readOnly: rows(u.readOnly),
     modules: u.modules ? [...u.modules] : null,
+    ...forwardingOf(u),
     twoFactor: u.totp !== undefined,
 });
 
@@ -106,10 +115,19 @@ export type DeleteConnResult = 'deleted' | 'not_found' | 'stale';
 export interface ListVersions { seq: number; revs: Record<string, number> }
 
 /** Everything the store holds, for the snapshot a reload restores. */
-export interface StoreDump { users: UserRec[]; conns: ConnRec[]; versions: { users: ListVersions; connections: ListVersions } }
+export interface StoreDump { users: UserRec[]; conns: ConnRec[]; ids: ConnIdsDump; versions: { users: ListVersions; connections: ListVersions } }
 
 /** A broker address, the scheme to reach it with (https or http, wss or ws), the URL path its own paths sit under ('' for none) and the credential. */
 export interface BrokerTarget { scheme: string; host: string; port: string; path: string; user: string; pass: string }
+
+/** The target of a relay call, a dial or a socket, with the connection's name now and its id, the connections seq it was read at, and the demo broker that answers for it. */
+export type ConnTarget = BrokerTarget & { broker: string; id: string; seq: number; data: string };
+
+/** A connection named alone means the one that has the name now. */
+const refOf = (ref: string | ConnRef): ConnRef => (typeof ref === 'string' ? { name: ref } : ref);
+
+/** A rename sent with a connection's save: the name it has until now, and whether the access rows naming it follow. */
+export interface ConnRename { from: string; updateAccess: boolean }
 
 export function createStore(seed: GatewaySeed, onChange: () => void) {
     let users: UserRec[] = seed['msg-utility-users'].map(u => ({
@@ -120,6 +138,7 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
         operate: rows(u.operate),
         readOnly: rows(u['read-only']),
         modules: u.modules ? [...u.modules] : null,
+        ...forwardingOf(u),
     }));
     let conns: ConnRec[] = seed['msg-utility-connections'].map(cloneConn);
     // A seed carries no revs: the first start stamps every record with the first seq.
@@ -128,9 +147,63 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
     let connsSeq = 1;
     let connRevs = new Map<string, number>(conns.map(c => [c.broker, 1] as const));
 
+    const ids = createConnIds();
+    const follow = (rename?: Renamed) => ids.follow(conns.map(c => c.broker), connsSeq, rename);
+    follow();
+
     const findUser = (name: string) => users.find(u => u.username === name);
     const countAdmins = (list: UserRec[]) => list.filter(u => u.admin).length;
+    /** The VPNs of `c` the user may reach. */
     const entitledVpns = (u: UserRec, c: ConnRec) => c.client.msgVpns.filter(v => entitled(u, c.broker, v.name));
+
+    /** reachedAs: by username, the VPNs of `broker` each user reaches, which a rename notes. */
+    const reachedAs = (broker: string): Record<string, string[]> => {
+        const c = conns.find(x => x.broker === broker)!;
+        return Object.fromEntries(users.map(u => [u.username, entitledVpns(u, c).map(v => v.name)]));
+    };
+
+    /**
+     * The connection `ref` means, and the VPNs of it the user may reach in that
+     * session: those the rows give under the name it has now, and, for a session
+     * that dialled it before a rename, those the user has kept under the former
+     * name (FormerName.had).
+     */
+    function find(u: UserRec, ref: ConnRef) {
+        const c = conns.find(x => (ref.id ? ids.of(x.broker).id === ref.id : x.broker === ref.name));
+        if (!c) return null;
+        const ident = ids.of(c.broker);
+        const since = ref.since ?? 0;
+        const former = ident.former.filter(f => since > 0 && since < f.until);
+        const vpns = c.client.msgVpns.filter(v => entitled(u, c.broker, v.name)
+            || former.some(f => (f.had[u.username] ?? []).includes(v.name)));
+        return { c, ident, vpns };
+    }
+
+    /** After every change of a row or a connection: the former names lose what has ended, then the sockets re-check. */
+    const changed = (): void => {
+        ids.prune((username, broker, vpn) => {
+            const u = findUser(username);
+            return u !== undefined && entitled(u, broker, vpn);
+        });
+        onChange();
+    };
+
+    const connTarget = (t: BrokerTarget, broker: string, ident: { id: string; data: string }): ConnTarget =>
+        ({ ...t, broker, id: ident.id, seq: connsSeq, data: ident.data });
+
+    /** Rewrite the access rows for the broker `from`, by that exact name, to `to`; a pattern is never touched. */
+    function renameInAccess(from: string, to: string): void {
+        const changed: string[] = [];
+        const rename = (rs: QGlob[]) => rs.map(r => (r.brokers === from ? { ...r, brokers: to } : r));
+        users = users.map(u => {
+            if (![...u.operate, ...u.readOnly].some(r => r.brokers === from)) return u;
+            changed.push(u.username);
+            return { ...u, operate: rename(u.operate), readOnly: rename(u.readOnly) };
+        });
+        if (changed.length === 0) return;
+        usersSeq += 1;
+        changed.forEach(name => userRevs.set(name, usersSeq));
+    }
 
     return {
         findUser,
@@ -145,18 +218,19 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
                 operate: rows(u.operate),
                 readOnly: rows(u.readOnly),
                 brokers: conns
-                    .map(c => ({ broker: c.broker, msgVpns: entitledVpns(u, c).map(v => ({ name: v.name })) }))
+                    .map(c => ({ broker: c.broker, id: ids.of(c.broker).id, msgVpns: entitledVpns(u, c).map(v => ({ name: v.name })) }))
                     .filter(b => b.msgVpns.length > 0),
                 modules: modulesFor(ms, u.modules),
+                ...forwardingOf(u),
             };
         },
 
         /** sempTarget: an entitled VPN on the broker and a SEMP port. */
-        sempTarget(name: string, broker: string): BrokerTarget | null {
+        sempTarget(name: string, broker: string | ConnRef): ConnTarget | null {
             const u = findUser(name);
-            const c = conns.find(x => x.broker === broker);
-            if (!u || !c || c.semp.port === '' || entitledVpns(u, c).length === 0) return null;
-            return sempAddress(c);
+            const found = u && find(u, refOf(broker));
+            if (!found || found.c.semp.port === '' || found.vpns.length === 0) return null;
+            return connTarget(sempAddress(found.c), found.c.broker, found.ident);
         },
 
         /** A saved connection's SEMP address and credential, whoever asks: what the Message VPN lookup compares a form with (vpns.ts). */
@@ -165,14 +239,23 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
             return c ? sempAddress(c) : null;
         },
 
+        /** connID: the id of the connection that has the name now. */
+        connId: (broker: string): string | undefined => (conns.some(c => c.broker === broker) ? ids.of(broker).id : undefined),
+
+        /** The demo broker that answers for a saved connection (connid.ts). */
+        dataBroker: (broker: string): string => ids.of(broker).data,
+
         /** smfTarget: the VPN's client credential when the user may reach it. */
-        smfTarget(name: string, broker: string, vpn: string): BrokerTarget | null {
+        smfTarget(name: string, broker: string | ConnRef, vpn: string): ConnTarget | null {
             const u = findUser(name);
-            const c = conns.find(x => x.broker === broker);
-            const v = u && c ? entitledVpns(u, c).find(x => x.name === vpn) : undefined;
-            return c && v
-                ? { scheme: c.client.scheme || 'wss', host: clientHost(c), port: c.client.port, path: c.client.urlPath ?? '', user: v.username, pass: v.password }
-                : null;
+            const found = u && find(u, refOf(broker));
+            const v = found?.vpns.find(x => x.name === vpn);
+            if (!found || !v) return null;
+            const { c, ident } = found;
+            return connTarget(
+                { scheme: c.client.scheme || 'wss', host: clientHost(c), port: c.client.port, path: c.client.urlPath ?? '', user: v.username, pass: v.password },
+                c.broker, ident,
+            );
         },
 
         /** isAdmin: null for a deleted user. */
@@ -190,7 +273,7 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
 
         /**
          * upsertUser: a blank password keeps the stored one on an edit and refuses a new user.
-         * The forced password change is stored as given (off when absent), with or without a password.
+         * The forced password change is stored as given (off when absent), with or without a password; so is forwarding turned off.
          * With a `rev` (the gateway's PUT): 0 creates and refuses a taken name, above 0 updates
          * and refuses a missing name or any rev but the current one, in that order, before the
          * rules about the record. Without one, an unconditional edit.
@@ -213,7 +296,7 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
             users = old ? users.map(u => (u === old ? next : u)) : [...users, next];
             usersSeq += 1;
             if (!old || !sameView(userView(old), userView(next))) userRevs.set(next.username, usersSeq);
-            onChange();
+            changed();
             return { ok: true, rev: userRevs.get(next.username)!, dropSessions: !!old && (password !== '' || old.admin !== rec.admin) };
         },
 
@@ -288,7 +371,7 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
             users = users.filter(x => x !== u);
             userRevs.delete(name);
             usersSeq += 1;
-            onChange();
+            changed();
             return 'deleted';
         },
 
@@ -305,15 +388,19 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
 
         /**
          * upsertConnection with mergeConnSecrets: a blank password keeps the stored one, VPNs matched by name.
-         * The `rev` is checked as upsertUser's is.
+         * The `rev` is checked as upsertUser's is. With `rename`, the connection
+         * called `rename.from` is saved as `c.broker`: a name another one has is
+         * 'exists', and the id goes with it.
          */
-        upsertConnection(c: ConnRec, rev?: number): UpsertConnResult {
-            const old = conns.find(x => x.broker === c.broker);
+        upsertConnection(c: ConnRec, rev?: number, rename?: ConnRename): UpsertConnResult {
+            const from = rename?.from ?? c.broker;
+            const old = conns.find(x => x.broker === from);
             if (rev !== undefined) {
                 if (old && rev === 0) return { ok: false, error: 'exists' };
                 if (!old && rev > 0) return { ok: false, error: 'not_found' };
-                if (old && rev !== connRevs.get(c.broker)) return { ok: false, error: 'stale' };
+                if (old && rev !== connRevs.get(from)) return { ok: false, error: 'stale' };
             }
+            if (from !== c.broker && conns.some(x => x.broker === c.broker)) return { ok: false, error: 'exists' };
             const next = cloneConn(c);
             if (old) {
                 if (next.semp.password === '') next.semp.password = old.semp.password;
@@ -321,10 +408,18 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
                     if (v.password === '') v.password = old.client.msgVpns.find(o => o.name === v.name)?.password ?? '';
                 }
             }
+            const had = old ? reachedAs(from) : {}; // before the lists move
             conns = old ? conns.map(x => (x === old ? next : x)) : [...conns, next];
             connsSeq += 1;
             if (!old || !sameView(connView(old), connView(next))) connRevs.set(next.broker, connsSeq);
-            onChange();
+            if (from === next.broker) {
+                follow();
+            } else {
+                connRevs.delete(from);
+                follow({ from, to: next.broker, had });
+                if (rename?.updateAccess) renameInAccess(from, next.broker);
+            }
+            changed();
             return { ok: true, rev: connRevs.get(next.broker)! };
         },
 
@@ -335,7 +430,8 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
             conns = conns.filter(c => c.broker !== broker);
             connRevs.delete(broker);
             connsSeq += 1;
-            onChange();
+            follow();
+            changed();
             return 'deleted';
         },
 
@@ -344,7 +440,7 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
             users = next.map(u => ({ ...u, operate: rows(u.operate), readOnly: rows(u.readOnly), modules: u.modules ? [...u.modules] : null, ...cloneTotp(u) }));
             usersSeq += 1;
             userRevs = new Map<string, number>(users.map(u => [u.username, usersSeq] as const));
-            onChange();
+            changed();
         },
 
         /** replaceConnections (an import): the whole list, already validated; every record is restamped. */
@@ -352,7 +448,8 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
             conns = next.map(cloneConn);
             connsSeq += 1;
             connRevs = new Map<string, number>(conns.map(c => [c.broker, connsSeq] as const));
-            onChange();
+            follow();
+            changed();
         },
 
         /** Everything, for the snapshot a reload restores. */
@@ -360,6 +457,7 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
             return {
                 users: users.map(u => ({ ...u, operate: rows(u.operate), readOnly: rows(u.readOnly), ...cloneTotp(u) })),
                 conns: conns.map(cloneConn),
+                ids: ids.dump(),
                 versions: {
                     users: { seq: usersSeq, revs: Object.fromEntries(userRevs) },
                     connections: { seq: connsSeq, revs: Object.fromEntries(connRevs) },
@@ -369,6 +467,7 @@ export function createStore(seed: GatewaySeed, onChange: () => void) {
         load(d: StoreDump): void {
             users = d.users.map(u => ({ ...u, operate: rows(u.operate), readOnly: rows(u.readOnly), ...cloneTotp(u) }));
             conns = d.conns.map(cloneConn);
+            ids.load(d.ids);
             usersSeq = d.versions.users.seq;
             userRevs = new Map(Object.entries(d.versions.users.revs));
             connsSeq = d.versions.connections.seq;

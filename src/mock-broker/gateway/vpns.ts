@@ -140,7 +140,7 @@ export async function lookupVpns(body: VpnLookupBody, store: GatewayStore, unrea
             if (a.status === 401 || a.status === 403 || a.status === 407) return refuse(502, 'upstream_auth');
             got = a.status === 200 ? readPage(a.body ?? '') : null;
         } else {
-            got = readPage(JSON.stringify(handleSempV2(new URL(`${t.scheme}://${hostPort(t)}${asked}`), broker)));
+            got = readPage(JSON.stringify(handleSempV2(new URL(`${t.scheme}://${hostPort(t)}${asked}`), store.dataBroker(broker))));
         }
         if (!got) return refuse(502, 'upstream_unavailable');
         for (const n of got.names) {

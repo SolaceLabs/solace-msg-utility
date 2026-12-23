@@ -137,6 +137,12 @@ type fileSession struct {
 	IdleMinutes       int `yaml:"idleMinutes" json:"idleMinutes"`
 	AbsoluteMinutes   int `yaml:"absoluteMinutes" json:"absoluteMinutes"`
 	ConnectsPerMinute int `yaml:"connectsPerMinute" json:"connectsPerMinute"`
+	// How the messaging API in the browser connects and reconnects a
+	// Provisioned session (sdkConnect); dial hands the values out.
+	ConnectRetries        int `yaml:"connectRetries" json:"connectRetries"`
+	ConnectTimeoutSeconds int `yaml:"connectTimeoutSeconds" json:"connectTimeoutSeconds"`
+	ReconnectRetries      int `yaml:"reconnectRetries" json:"reconnectRetries"`
+	ReconnectWaitSeconds  int `yaml:"reconnectWaitSeconds" json:"reconnectWaitSeconds"`
 }
 
 type fileLogin struct {
@@ -187,6 +193,31 @@ type sessionLimits struct {
 	// connects is session.connectsPerMinute: credential requests plus SMF
 	// sockets opened per user per minute; 0 means defaultConnectsPerMinute.
 	connects int
+	// sdk is session.connectRetries to session.reconnectWaitSeconds; the zero
+	// value means defaultSDKConnect.
+	sdk sdkConnect
+}
+
+// sdkConnect is how the messaging API in the browser opens a Provisioned
+// session's connection and opens it again after a drop: how many times it
+// tries again, how long one try may take, and the wait between two tries.
+type sdkConnect struct {
+	connectRetries   int
+	timeout          time.Duration
+	reconnectRetries int
+	wait             time.Duration
+}
+
+var defaultSDKConnect = sdkConnect{connectRetries: 1, timeout: 10 * time.Second, reconnectRetries: 1, wait: 3 * time.Second}
+
+// connectsInAMinute is the most of a user's connect window one connect and the
+// reconnects after it can use: the dial, plus the SMF sockets. A try that is
+// refused at once costs no time, so within a minute the waits alone hold the
+// tries apart, but for the first reconnect, which follows the drop directly.
+func (c sdkConnect) connectsInAMinute() int {
+	tries := 1 + c.connectRetries + c.reconnectRetries
+	apart := int((connectWindow+c.wait-1)/c.wait) + 1
+	return 1 + min(tries, apart)
 }
 
 // ticketTTL is how long a half-finished sign-in waits for its next step.
@@ -204,6 +235,14 @@ func (l sessionLimits) connectsPerMinute() int {
 		return l.connects
 	}
 	return defaultConnectsPerMinute
+}
+
+// sdkConnect is how a Provisioned session's messaging connects and reconnects.
+func (l sessionLimits) sdkConnect() sdkConnect {
+	if l.sdk == (sdkConnect{}) {
+		return defaultSDKConnect
+	}
+	return l.sdk
 }
 
 // loginLimits drive the sign-in throttle (throttle.go): back-off after
@@ -391,6 +430,7 @@ func (c config) secretPaths() secretPaths {
 func defaultFileConfig() fileConfig { return fileConfigFromConfig(defaultConfig()) }
 
 func fileConfigFromConfig(c config) fileConfig {
+	sdk := c.session.sdkConnect()
 	return fileConfig{
 		Version:     configVersion,
 		Hosted:      c.hosted,
@@ -403,9 +443,13 @@ func fileConfigFromConfig(c config) fileConfig {
 			TrustedProxies: prefixStrings(c.access.trustedProxies),
 		},
 		Session: fileSession{
-			IdleMinutes:       int(c.session.idle / time.Minute),
-			AbsoluteMinutes:   int(c.session.absolute / time.Minute),
-			ConnectsPerMinute: c.session.connectsPerMinute(),
+			IdleMinutes:           int(c.session.idle / time.Minute),
+			AbsoluteMinutes:       int(c.session.absolute / time.Minute),
+			ConnectsPerMinute:     c.session.connectsPerMinute(),
+			ConnectRetries:        sdk.connectRetries,
+			ConnectTimeoutSeconds: int(sdk.timeout / time.Second),
+			ReconnectRetries:      sdk.reconnectRetries,
+			ReconnectWaitSeconds:  int(sdk.wait / time.Second),
 		},
 		Login: fileLogin{
 			MaxFailures:              c.login.maxFailures,
@@ -515,7 +559,10 @@ func (fc fileConfig) toConfig(secrets secretPaths) (config, error) {
 }
 
 // limits validates the session block. The upper bound keeps a session from
-// outliving a day; idle can never exceed absolute.
+// outliving a day; idle can never exceed absolute. No retry count means
+// "without end": every try counts against the user's connect window
+// (session.connectsPerMinute), and an endless reconnect would keep knocking
+// after the sign-in has ended.
 func (sc fileSession) limits() (sessionLimits, error) {
 	if err := intInRange("session.absoluteMinutes", sc.AbsoluteMinutes, 1, 1440); err != nil {
 		return sessionLimits{}, err
@@ -526,10 +573,36 @@ func (sc fileSession) limits() (sessionLimits, error) {
 	if err := intInRange("session.connectsPerMinute", sc.ConnectsPerMinute, 1, 1000); err != nil {
 		return sessionLimits{}, err
 	}
+	for _, c := range []struct {
+		key       string
+		v, lo, hi int
+	}{
+		{"session.connectRetries", sc.ConnectRetries, 0, 10},
+		{"session.connectTimeoutSeconds", sc.ConnectTimeoutSeconds, 1, 60},
+		{"session.reconnectRetries", sc.ReconnectRetries, 0, 100},
+		{"session.reconnectWaitSeconds", sc.ReconnectWaitSeconds, 1, 60},
+	} {
+		if err := intInRange(c.key, c.v, c.lo, c.hi); err != nil {
+			return sessionLimits{}, err
+		}
+	}
+	sdk := sdkConnect{
+		connectRetries:   sc.ConnectRetries,
+		timeout:          time.Duration(sc.ConnectTimeoutSeconds) * time.Second,
+		reconnectRetries: sc.ReconnectRetries,
+		wait:             time.Duration(sc.ReconnectWaitSeconds) * time.Second,
+	}
+	// The defaults are never refused: a file or backup that holds a low
+	// connectsPerMinute and none of the four keys must load.
+	if most := sdk.connectsInAMinute(); sdk != defaultSDKConnect && most > sc.ConnectsPerMinute {
+		return sessionLimits{}, fmt.Errorf("key %q has invalid value %q: with the retries and the wait set here, one connect and its reconnects can use %d in a minute; raise it to %d, or set fewer retries or a longer wait",
+			"session.connectsPerMinute", strconv.Itoa(sc.ConnectsPerMinute), most, most)
+	}
 	return sessionLimits{
 		idle:     time.Duration(sc.IdleMinutes) * time.Minute,
 		absolute: time.Duration(sc.AbsoluteMinutes) * time.Minute,
 		connects: sc.ConnectsPerMinute,
+		sdk:      sdk,
 	}, nil
 }
 

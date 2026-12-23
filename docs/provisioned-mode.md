@@ -215,7 +215,11 @@ All of these are on the Gateway Settings page and apply at once. No environment 
 | --- | --- | --- | --- | --- |
 | `session.idleMinutes` | `10` | | A session ends after this long without a request. | Keep. |
 | `session.absoluteMinutes` | `30` | Up to `1440` (a day) | A session ends this long after sign-in, whatever its user does. | Keep, or raise for long copy jobs. |
-| `session.connectsPerMinute` | `20` | `1` to `1000` | Credential requests (the dial that gives the browser a VPN's password) plus messaging sockets a user may open in a minute. | Keep. Raise it only for a user whose work opens many connections. |
+| `session.connectsPerMinute` | `20` | `1` to `1000` | Credential requests (the dial that gives the browser a VPN's password) plus messaging sockets a user may open in a minute. | Keep. Raise it for a user whose work opens many connections, or when the messaging retries below need it. |
+| `session.connectRetries` | `1` | `0` to `10` | How many more times a browser tries a messaging connect that fails. | Keep. |
+| `session.connectTimeoutSeconds` | `10` | `1` to `60` | How long one messaging connect try may take. | Keep. Raise it for a slow network path to a broker. |
+| `session.reconnectRetries` | `1` | `0` to `100` | How many times a browser tries to get a dropped messaging connection back. | Keep. To ride out a broker fail-over, raise it together with the wait. |
+| `session.reconnectWaitSeconds` | `3` | `1` to `60` | The pause between two reconnect tries. | Keep. Lengthen it before adding many reconnect tries. |
 | `login.maxFailures` | `5` | | Wrong passwords or codes allowed for one account before sign-in for it slows down. | Keep. |
 | `login.perClient` | `true` | `true`, `false` | Also counts failures per client address. | Keep on. See below. |
 | `login.clientMaxFailures` | `10` | `1` to `1000` | Wrong passwords or codes allowed from one client address, across all accounts, before sign-in slows down for that address. Ignored while `login.perClient` is off. | Keep. |
@@ -226,6 +230,15 @@ All of these are on the Gateway Settings page and apply at once. No environment 
 | `login.passwordMinLength` | `12` | `12` to `128` | The shortest password a user may set. | Raise it if your policy asks for more. It applies at the next password change; stored passwords keep working. |
 | `login.twoFactorMinutes` | `10` | `1` to `60` | How long a sign-in that passed the password waits for its two-factor step. A shorter value also ends sign-ins already waiting. | Keep. |
 | `login.twoFactor` | `optional` | `optional`, `admins`, `mandatory` | Who must use two-factor sign-in. | `optional` while people set up, then `mandatory`; at least `admins`. See [Two-factor sign-in](#two-factor-sign-in). |
+
+**Messaging retries and the connect limit**
+
+- The four messaging settings apply to every Provisioned session from its next connect.
+- Every connect and reconnect try counts against `session.connectsPerMinute`, so more retries need a higher limit. Otherwise a user's own reconnects use up the limit and the next try is refused.
+- One connect and its reconnects can use, in a minute: 1, plus the smaller of (1 + `connectRetries` + `reconnectRetries`) and (60 / `reconnectWaitSeconds`, rounded up, plus 1).
+- A save whose figure is above `session.connectsPerMinute` is refused. With all four at their defaults there is no such check.
+- Example: `connectRetries` 1, `reconnectRetries` 30 and a 3-second wait need a limit of at least 22. A 5-second wait needs 14, which the default of 20 covers.
+- The limit is shared by everything one user connects, so leave room above the figure.
 
 **How the idle limit counts**
 
@@ -270,7 +283,7 @@ All of these are on the Gateway Settings page and apply at once. No environment 
 Leave a module out of `modules.offered` when:
 
 - **no one should copy or move messages:** drop `queue-copy`;
-- **facts about VPNs a user is not granted must stay hidden from them:** drop `queue-subscription-explorer` (queue and topic names) or `queue-monitor` (queue statistics, the names of the clients bound to a queue and the queue's owner, shown in its popup). See the [security checklist](#security-checklist).
+- **facts about VPNs a user is not granted must stay hidden from them:** drop `queue-subscription-explorer` (queue and topic names) or `queue-monitor` (queue statistics, settings and owners, and the names of the clients bound to a queue). See the [security checklist](#security-checklist).
 
 A deployment whose list is shorter keeps it. Add a module in Gateway Settings to offer it.
 
@@ -468,6 +481,11 @@ What holds for every page:
 
 - A grant can use `*` wildcards, for example queues `orders.*`.
 - **Must change password at next sign-in** holds a user's next sign-in to the password page until they set a new password. It is on for a new user, shows what is saved on an edit, and only an administrator moves it.
+- **Allow message forwarding** decides whether Queue Browser shows the user **Forward**.
+  - It is on for every user until an administrator switches it off, administrators' own accounts included.
+  - Queue Copy is separate: a user who may open it can still send with it.
+  - A change shows when the user's page next reads the account: on **Refresh**, on a reload or at the next sign-in. It ends no session.
+  - It hides the buttons and blocks nothing on the broker (see [What it does not enforce](#what-it-does-not-enforce)).
 - The **Two-factor** column shows On or Off. **Reset two-factor** on an On row removes it (see [A lost phone](#a-lost-phone)). A save never carries or clears it.
 
 **Connection Management**
@@ -476,6 +494,11 @@ What holds for every page:
 - **Broker type.** **Software / Cloud** has one hostname. **Appliance** answers SEMP on its management hostname and messaging on another: the form then takes both, and a connection saved as an appliance stays one.
 - **URL path.** For a broker behind a reverse proxy, each address takes a URL path, added with the row's **+ URL path** button: the path the proxy serves that broker's SEMP, or its messaging socket, under. The gateway puts it in front of every request it sends to that broker.
 - **Passwords.** Leave a password blank to keep the stored one.
+- **Rename.** A connection's **Broker name** can be changed on edit; its stored passwords go with it.
+  - **Update user access rows that name this broker** (a switch, on at first) writes the new name into every access row whose broker is exactly the old name. Pattern rows are never rewritten. The page lists who loses and who gains access.
+  - Connected users stay connected, and can go on switching the Message VPN and opening Queue Copy destinations. The new name shows once their page reads their account again: at the next sign-in, or on a reload.
+  - A session connected before the rename keeps the Message VPNs it could reach under the former name until it signs out or its session ends, unless the user's rows no longer grant them.
+  - The old name can be given to another connection. No session that is already open reaches that one through the rename.
 - **Scheme.** The gateway reaches each broker over TLS (`https` for SEMP, `wss` for messaging), so the ports are the broker's TLS ports. A connection with no scheme, or a blank one, uses TLS. Each side is set on its own, in Add or Edit connection.
 
 > Pick the plain scheme (`http` for SEMP, `ws` for messaging) only for a broker on a trusted network that does not serve TLS on that port. The gateway then reaches it unencrypted, and the SEMP and SMF credentials cross that hop in clear text.
@@ -570,7 +593,7 @@ Every TLS change takes effect with no restart:
 
 | Change | When it takes effect |
 | --- | --- |
-| A new certificate | Connections to the gateway made from then on present it. Connections already open keep the old one until they close. |
+| A new certificate | Connections to the gateway made from then on present it. A browser's connection is closed within a second or so once no request runs on it, so reloading the page shows the new certificate. Nobody is signed out, no running request is cut, and open messaging sockets carry on until they close. |
 | A CA added or deleted | The next connection to a broker uses the new list. Idle connections to brokers are closed so the next request handshakes under it; requests and sockets in use carry on. |
 | **Trust the standard root CAs** on Gateway Settings (`tls.standardRoots`, on by default) | On Save, and on a backup import, in the same way: idle connections to brokers close, and the next one verifies with or without them. |
 | **Skip broker certificate checks (insecure)** on Gateway Settings (`tls.insecureSkipVerify`) | On Save, and on a backup import. The gateway logs a warning whenever it turns on. |
@@ -779,6 +802,8 @@ What some of the actions mean:
 | `relay` | Each SEMP request through the gateway. |
 | `vpns.lookup` | An administrator's **Retrieve VPNs** in Conn. Mgmt. The target is the address the gateway asked. It is written after the read: `ok` on an answer, and `refused` with `upstream_auth` or `upstream_unavailable` when the broker did not give one. |
 
+A rename is a `connection.update` whose target is the old name. The message says the new name and whether the access rows were updated, and `changed` names `name` and the access of each user whose rows were rewritten, for example `admin updated connection b1 (renamed to b9, access rows updated): name, access of viewer`.
+
 **Refusals are recorded as well**, with `outcome` `refused` and the code the gateway answered:
 
 | Code | What was refused |
@@ -902,6 +927,7 @@ Provisioned mode is meant for **trusted internal** networks.
 - SEMP and messaging reach a broker only for a signed-in user entitled to it: for SEMP, to any of its VPNs; for messaging, to that VPN.
 - An unknown broker or VPN, and one the user is not entitled to, get the same `404`.
 - Grants are read from the store on every request, so an edit applies at once.
+- After a connection is renamed, a session that was connected to it keeps the Message VPNs it could reach under the former name until it signs out or ends, unless the user's rows no longer grant them. Every other session is judged by the current name only.
 
 **Sessions**
 
@@ -959,7 +985,7 @@ Provisioned mode is meant for **trusted internal** networks.
 **Messaging sockets**
 
 - Opened only for an entitled user.
-- At most `session.connectsPerMinute` (20 by default) dials and socket opens per user per minute, and at most 20 open sockets per user and 1000 in all. One more answers `429 rate_limited` with `Retry-After`, and a warning in the gateway's log.
+- At most `session.connectsPerMinute` (20 by default) dials and socket opens per user per minute, and at most 20 open sockets per user and 1000 in all. One more answers `429 rate_limited` with `Retry-After`, and a warning in the gateway's log. Messaging connect and reconnect tries count against the first limit ([Sessions and sign-in](#sessions-and-sign-in)).
 - The gateway forwards bytes to the broker with the VPN's stored credential.
 - The socket closes when the user's session is revoked, or their access to that broker or VPN is.
 
@@ -1005,6 +1031,7 @@ Each of these has a line in the [security checklist](#security-checklist).
 - The gateway checks the broker and the VPN, not the queue.
 - The per-queue patterns and the read-only rows filter what the app shows, refuse a bind to a queue the user may not use, and withhold Delete. But they run in the browser.
 - A messaging session can do whatever the VPN's client username allows. The rows do not cover sending: **Forward**, offered on read-only queues too, publishes to any topic or queue the broker accepts, and Queue Copy copies or moves to any topic the broker accepts.
+- **Allow message forwarding**, off for a user, takes **Forward** out of their Queue Browser. The user still holds the VPN's client username, so it does not stop them from sending with another tool.
 - The broker's client profile and ACL profile for that username are what limit it. User Management says so on the Entitlements card.
 
 **An administrator can make the gateway contact any address.**
@@ -1024,7 +1051,7 @@ Each of these has a line in the [security checklist](#security-checklist).
 
 - `modules.offered` and a user's module list decide what the app shows. They do not stop a user from sending the same read requests to the relay.
 - **Queue Subscriptions** reads every queue's subscriptions on the connected broker, across all its VPNs, and narrows them to the user's queues in the browser.
-- **Queue Monitor** reads the queue names and statistics (spool, consumers) of each VPN the user ticks, and narrows the rows in the browser. A queue's popup also shows the message rates, the names of the clients bound to the queue, the queue's owner, its topic subscriptions and its settings.
+- **Queue Monitor** reads the queue names, statistics (spool, number of topic subscriptions, consumers), settings and owners of each VPN the user ticks, and narrows the rows in the browser. A queue's popup also shows the message rates, the names of the clients bound to the queue and its topic subscriptions.
 - Leave them out where queue and topic names, or queue figures, must stay hidden between teams.
 
 **A messaging socket outlives the session's timeouts.** It closes on revocation (sign-out, a change to the account, loss of the grant), not when the session idles out or reaches its absolute limit.

@@ -20,6 +20,8 @@ import type { UserRec } from '../../../src/mock-broker/gateway/types';
  * on are in contract.test.ts.
  */
 const PASS = 'a long passphrase';
+/** The messaging connect settings of a settings file that holds none. */
+const SDK_DEFAULTS = { connectRetries: 1, connectTimeoutSeconds: 10, reconnectRetries: 1, reconnectWaitSeconds: 3 };
 const vector = JSON.parse(readFileSync(path.join(CONTRACT_DIR, 'backup.json'), 'utf-8'));
 const NOW = new Date(Date.UTC(2026, 10, 9, 9, 0, 0)); // Monday 2026-11-09 09:00 UTC
 
@@ -81,6 +83,7 @@ describe('mock-broker/gateway/backup -- the file format', () => {
 
     it('seals and opens a document, carrying every user and connection field', async () => {
         const original = doc();
+        original.users.push({ ...user('held', 'held-password-1'), noForwarding: true });
         // An appliance behind a reverse proxy: its messaging answers on a host of its own, and each address has a URL path.
         original.connections.push({
             broker: 'ap1', hostname: 'mgmt1',
@@ -155,8 +158,8 @@ describe('mock-broker/gateway/backup -- the file format', () => {
     it('decodes settings onto the default file: a missing key reads as its default, mistyped ones are refused', () => {
         expect(settingsFromBackup(undefined).connModes).toBe('direct');
         expect(settingsFromBackup({ tls: null }).tls).toEqual({ insecureSkipVerify: false, standardRoots: true });
-        expect(settingsFromBackup(null).session).toEqual({ idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20 });
-        expect(settingsFromBackup({ session: { idleMinutes: 5 } }).session).toEqual({ idleMinutes: 5, absoluteMinutes: 30, connectsPerMinute: 20 });
+        expect(settingsFromBackup(null).session).toEqual({ idleMinutes: 10, absoluteMinutes: 30, connectsPerMinute: 20, ...SDK_DEFAULTS });
+        expect(settingsFromBackup({ session: { idleMinutes: 5 } }).session).toEqual({ idleMinutes: 5, absoluteMinutes: 30, connectsPerMinute: 20, ...SDK_DEFAULTS });
         expect(settingsFromBackup(null).modules).toEqual({ offered: ['queue-browser', 'queue-copy', 'queue-subscription-explorer', 'queue-monitor'], userDefault: 'all' });
         expect(() => settingsFromBackup({ hosted: 'yes' })).toThrow();
     });
@@ -197,6 +200,9 @@ describe('mock-broker/gateway/backup -- import planning', () => {
         expect(mergeByName(cur, file, u => u.username).map(u => u.username)).toEqual(['admin', 'ops', 'gone', 'new']);
         expect(sessionEnders(cur, file)).toEqual(['admin', 'gone']);
         expect(sessionEnders(cur, [user('admin', 'a2', true), ...cur.slice(1)])).toEqual(['admin']);
+        // Forwarding turned off is a change, and ends no session.
+        const held = [cur[0], { ...cur[1], noForwarding: true as const }, cur[2]];
+        expect([diffByName(cur, held, u => u.username, canon).changed, sessionEnders(cur, held)]).toEqual([['ops'], []]);
     });
 
     it('names the settings an import changes, dotted and sorted', () => {

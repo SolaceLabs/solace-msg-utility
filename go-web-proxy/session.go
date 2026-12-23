@@ -17,6 +17,10 @@ type session struct {
 	mustChange bool
 	created    time.Time
 	lastSeen   time.Time
+	// dialled is the seq of connections.yaml when the session first dialled
+	// each connection, by the connection's id. Read and written under the
+	// table's lock only (noteDial, dialledAt).
+	dialled map[string]int
 }
 
 // sessions is the in-memory session table (single replica: a restart signs
@@ -127,6 +131,35 @@ func (s *sessions) has(id string) bool {
 	defer s.mu.Unlock()
 	_, ok := s.byID[id]
 	return ok
+}
+
+// noteDial records that session id was given the credential of a connection
+// when connections.yaml was at seq. The first dial counts: the session was
+// connected from then on, so a later rename of the connection does not take
+// it away (connRef.since).
+func (s *sessions) noteDial(id, conn string, seq int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ss, ok := s.byID[id]
+	if !ok {
+		return
+	}
+	if ss.dialled == nil {
+		ss.dialled = map[string]int{}
+	}
+	if _, before := ss.dialled[conn]; !before {
+		ss.dialled[conn] = seq
+	}
+}
+
+// dialledAt is the seq noteDial recorded for a connection, 0 for none.
+func (s *sessions) dialledAt(id, conn string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ss, ok := s.byID[id]; ok {
+		return ss.dialled[conn]
+	}
+	return 0
 }
 
 // activeSession is a looked-up session plus its id, as handlers see it.

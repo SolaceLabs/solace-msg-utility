@@ -32,6 +32,11 @@
  * it grants, without remove buttons. A save sends no list for the default and
  * the chosen list otherwise. Imports only from `src/core/*` and its own files.
  *
+ * The "Allow message forwarding" switch, under the modules, decides whether
+ * Queue Browser shows the user Forward (`canForward` in rbac.ts). It is on
+ * unless the record says `noForwarding`. With it off, a line says when the
+ * user's modules include Queue Copy, which sends messages too.
+ *
  * The Two-factor column shows whether a user has set up two-factor sign-in (a
  * code from an authenticator app). A row that has it carries a Reset two-factor
  * button (`DELETE /managed/users/{name}/totp`): the user sets it up again at
@@ -109,6 +114,8 @@ export const UserManagementModule = {
             moduleAdd: required<HTMLElement>(container, '#user-mgmt-module-add'),
             btnAddModule: required<HTMLButtonElement>(container, '#btn-user-mgmt-add-module'),
             moduleMenu: required<HTMLElement>(container, '#user-mgmt-module-menu'),
+            forwarding: required<HTMLInputElement>(container, '#user-mgmt-forwarding'),
+            forwardingCopy: required<HTMLElement>(container, '#user-mgmt-forwarding-copy'),
             operateRows: required<HTMLElement>(container, '#user-mgmt-operate-rows'),
             readonlyRows: required<HTMLElement>(container, '#user-mgmt-readonly-rows'),
             btnAddOperate: required<HTMLButtonElement>(container, '#btn-user-mgmt-add-operate'),
@@ -290,6 +297,14 @@ export const UserManagementModule = {
             els.btnAddModule.disabled = free.length === 0;
             els.moduleMenu.replaceChildren(...free.map(menuItem));
             closeMenu();
+            renderForwardingHint();
+        }
+
+        /** With forwarding off, says that a user with Queue Copy can still send. */
+        function renderForwardingHint(): void {
+            const own = modulesMode.value() === 'default' ? null : chosen;
+            const copies = grantedModules(own, choices).includes('queue-copy');
+            els.forwardingCopy.classList.toggle('hidden', els.forwarding.checked || !copies);
         }
 
         /** Selects the deployment default (own = null) or the user's own list, and draws it. */
@@ -309,6 +324,7 @@ export const UserManagementModule = {
             els.passwordHint.textContent = '(required)';
             els.admin.checked = false;
             els.mustChange.checked = true;
+            els.forwarding.checked = true;
             setModules(null);
             operateList.clear();
             readonlyList.clear();
@@ -326,6 +342,7 @@ export const UserManagementModule = {
             els.passwordHint.textContent = '(leave blank to keep current)';
             els.admin.checked = u.admin;
             els.mustChange.checked = u.mustChangePassword;
+            els.forwarding.checked = !u.noForwarding;
             setModules(u.modules);
             operateList.clear();
             u.operate.forEach(r => operateList.addRow(r as unknown as Record<string, string>));
@@ -361,6 +378,7 @@ export const UserManagementModule = {
                 operate: operateList.readRows() as unknown as QGlob[],
                 readOnly: readonlyList.readRows() as unknown as QGlob[],
                 modules: modulesMode.value() === 'default' ? null : [...chosen],
+                noForwarding: !els.forwarding.checked,
                 rev: editingRev,
             };
             els.btnSave.disabled = true;
@@ -396,7 +414,7 @@ export const UserManagementModule = {
             // unchanged, so this module's rbac:changed handler ignores the emit;
             // applyGate puts the list back, reloaded.
             if (own) {
-                app.setState('managed', { ...m, operate: payload.operate, readOnly: payload.readOnly });
+                app.setState('managed', { ...m, operate: payload.operate, readOnly: payload.readOnly, noForwarding: payload.noForwarding });
                 eventBus.emit('rbac:changed');
             }
             applyGate(); // back to the list, reloaded
@@ -456,6 +474,7 @@ export const UserManagementModule = {
         els.search.addEventListener('input', renderList);
         els.btnSave.addEventListener('click', () => void saveForm());
         els.btnCancel.addEventListener('click', () => showView('list'));
+        els.forwarding.addEventListener('change', renderForwardingHint);
         els.btnAddOperate.addEventListener('click', () => operateList.addRow());
         els.btnAddReadonly.addEventListener('click', () => readonlyList.addRow());
         els.btnAddModule.addEventListener('click', () => {

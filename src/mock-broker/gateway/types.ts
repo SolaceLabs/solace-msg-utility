@@ -27,12 +27,11 @@ export type ManagedProfile = ServiceProfile & { twoFactor: TwoFactorState };
 
 /**
  * The settings file with `login.twoFactor` (the fake validates it, so it is the narrow type), the
- * sign-in and connect limits the fake reads (`LoginLimitKeys`, `session.connectsPerMinute`), and
+ * sign-in limits the fake reads (`LoginLimitKeys`), and
  * `tls` holding only `insecureSkipVerify` and `standardRoots`: the three TLS paths are environment variables, not keys.
  */
-export type GatewaySettings = Omit<ServiceSettings, 'login' | 'session' | 'tls'> & {
+export type GatewaySettings = Omit<ServiceSettings, 'login' | 'tls'> & {
     login: ServiceSettings['login'] & LoginLimitKeys & { twoFactor: TwoFactorMode };
-    session: ServiceSettings['session'] & { connectsPerMinute: number };
     tls: Pick<ServiceSettings['tls'], 'insecureSkipVerify' | 'standardRoots'>;
 };
 
@@ -61,6 +60,8 @@ export interface UserRec {
     readOnly: QGlob[];
     /** null: the deployment default. */
     modules: string[] | null;
+    /** Forward is taken out of the user's Queue Browser; absent for a user who may forward. */
+    noForwarding?: true;
     /** Absent: no two-factor. */
     totp?: UserTotp;
 }
@@ -108,6 +109,7 @@ export interface SeedUser {
     operate?: QGlob[];
     'read-only'?: QGlob[];
     modules?: string[] | null;
+    noForwarding?: true;
 }
 
 /** The fake's seed, in the contract seed's format. */

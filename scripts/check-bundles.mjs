@@ -39,8 +39,8 @@
  *     handler or `javascript:` URL the policy would refuse.
  *
  * The managed markers are DOM ids from `index.managed.html` and endpoint paths
- * from `managed-service.ts` (sign-in, sign-out, dial and the SEMP relay):
- * strings minification keeps verbatim. The core managed profile ships
+ * from `managed-service.ts` (sign-in, sign-out, dial and the SEMP relay), and
+ * the storage key of `managed-settings.ts`: strings minification keeps verbatim. The core managed profile ships
  * everywhere and carries none of them: the managed entry attaches the gateway
  * calls to it. The demo markers are the fake gateway's response header value
  * and both demos' network refusal, kept equal to their sources by
@@ -114,7 +114,7 @@ export const BUNDLE_CSP = Object.freeze({
 });
 
 /** Strings only the Provisioned connections entry (`module.managed.ts`) puts into a bundle. */
-export const MANAGED_MARKERS = ['conn-panel-managed', 'btn-managed-login', '/managed/me', '/managed/logout', '/managed/dial', '/managed/relay/'];
+export const MANAGED_MARKERS = ['conn-panel-managed', 'btn-managed-login', '/managed/me', '/managed/logout', '/managed/dial', '/managed/relay/', 'smu.connections.provisioned-settings'];
 
 /** The fake gateway's `X-Demo-Gateway` value (`DEMO_GATEWAY_MARKER`, src/mock-broker/gateway): the Provisioned demo only. */
 export const GATEWAY_MARKER = 'smu-demo-gateway/1';

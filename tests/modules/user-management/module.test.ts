@@ -288,7 +288,7 @@ describe('user-management — create / edit form', () => {
         await vi.waitFor(() => expect(hidden(container, '#user-mgmt-list-view')).toBe(false));
         expect(svcMock.saveUser).toHaveBeenCalledWith({
             username: 'newbie', password: 'pw', admin: true, mustChangePassword: true,
-            operate: [{ brokers: '*', msgVpns: '*', queues: 'orders.*' }], readOnly: [], modules: null, rev: 0,
+            operate: [{ brokers: '*', msgVpns: '*', queues: 'orders.*' }], readOnly: [], modules: null, noForwarding: false, rev: 0,
         });
         expect(toastMock.showToast).toHaveBeenCalledWith('User saved', 'ok');
     });
@@ -353,6 +353,61 @@ describe('user-management — create / edit form', () => {
         el<HTMLButtonElement>(container, '#btn-user-mgmt-save').click();
         await vi.waitFor(() => expect(svcMock.saveUser).toHaveBeenCalled());
         expect(svcMock.saveUser.mock.calls[0][0]).toMatchObject({ username: 'flagged', password: '', mustChangePassword: false });
+    });
+
+    it('the forwarding switch is on for a new user and shows the stored value on an edit; a save sends it as it stands', async () => {
+        const { container } = await setup();
+        svcMock.listUsers.mockResolvedValue(listed([...USERS, { ...USERS[1], username: 'held', noForwarding: true }]));
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-refresh').click();
+        await vi.waitFor(() => expect(rowCount(container)).toBe(3));
+        const forwarding = el<HTMLInputElement>(container, '#user-mgmt-forwarding');
+        svcMock.saveUser.mockResolvedValue(saved());
+
+        clickRow(container, 2, '.user-mgmt-edit');   // held: stored off
+        expect(forwarding.checked).toBe(false);
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-cancel').click();
+
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-add').click();
+        expect(forwarding.checked).toBe(true);
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-cancel').click();
+
+        clickRow(container, 1, '.user-mgmt-edit');   // viewer: nothing stored
+        expect(forwarding.checked).toBe(true);
+        forwarding.click();
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-save').click();
+        await vi.waitFor(() => expect(svcMock.saveUser).toHaveBeenCalled());
+        expect(svcMock.saveUser.mock.calls[0][0]).toMatchObject({ username: 'viewer', noForwarding: true });
+    });
+
+    it('with forwarding off, says that a user with Queue Copy can still send messages', async () => {
+        const { container } = await setup();
+        const users = [...USERS, { ...USERS[0], username: 'held', noForwarding: true }];
+        svcMock.listUsers.mockResolvedValue({ ok: true, data: { users, modules: { ...CHOICES, offered: ['queue-browser', 'queue-copy'] } } });
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-refresh').click();
+        await vi.waitFor(() => expect(rowCount(container)).toBe(3));
+        const warns = () => !hidden(container, '#user-mgmt-forwarding-copy');
+        const forwarding = el<HTMLInputElement>(container, '#user-mgmt-forwarding');
+
+        clickRow(container, 2, '.user-mgmt-edit');   // held: stored off, and the default gives Queue Copy
+        expect(warns()).toBe(true);
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-cancel').click();
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-add').click();   // a new user: on, whatever the form showed before
+        expect(warns()).toBe(false);
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-cancel').click();
+
+        clickRow(container, 0, '.user-mgmt-edit');   // admin: the default, which gives Queue Copy
+        expect(warns()).toBe(false);
+        forwarding.click();
+        expect(warns()).toBe(true);
+        forwarding.click();
+        expect(warns()).toBe(false);
+        el<HTMLButtonElement>(container, '#btn-user-mgmt-cancel').click();
+
+        clickRow(container, 1, '.user-mgmt-edit');   // viewer: Queue Browser alone
+        forwarding.click();
+        expect(warns()).toBe(false);
+        el<HTMLElement>(container, '#user-mgmt-module-menu [data-module="queue-copy"]').click();
+        expect(warns()).toBe(true);
     });
 
     it('a new password typed for someone else leaves the forced-change switch where the administrator set it', async () => {
@@ -694,12 +749,13 @@ describe('user-management — your own session', () => {
         svcMock.listUsers.mockClear();
         clickRow(container, 0, '.user-mgmt-edit');
         el(container, '#user-mgmt-operate-rows').querySelectorAll<HTMLInputElement>('input')[2].value = 'orders.*';
+        el<HTMLInputElement>(container, '#user-mgmt-forwarding').checked = false;
         el<HTMLButtonElement>(container, '#btn-user-mgmt-save').click();
         await vi.waitFor(() => expect(rbac).toHaveBeenCalled());
 
         expect(signOut).not.toHaveBeenCalled();
         expect(ctx.appState.managed).toMatchObject({
-            username: 'admin', admin: true, operate: [{ brokers: '*', msgVpns: '*', queues: 'orders.*' }],
+            username: 'admin', admin: true, operate: [{ brokers: '*', msgVpns: '*', queues: 'orders.*' }], noForwarding: true,
         });
         expect(toastMock.showToast).toHaveBeenCalledWith('User saved', 'ok');
         expect(hidden(container, '#user-mgmt-list-view')).toBe(false);

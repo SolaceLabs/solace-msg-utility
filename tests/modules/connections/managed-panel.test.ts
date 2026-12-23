@@ -82,6 +82,8 @@ vi.mock('../../../src/core/services/session-activity', () => ({
 import { ConnectionsModule } from '../../../src/modules/connections/module.managed';
 import { createManagedProfile } from '../../../src/core/services/managed-profile';
 import { completeContext } from '../../helpers/appContext';
+import { dialAnswer } from '../../helpers/dialAnswer';
+import { SETTINGS_STORAGE_KEY } from '../../../src/modules/connections/managed-settings';
 import { answerConfirm } from '../../helpers/confirmDialog';
 
 /** The /managed/me profile: names only, as the gateway sends it. */
@@ -92,15 +94,13 @@ const PROFILE = {
     readOnly: [],
     modules: ['queue-browser'],
     brokers: [
-        { broker: 'b1', msgVpns: [{ name: 'vpn1' }, { name: 'vpn2' }] },
-        { broker: 'b2', msgVpns: [] },
+        { broker: 'b1', id: 'id-b1', msgVpns: [{ name: 'vpn1' }, { name: 'vpn2' }] },
+        { broker: 'b2', id: 'id-b2', msgVpns: [] },
     ],
 };
 
-/** The gateway's dial answer for a VPN: its credential and the SMF socket path. */
-const dialed = (broker: string, vpn: string) => ({
-    ok: true, data: { smfPath: `/managed/smf/${broker}/${vpn}`, vpn, user: `u-${vpn}`, pass: `pw-${vpn}` },
-});
+/** The same user after an administrator renamed b1 to b9: the id stays. */
+const RENAMED = { ...PROFILE, brokers: [{ ...PROFILE.brokers[0], broker: 'b9' }, PROFILE.brokers[1]] };
 
 function el<T extends HTMLElement>(c: HTMLElement, sel: string): T {
     return c.querySelector(sel) as T;
@@ -186,6 +186,7 @@ const semp = {
 const clickConnect = (c: HTMLElement) => el<HTMLButtonElement>(c, '#btn-managed-connect').click();
 /** The Connect has reached the messaging step: the SDK was asked to connect. */
 const messagingStarted = () => vi.waitFor(() => expect(solaceMock.connect).toHaveBeenCalled());
+const brokerChoices = (c: HTMLElement) => [...el<HTMLSelectElement>(c, '#managed-broker-select').options].map(o => o.value);
 const connectError = (c: HTMLElement) => el(c, '#managed-connect-error').textContent;
 const failed = (c: HTMLElement) => vi.waitFor(() => expect(hidden(c, '#managed-connect-error')).toBe(false));
 /** Let every pending promise step run, for a test that asserts something did NOT happen. */
@@ -217,7 +218,7 @@ beforeEach(() => {
     svcMock.logout.mockReset();
     svcMock.logout.mockResolvedValue({ ok: true });
     svcMock.dial.mockReset();
-    svcMock.dial.mockImplementation(async (broker: string, vpn: string) => dialed(broker, vpn));
+    svcMock.dial.mockImplementation(async (broker: string, _id: string, vpn: string) => dialAnswer(broker, vpn));
     // Each install creates a Direct pair then a Managed pair; clear so `.at(-1)`
     // always resolves to THIS test's managed instances.
     solaceMock.instances.length = 0;
@@ -248,6 +249,11 @@ describe('connections/managed panel — restoring the gateway session', () => {
         expect(hidden(container, '#conn-tab-managed')).toBe(true);
         expect(hidden(container, '#conn-panel-direct')).toBe(false); // Direct is the only mode
         expect(svcMock.me).not.toHaveBeenCalled();
+    });
+
+    it('carries forwarding turned off into the managed session', async () => {
+        const { ctx } = await signedIn({ ...PROFILE, noForwarding: true });
+        expect(ctx.appState.managed).toMatchObject({ username: 'admin', noForwarding: true });
     });
 
     it('adopts a live session: sets the managed session, emits rbac:changed, shows selection', async () => {
@@ -355,7 +361,7 @@ describe('managed-connections — connect', () => {
             expect.objectContaining({ relayBase: '/managed/relay/b1', user: '' }), 'b1', '',
         );
         // SMF: dialled for exactly this broker and VPN; the password goes to the SDK.
-        expect(svcMock.dial).toHaveBeenCalledWith('b1', 'vpn1');
+        expect(svcMock.dial).toHaveBeenCalledWith('b1', 'id-b1', 'vpn1');
         expect(solaceMock.connect).toHaveBeenCalledWith(
             expect.objectContaining({ protocol: 'wss', vpn: 'vpn1', user: 'u-vpn1', authMode: 'basic', smfPath: '/managed/smf/b1/vpn1' }),
             'b1', 'pw-vpn1', expect.stringMatching(/^SolMsgUtil\/\d{14}\//),
@@ -565,6 +571,43 @@ describe('managed-connections -- a Connect that fails', () => {
         expect(ctx.appState.isSempConnected).toBe(false);
     });
 
+    it('a dial for a broker that was renamed reads the names again, and the next Connect dials the new one', async () => {
+        const { container } = await signedIn();
+        semp.up();
+        svcMock.dial.mockResolvedValueOnce({ ok: false, status: 404, code: 'not_found' });
+        svcMock.me.mockResolvedValue(OK(RENAMED));
+        clickConnect(container);
+        await vi.waitFor(() => expect(brokerChoices(container)).toEqual(['b9', 'b2']));
+        await failed(container);
+        expect(connectError(container)).toMatch(/not available to your account/);
+
+        clickConnect(container);
+        await messagingStarted();
+        expect(svcMock.dial).toHaveBeenLastCalledWith('b9', 'id-b1', 'vpn1');
+    });
+
+    it('the names stay when that read fails, or when the user has signed out by then', async () => {
+        const { container } = await signedIn();
+        semp.up();
+        svcMock.dial.mockResolvedValue({ ok: false, status: 404, code: 'not_found' });
+        svcMock.me.mockResolvedValue({ ok: false, status: 0, code: 'network' });
+        clickConnect(container);
+        await failed(container);
+        await settle();
+        expect(brokerChoices(container)).toEqual(['b1', 'b2']);
+
+        let answer!: (v: unknown) => void;
+        svcMock.me.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+        clickConnect(container);
+        await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+        signOut();
+        answer(OK(RENAMED));
+        await settle();
+        expect(hidden(container, '#managed-login-view')).toBe(false);
+        expect(account().classList.contains('hidden')).toBe(true);
+        expect(brokerChoices(container)).not.toContain('b9');
+    });
+
     it('a DISCONNECTED from an earlier session while the dial is still running does not settle the attempt', async () => {
         const { container } = await signedIn();
         semp.up();
@@ -578,7 +621,7 @@ describe('managed-connections -- a Connect that fails', () => {
         expect(hidden(container, '#managed-connect-error')).toBe(true);
         expect(el<HTMLButtonElement>(container, '#btn-managed-connect').disabled).toBe(true);
 
-        answer(dialed('b1', 'vpn1'));
+        answer(dialAnswer('b1', 'vpn1'));
         await messagingStarted();
         solaceMock.hooks.onConnected({ id: 'session' }, 'vpn1');
         await vi.waitFor(() => expect(hidden(container, '#managed-connected-view')).toBe(false));
@@ -800,6 +843,90 @@ describe('connections/managed panel — rbac:sign-out-requested', () => {
             expect(inst.disconnect).not.toHaveBeenCalled();
         }
         expect(ctx.appState.isSempConnected).toBe(true);
+    });
+});
+
+describe('managed-connections -- session settings', () => {
+    /** Open Session Settings, fill both boxes and Save. */
+    function saveSettings(c: HTMLElement, cap: string, id: string): void {
+        el(c, '#btn-managed-settings').click();
+        el<HTMLInputElement>(c, '#managed-max-messages').value = cap;
+        el<HTMLInputElement>(c, '#managed-client-name-id').value = id;
+        el(c, '#btn-managed-settings-save').click();
+    }
+    /** The cfg and client name of the SDK connect number `n`. */
+    const dialledName = (n: number) => {
+        const [cfg, , , clientName] = solaceMock.connect.mock.calls[n];
+        return { id: cfg.clientNameId as string, clientName: clientName as string };
+    };
+
+    it('puts the gear and Refresh in the header of the Connect card', async () => {
+        const { container } = await signedIn();
+        const header = el(container, '.prov-conn-header');
+        expect(header.contains(el(container, '#btn-managed-settings'))).toBe(true);
+        expect(header.contains(el(container, '#btn-managed-refresh'))).toBe(true);
+    });
+
+    it('a saved cap and identifier are what the next connect uses', async () => {
+        const { container, ctx } = await signedIn();
+        const cap = vi.fn();
+        ctx.eventBus.on('config:max-messages-changed', cap);
+        saveSettings(container, '250', 'desk-7');
+        expect(cap).not.toHaveBeenCalled();
+
+        await connectToB1Vpn1(container);
+        expect(cap.mock.calls).toEqual([[{ value: 250 }]]);
+        expect(dialledName(0).id).toBe('desk-7');
+        expect(dialledName(0).clientName).toMatch(/^SolMsgUtil\/\d{14}\/desk-7$/);
+    });
+
+    it('a Save while a connect runs is for the next one, both values alike', async () => {
+        const { container, ctx } = await signedIn();
+        const cap = vi.fn();
+        ctx.eventBus.on('config:max-messages-changed', cap);
+        saveSettings(container, '250', 'desk-7');
+        const releaseSemp = semp.pending();
+        clickConnect(container);
+        saveSettings(container, '500', 'desk-8');
+        releaseSemp();
+        await messagingStarted();
+        solaceMock.hooks.onConnected({ id: 'session' }, 'vpn1');
+        await vi.waitFor(() => expect(cap.mock.calls).toEqual([[{ value: 250 }]]));
+        expect(dialledName(0).id).toBe('desk-7');
+    });
+
+    it('a blank identifier is generated for the connect', async () => {
+        const { container } = await signedIn();
+        await connectToB1Vpn1(container);
+        expect(dialledName(0).id).toMatch(/^[0-9a-f-]{36}$/);
+        expect(dialledName(0).clientName.endsWith(`/${dialledName(0).id}`)).toBe(true);
+    });
+
+    it('a VPN switch reconnects under the saved identifier', async () => {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ clientNameId: 'desk-7' }));
+        const { container, ctx } = await signedIn();
+        await connectToB1Vpn1(container);
+
+        ctx.eventBus.emit('connection:check-connection', { vpn: 'vpn2', queue: 'qZ' });
+        await answerConfirm(true);
+        solaceMock.hooks.onDisconnected();
+        await vi.waitFor(() => expect(solaceMock.connect).toHaveBeenCalledTimes(2));
+        expect(dialledName(1).id).toBe('desk-7');
+    });
+
+    it('a Provisioned save and the Direct form\'s Save All Config leave each other\'s block alone', async () => {
+        const { container } = await signedIn();
+        el(container, '#btn-save-config').click();
+        const direct = localStorage.getItem('solace_utility_config');
+        expect(direct).toMatch(/^OBF1:/);
+        expect(localStorage.getItem(SETTINGS_STORAGE_KEY)).toBeNull();
+
+        saveSettings(container, '250', 'desk-7');
+        expect(localStorage.getItem('solace_utility_config')).toBe(direct);
+        const provisioned = localStorage.getItem(SETTINGS_STORAGE_KEY);
+
+        el(container, '#btn-save-config').click();
+        expect(localStorage.getItem(SETTINGS_STORAGE_KEY)).toBe(provisioned);
     });
 });
 
@@ -1044,7 +1171,7 @@ describe('managed-connections — connection:check-connection', () => {
         await vi.waitFor(() => expect(solaceMock.connect).toHaveBeenCalledWith(
             expect.objectContaining({ vpn: 'vpn2', smfPath: '/managed/smf/b1/vpn2' }), 'b1', 'pw-vpn2', expect.any(String),
         ));
-        expect(svcMock.dial.mock.calls).toEqual([['b1', 'vpn1'], ['b1', 'vpn2']]);
+        expect(svcMock.dial.mock.calls).toEqual([['b1', 'id-b1', 'vpn1'], ['b1', 'id-b1', 'vpn2']]);
         // The drop was expected: SEMP stays up and the card does not call it a fault.
         expect(sempMock.disconnect).not.toHaveBeenCalled();
         expect(ctx.appState.isSempConnected).toBe(true);
@@ -1069,6 +1196,20 @@ describe('managed-connections — connection:check-connection', () => {
         expect(solaceMock.connect).not.toHaveBeenCalled();
         // One connection: the refused reconnect closes SEMP too.
         expect(sempMock.disconnect).toHaveBeenCalled();
+    });
+
+    it('a switch on a broker an administrator renamed fails, and the choice then shows the new name', async () => {
+        const { container, ctx } = await signedIn();
+        await connectToB1Vpn1(container);
+        svcMock.dial.mockResolvedValueOnce({ ok: false, status: 404, code: 'not_found' });
+        svcMock.me.mockResolvedValue(OK(RENAMED));
+        ctx.eventBus.emit('connection:check-connection', { vpn: 'vpn2', queue: 'qZ' });
+        await answerConfirm(true);
+        solaceMock.hooks.onDisconnected();
+
+        await vi.waitFor(() => expect(brokerChoices(container)).toEqual(['b9', 'b2']));
+        expect(sempMock.disconnect).toHaveBeenCalled();
+        expect(hidden(container, '#managed-connect-error')).toBe(false);
     });
 
     it('signs out when the VPN switch dial finds the gateway session ended', async () => {
@@ -1154,7 +1295,7 @@ describe('managed-connections — connection:check-connection', () => {
         ctx.eventBus.emit('rbac:sign-out-requested');
         expect(sempMock.disconnect).toHaveBeenCalledTimes(1);
 
-        answer(dialed('b1', 'vpn2'));   // the gateway answers after the sign-out
+        answer(dialAnswer('b1', 'vpn2'));   // the gateway answers after the sign-out
         await settle();
 
         expect(solaceMock.connect).toHaveBeenCalledTimes(1);
@@ -1265,7 +1406,6 @@ describe('connections/managed panel — mode interlock + tab activation', () => 
         el<HTMLInputElement>(container, '#semp-password').value = 'semp-pass';
         el<HTMLButtonElement>(container, '#btn-semp-connect').click();
     }
-    const brokerChoices = (c: HTMLElement) => [...el<HTMLSelectElement>(c, '#managed-broker-select').options].map(o => o.value);
 
     it('connecting via Direct makes the session stand by: the access rules go, and the user stays signed in with their brokers', async () => {
         bothTabs();
@@ -1364,7 +1504,7 @@ describe('connections/managed panel — mode interlock + tab activation', () => 
         bothTabs();
         const { container, ctx } = await signedIn();
         directConnect(container);
-        svcMock.me.mockResolvedValue(OK({ ...PROFILE, brokers: [{ broker: 'b9', msgVpns: [{ name: 'vpn9' }] }] }));
+        svcMock.me.mockResolvedValue(OK({ ...PROFILE, brokers: [{ broker: 'b9', id: 'id-b9', msgVpns: [{ name: 'vpn9' }] }] }));
 
         el<HTMLButtonElement>(container, '#btn-managed-refresh').click();
 

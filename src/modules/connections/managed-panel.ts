@@ -44,7 +44,9 @@
  * The broker/VPN choice and its Connect button are the shared provisioned
  * connection card (`src/core/components/provisioned-connection/`), which
  * queue-copy's provisioned destination uses too; this panel keeps the sign-in
- * and connected views around it. A VPN switch requested by another module runs
+ * and connected views around it. The card's header holds the gear of the
+ * Session Settings (`managed-settings.ts`), whose saved values each connect
+ * uses, and Refresh. A VPN switch requested by another module runs
  * through the shared `vpn-switch.ts`, the same flow as the Direct form.
  *
  * Visibility is decided by the caller: the Managed tab is only rendered when the
@@ -64,9 +66,9 @@ import { connectProvisioned, gatewayCodeOf, outcomeDetails, outcomeLines, PART_L
 import { isQueueVisible } from '../../core/rbac';
 import { logger } from '../../core/logger';
 import { errMessage } from '../../core/utils';
-import { DEFAULT_MAX_MESSAGES_PER_QUEUE } from '../../core/connections/defaults';
 import { createProvisionedConnectionCard, type ProvisionedTarget } from '../../core/components/provisioned-connection';
 import { createVpnSwitch, type CheckConnectionRequest } from './vpn-switch';
+import { createManagedSettings } from './managed-settings';
 import type { AppContext, SolaceConfig, SempConfig, SempContext } from '../../core/types';
 
 const log = logger.withTag('Connections');
@@ -119,8 +121,10 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
         btnLogin: required<HTMLAnchorElement>(container, '#btn-managed-login'),
         loginError: required<HTMLElement>(container, '#managed-login-error'),
 
-        // The card's host; the card takes the Refresh button into its header.
+        // The card's host; the card takes the actions (Session Settings,
+        // Refresh) into its header.
         selectView: required<HTMLElement>(container, '#managed-select-view'),
+        cardActions: required<HTMLElement>(container, '#managed-card-actions'),
         btnRefresh: required<HTMLButtonElement>(container, '#btn-managed-refresh'),
 
         connectedView: required<HTMLElement>(container, '#managed-connected-view'),
@@ -128,6 +132,7 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
         btnDisconnect: required<HTMLButtonElement>(container, '#btn-managed-disconnect'),
     };
 
+    const settings = createManagedSettings(container);
     const service = createManagedService();
     const profile = app.managedProfile;
     // The gateway counts the session idle from its last request, and reading
@@ -339,10 +344,10 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
     }
 
     /** The sequence's messaging step: dial, start the SDK, and wait for UP or a failure. */
-    function openMessaging(brokerName: string, vpnName: string): Promise<StepResult> {
+    function openMessaging(brokerName: string, vpnName: string, clientNameId: string): Promise<StepResult> {
         return new Promise<StepResult>(resolve => {
             messagingStep = { settle: resolve, started: false };
-            connectSolace(brokerName, vpnName).catch((e: unknown) => {
+            connectSolace(brokerName, vpnName, clientNameId).catch((e: unknown) => {
                 settleMessaging(isSessionEnded(e)
                     ? { ok: false, reason: errMessage(e), code: 'unauthenticated', stop: 'session-ended' }
                     : { ok: false, reason: errMessage(e), code: gatewayCodeOf(e) }, false);
@@ -350,9 +355,10 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
         });
     }
 
-    async function connectSolace(brokerName: string, vpnName: string): Promise<void> {
+    async function connectSolace(brokerName: string, vpnName: string, clientNameId: string): Promise<void> {
         connectedBroker = brokerName;
         await profile.dial({ broker: brokerName, vpn: vpnName, kind: 'solace' }, {
+            clientNameId,
             connect: (c) => {
                 lastSolaceAttempt = { broker: c.broker, cfg: c.cfg };
                 serviceSolace.init();
@@ -363,7 +369,21 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
                     switchFailed(`${PART_LABEL.messaging}: ${start.error}`);
                 }
             },
+        }).catch((e: unknown) => {
+            if (gatewayCodeOf(e) === 'not_found') void rereadProfile();
+            throw e;
         });
+    }
+
+    /**
+     * The gateway has no such broker and VPN for this user: an administrator
+     * renamed or removed it, or changed the access, after this page read the
+     * names. Read them again, so the card offers what there is now. The failed
+     * connect reports itself; when this read fails too, the names stay.
+     */
+    async function rereadProfile(): Promise<void> {
+        const res = await service.me();
+        if (res.ok && signedIn()) adopt(res.data);
     }
 
     /** The held messaging session will not be used: close it without announcing anything. */
@@ -421,7 +441,7 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
         profile: provisionedNames(() => session),
         onConnect: doConnect,
         onDisconnect: disconnectBoth,
-        headerActions: els.btnRefresh,
+        headerActions: els.cardActions,
         ids: {
             broker: 'managed-broker-select', vpn: 'managed-vpn-select', action: 'btn-managed-connect',
             error: 'managed-connect-error', empty: 'managed-empty-state', controls: 'managed-connect-controls',
@@ -456,7 +476,7 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
         const broker = appState.managed?.broker ?? '';
         app.setState('managed', {
             admin: p.admin, username: p.username, operate: p.operate, readOnly: p.readOnly,
-            modules: p.modules, broker, vpns: broker ? profile.vpnsFor(broker) : [],
+            modules: p.modules, noForwarding: p.noForwarding, broker, vpns: broker ? profile.vpnsFor(broker) : [],
         });
         eventBus.emit('rbac:changed');
     }
@@ -588,10 +608,12 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
             ...appState.managed!, broker: brokerName, vpns: profile.vpnsFor(brokerName),
         });
         log.info(`connecting to broker "${brokerName}" VPN "${vpnName}"`);
+        // One reading for the whole connect: a Save while it runs is for the next one.
+        const { clientNameId, maxMessagesPerQueue } = settings.current();
         closing = false;
         const outcome = await connectProvisioned({
             semp: () => openSemp(brokerName),
-            messaging: () => openMessaging(brokerName, vpnName),
+            messaging: () => openMessaging(brokerName, vpnName, clientNameId),
             dropSemp: () => { heldSemp = null; },
             dropMessaging: dropHeldMessaging,
             onStep: (part) => live() && card.setStatus('connecting', part === 'semp'
@@ -611,7 +633,7 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
             const held = heldSession!;
             heldSession = null;
             announceMessaging(held.session, held.vpn);
-            eventBus.emit('config:max-messages-changed', { value: DEFAULT_MAX_MESSAGES_PER_QUEUE });
+            eventBus.emit('config:max-messages-changed', { value: maxMessagesPerQueue });
             return;
         }
         if (outcome.sessionEnded) {
@@ -656,7 +678,7 @@ export function createManagedPanel(app: AppContext, opts: ManagedPanelOptions): 
             isConnecting: () => card.status() === 'connecting',
             async connect(vpn: string): Promise<void> {
                 try {
-                    await connectSolace(connectedBroker, vpn);
+                    await connectSolace(connectedBroker, vpn, settings.current().clientNameId);
                 } catch (e) {
                     // The gateway session ended: sign out, and still fail the
                     // switch. Any other refusal closes SEMP too: one connection.

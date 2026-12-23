@@ -184,13 +184,14 @@ The only writer is the settings endpoint ([settings.go](../go-web-proxy/settings
 - `login.perClient` is held inverted (`perClientOff`) for the same reason.
 - A backup decodes its settings over `defaultFileConfig()`, so one that lacks a key reads it as the default.
 
-Three of the settings are not about guessing:
+These settings are not about guessing:
 
 | Setting | What reads it |
 | --- | --- |
 | `login.passwordMinLength` | The minimum `checkPasswordPolicy(pw, min)` enforces wherever a user password is set: an administrator's create or reset, a user's own change, the forced change, and the bootstrap password from the environment. `passwordRuleError(min)` builds the error. |
 | `login.twoFactorMinutes` | The sign-in ticket's lifetime. `newSigninTickets(ttl, now)` reads it per call, so a shorter value also ends tickets already issued. |
 | `session.connectsPerMinute` | The limit of the per-user connect window (`newRateWindow(limit func() int, window, now)`), shared by `POST /managed/dial` and the SMF gate. |
+| `session.connectRetries`, `connectTimeoutSeconds`, `reconnectRetries`, `reconnectWaitSeconds` | `dial.go`, at each dial (`sessionLimits.sdkConnect()`): the browser's SDK gets them with the credential. Each of its attempts takes one from the connect window, so once the four differ from the defaults, a load or save is refused when one connect and its reconnects can use more than `session.connectsPerMinute` in a minute (`connectsInAMinute`). |
 
 A backup passphrase is not under `login.passwordMinLength`: it keeps the fixed 12 to 128 of `checkPassphrase`.
 
@@ -747,8 +748,8 @@ The Queue Monitor (`src/modules/queue-monitor/`, priority 40) shows one live tab
 | `service.ts` | The SEMP calls |
 | `parse.ts` | Pure reply parsers |
 | `poller.ts` | The pure scheduler |
-| `table.ts` | Columns, sort, number filters, rose/fell marks, rendering |
-| `prefs.ts` | The column choice |
+| `table.ts` | Columns, sort, column filters, rose/fell marks, rendering |
+| `prefs.ts` | The column choice and Fit to window |
 | `detail.ts` | The popup's factory: its `<dialog>`, its poller, open and close |
 | `detail-view.ts` | The popup's pure markup and change marks |
 | `module.ts` | Wiring and view state |
@@ -792,7 +793,8 @@ The Queue Monitor (`src/modules/queue-monitor/`, priority 40) shows one live tab
 
 - The request carries the VPN (`<vpn-name>`) and the queue name pattern (`nameGlob`): blank is `*`, text without `*` is a substring, and text with `*` is taken as typed.
 - The name is checked with `queueFilterProblem` ([src/core/utils.ts](../src/core/utils.ts)) before it is written into the RPC. A refused name makes no request.
-- The table's rows come from the `<detail/>` RPC alone.
+- The table's rows come from the `<detail/>` RPC alone, the subscription count (`topicCount`) and the queue's settings included. Every row carries every field, whichever columns are shown, so ticking a column reads nothing.
+- A column that needs another field of that reply is one field in `QueueRow` and one line in `ROW_FIELDS` (`parse.ts`), and one line in `COLUMNS` (`table.ts`), with no further request. The popup reads the same row.
 
 **One queue's detail.**
 
@@ -830,12 +832,24 @@ The Queue Monitor (`src/modules/queue-monitor/`, priority 40) shows one live tab
 - **A long list.** A list longer than `MAX_RENDERED_ROWS` shows its first rows and a "first N of M" note.
 - **Provisioned sessions.** The popup shows client names and the queue's owner in Provisioned sessions too.
 
-**What narrows in the browser:** the number and On/Off column filters, the sort, the column choice, and the rose/fell marks (`diffRows` compares each poll with the last).
+**What narrows in the browser:** the column filters, the sort, the column choice, and the rose/fell marks (`diffRows` compares each poll with the last).
 
-- **The column choice is the one thing kept:** `localStorage`, key `smu.queue-monitor.columns.v1` (`prefs.ts`), read with a fallback to the defaults when storage is missing or unreadable.
+- **Two choices are kept** in `localStorage` (`prefs.ts`): the columns (`smu.queue-monitor.columns.v2`) and Fit to window (`smu.queue-monitor.fit.v1`). Each is read with a fallback to its default when storage is missing or unreadable.
+- **A column's kind** (`ColumnKind`) decides how it is written, filtered, sorted and marked:
+
+  | Kind | Filter | First sort | Marked when it moves |
+  | --- | --- | --- | --- |
+  | `num`, `bytes`, `percent` | A comparison, with the kind's units (`UNITS`) | Descending | Yes |
+  | `flag`, `status` | A choice (`CHOICES`) | Ascending | No |
+  | `text` | None | Ascending | No |
+
+- **Optional columns.** A column with no `shown` is offered in the Columns popover, under its group (`GROUPS`), and is hidden until it is ticked. `ColumnDef` also takes a `width`, a `format` and the text of a null (`none`) where the kind's own do not fit.
+- **Quota used** is worked out from the usage and the quota (`quotaPercent`, one decimal, at most 100). The popup's meter uses the same function.
+- **Status** joins the row's `ingress` and `egress` (`statusRank`, an index into `STATUSES`). It is null, and shown as a dash, when either is unknown.
 - **At most `MAX_RENDERED_ROWS` rows are drawn.**
 - **The table uses fixed layout.** Each column's width comes from a `<col>` whose class carries it (`colsHtml`, with the widths in `styles.css`). Cell text therefore never changes a width, and a long name wraps onto further lines.
-- **Sideways scrolling.** `renderHead` sets the table's least width from `tableMinWidthRem` for the columns shown. Below that width the frame scrolls sideways.
+- **Sideways scrolling.** `applyWidths` sets the table's least width from `columnsWidthRem` for the columns shown. Below that width the frame scrolls sideways. VPN and Queue, always the first two columns, stay in view: their cells are sticky in `styles.css`, Queue at VPN's width. The frame's `scroll-padding-left` is the width of both, so a control that takes the focus is not left under them.
+- **Fit to window** drops that least width and adds `.qmon-table-fit`. VPN (7.5rem, 120px) and Queue (9.375rem, 150px) keep their least widths. Every other `<col>` is the smaller of its own width and its share of what those two leave of the frame, in `cqw` (the frame is a size container) over `--qmon-full-rem`, which `applyWidths` sets. The widths in `styles.css` and `WIDTH_REM` are held equal by `tests/modules/queue-monitor/table.test.ts`.
 
 **Which VPNs are asked.** `pollTargets` decides.
 
@@ -1175,9 +1189,9 @@ This section is the *how*.
    /login (gateway page) -- password -> session cookie (HttpOnly, SameSite=Lax)
    connections -- Provisioned tab: GET /managed/me on the cookie
         +- profile (broker + VPN NAMES only) -> core managed profile; on Connect:
-             SEMP -- /managed/relay/{broker}/SEMP/...   (no Authorization header)
-             SMF  -- POST /managed/dial {broker, vpn} -> {smfPath, vpn, user, pass}
-                     -> SDK opens wss://{page host}/managed/smf/{broker}/{vpn}
+             SEMP -- /managed/relay/{broker}~{id}/SEMP/...   (no Authorization header)
+             SMF  -- POST /managed/dial {broker, id, vpn} -> {smfPath, vpn, user, pass, sdk}
+                     -> SDK opens wss://{page host}/managed/smf/{broker}~{id}/{vpn}
    queue-browser -- entitlement-filtered queue picker; read-only rows downgrade Delete
    queue-copy -- source filtered the same way; with a Provisioned primary the destination is
                  the shared provisioned connection card (no typed destination)
@@ -1196,10 +1210,10 @@ This section is the *how*.
      unless the password came from the secret file
    /login, /login/password, /login/code, /login/two-factor
      -> slow per-user password hash, throttle, optional TOTP, session cookie
-   GET /managed/me -> entitled broker/VPN names + queue globs + modules; POST /managed/logout
-   /managed/relay/{broker}/SEMP... -> reads only; adds the stored SEMP account
+   GET /managed/me -> entitled broker/VPN names + queue globs + modules + forwarding off; POST /managed/logout
+   /managed/relay/{broker}~{id}/SEMP... -> reads only; adds the stored SEMP account
    POST /managed/dial -> one VPN's client credential to an entitled user
-   /managed/smf/{broker}/{vpn} -> own-origin WebSocket joined to the broker's SMF port (TLS);
+   /managed/smf/{broker}~{id}/{vpn} -> own-origin WebSocket joined to the broker's SMF port (TLS);
      closed on revocation
    /managed/{users,connections,settings,backup,tls,restart} (administrators only)
         v
@@ -1298,6 +1312,11 @@ A broker reached through a reverse proxy sits under a path, as in `https://proxy
 - [module.managed.ts](../src/modules/connections/module.managed.ts) is the managed entry.
   - It renders the Direct / Provisioned tab bar, calls the same `installDirect`, then builds [managed-panel.ts](../src/modules/connections/managed-panel.ts), which uses the `/managed/*` client in [core/services/managed-service.ts](../src/core/services/managed-service.ts).
   - Its template `index.managed.html` wraps the shared Direct markup in the Direct tab panel.
+- [session-fields.ts](../src/modules/connections/session-fields.ts) holds the rules and input wiring of Max Messages per Queue and Client Name Identifier, one copy for both forms. A blank identifier is filled in the Direct form, and in the Provisioned settings it stays blank.
+- [managed-settings.ts](../src/modules/connections/managed-settings.ts) is the Provisioned page's **Session Settings** (the dialog behind the gear on the panel's card).
+  - The values live in its closure, and a connect reads only `current()`, so only a saved, valid value reaches one.
+  - They are kept in `localStorage`, key `smu.connections.provisioned-settings.v1`, as plain JSON (no address or secret), apart from the Direct form's saved settings. A field that is missing or not valid takes its default.
+  - The panel passes the identifier to `managedProfile.dial` (blank: one per dial) and emits the cap with `config:max-messages-changed` once both connections are up.
 
 Both modes drive the *same* pure core factories and produce the same AppState writes and bus emits. The module is still the one place that bridges factory hooks to global state.
 
@@ -1345,7 +1364,7 @@ Three consequences of running both modes in the managed entry are load-bearing:
 
 ### Managed profile (core-owned, names only)
 
-`/managed/me` names the user's brokers and Message VPNs and nothing else: no address, port, username or password.
+`/managed/me` names the user's brokers and Message VPNs, with the id of each broker ("Connection ids and renames" under [Admin modules + the Go store](#admin-modules--the-go-store)), and nothing else: no address, port, username or password. The app calls a broker by its name everywhere; the profile adds the id to what goes to the gateway.
 
 - [src/core/services/managed-profile.ts](../src/core/services/managed-profile.ts) holds that profile.
 - The kernel creates one per app and passes it on every `AppContext` as `managedProfile`, so it is injected, never global.
@@ -1355,20 +1374,21 @@ Three consequences of running both modes in the managed entry are load-bearing:
 interface ManagedProfileStore {
   setProfile(p: ManagedProfile): void;
   clear(): void;
-  attachDialer(d: ManagedDialer): void;      // { dial(broker, vpn), relayBase(broker) }
+  attachDialer(d: ManagedDialer): void;      // { dial(broker, id, vpn), relayBase(broker, id) }
   isActive(): boolean;
   brokers(): string[];                       // names only
   vpnsFor(broker: string): string[];
-  dial(t: SolaceTarget, cb: { connect(c: SolaceDial): void | Promise<void> }): Promise<void>;
+  dial(t: SolaceTarget, cb: { connect(c: SolaceDial): void | Promise<void>; clientNameId?: string }): Promise<void>;
   dial(t: SempTarget,   cb: { connect(c: SempDial):   void | Promise<void> }): Promise<void>;
 }
 ```
 
 The **dial interface** is what makes this shareable. A caller names a *target* (`{broker, vpn, kind:'solace'}` or `{broker, kind:'semp'}`) and supplies a callback; the profile checks the target against the provisioned set and invokes the callback with a ready config:
 
-- **SEMP** needs no credential in the browser at all: the callback gets `{cfg, broker}` whose `cfg.relayBase` is `/managed/relay/{broker}`. `semp-client.ts` and the kernel's `sempFetch` then send every request there with no `Authorization` header (`credentials: 'same-origin'`), and the gateway adds the broker's stored SEMP account.
+- **SEMP** needs no credential in the browser at all: the callback gets `{cfg, broker}` whose `cfg.relayBase` is `/managed/relay/{broker}~{id}`. `semp-client.ts` and the kernel's `sempFetch` then send every request there with no `Authorization` header (`credentials: 'same-origin'`), and the gateway adds the broker's stored SEMP account.
 - **Solace (SMF)** must log in from the SDK, so the profile calls `POST /managed/dial` and hands the callback `{cfg, broker, pass, clientName}`.
   - `cfg.smfPath` is the gateway's socket path, which `solace-client.ts` opens as `wss://{page host}{smfPath}` (`gatewayWsUrl`).
+  - The config's connect retries, connect timeout, reconnect retries and reconnect wait are the answer's `sdk`, which the gateway reads from its `session` settings at each dial.
   - `pass` is the VPN's client password. The callback passes it straight to the SDK and nothing keeps it, so `AppState.solaceConnection.pass` is `''` and a reconnect (a VPN switch) dials again.
 
 What the profile refuses and guarantees:
@@ -1378,7 +1398,7 @@ What the profile refuses and guarantees:
 - **A dial answered after a sign-out** never reaches the callback.
 - **A socket path outside `/managed/smf/`** is refused.
 - **`dial` is overloaded on target kind,** so a Solace target requires a `vpn` and a SEMP target cannot supply one.
-- **The profile composes the connection identity,** so the `clientName` always matches the `clientNameId` inside the config it hands over.
+- **The profile composes the connection identity,** so the `clientName` always matches the `clientNameId` inside the config it hands over. The identifier is the caller's `clientNameId`, or a generated one when that is left out or blank (Queue Copy leaves it out).
 
 ### RBAC state + matchers
 
@@ -1406,6 +1426,7 @@ interface ManagedSession {
 | `isVpnVisible(s, broker, vpn)` | Whether any row reaches the broker and VPN. |
 | `isQueueVisible(s, broker, vpn, queue)` | The union of operate and read-only. |
 | `canOperate(s, broker, vpn, queue)` | Operate only. |
+| `canForward(s)` | The user's own switch (`noForwarding`), whatever the queue. |
 
 - **`explainAccess(rows, broker, vpn, queue)`** reports which of those a set of rows grants (`operate` / `read-only` / `vpn-only` / `none`) and the row that grants it. It is built on the same row predicates, so it cannot disagree with them. The admin app's User Management **Permission test** card (`src/modules/user-management/access-test.ts`) renders it.
 - **List search in the admin editors** uses `matchContains` from `utils.ts` instead (contains, case-insensitive, `*` is any run): a screen filter that grants nothing.
@@ -1497,6 +1518,7 @@ msg-utility-users:
     operate:   [{ brokers: '*', msgVpns: vpn1, queues: queue1 }]
     read-only: [{ brokers: '*', msgVpns: '*',  queues: '*' }]
     modules:   [queue-browser]   # optional: absent = modules.userDefault, [] = none
+    noForwarding: true           # present only while forwarding is off for the user
     totp: { secret: <base32>, recovery: [<sha-256 hex>, ...] }   # present once two-factor is set up
 # connections.yaml  (use a read-only SEMP account)
 seq: 7
@@ -1553,6 +1575,9 @@ The name is a warning, not a description: **only those two SEMP v2 monitor list 
 - **Bind.** On connect, the connections module's managed panel monkey-patches the SDK session's `createQueueBrowser`: binding a non-entitled queue **throws**. queue-browser's `createBrowser` try/catch surfaces it through `showBindError`.
 - **Read-only rows** are applied by queue-browser itself. `ui-table.ts` reads `appState.managed` and applies `canOperate`, which only ever downgrades what the broker's own `_messageConsumer._permissions` allows, so the badge and Delete-hide logic gates by entitlement.
 - **Read-only blocks Delete only.** Forward stays allowed, as on the broker.
+- **Forward is a switch on the user** (`noForwarding`, left out while forwarding is allowed). `/managed/me` carries it, the panel publishes it in `appState.managed`, and `ui-table.ts` leaves out the toolbar button and each row's button when `canForward` is false.
+  - The rows are drawn anew when the session is read again and the answer changed (`applyForwardAccess`, on `app:state-change` of `managed`). An open Forward dialog is left alone.
+  - Only the page applies it. The gateway forwards SMF frames without reading them, so it cannot tell a forward from any other publish.
 - **The bind wrapper couples to the SDK session's shape** and is validated by a real-broker E2E.
 
 **4. Module requirements and module control.** `isModuleVisible` + `MODULE_REQUIREMENTS` (above) keep whole modules out of a Provisioned session when they cannot be filtered, and module control hides every other module the user was not granted. Queue Subscriptions is granted like any module and filters its own rows (`visibleQueueRows`, above).
@@ -1613,7 +1638,7 @@ How the sequence runs:
 - **Order.** SEMP first, then messaging **every time**, so a failed Connect reports both reasons at once. Two failures stop the sequence after SEMP: the gateway session ended (`stop: 'session-ended'`, the caller signs out) and a target that is not provisioned (`stop: 'not-provisioned'`, which messaging would refuse the same way).
 - **Both or neither.** The outcome is connected only when every step that ran is up. Otherwise the half that did come up is dropped and listed in `outcome.closed`, so the card can say "connected, closed because the other failed". A step that throws counts as that step's failure; its `.code` is read by `gatewayCodeOf`. The sequence itself never throws.
 - **Held halves.** Each step opens its connection and **holds** it unannounced: no `AppState` write, no bus event, nothing installed in module state. Only when the outcome is known does the caller announce, so no other module ever sees a half-connected provisioned connection.
-  - **The primary** announces SEMP first (`sempCredentials`, `isSempConnected`, `semp:connected`), then messaging (`isConnected`, `selectedVpn`, `solaceConnection`, the `createQueueBrowser` RBAC wrap, `client:connected`, the connected view), and emits `config:max-messages-changed`.
+  - **The primary** announces SEMP first (`sempCredentials`, `isSempConnected`, `semp:connected`), then messaging (`isConnected`, `selectedVpn`, `solaceConnection`, the `createQueueBrowser` RBAC wrap, `client:connected`, the connected view), and emits `config:max-messages-changed` with the saved Session Settings value.
   - **A destination** installs its SEMP context and then its session (`installDestSemp`, `installDestSession`, which still discards a session whose target changed while it connected).
 - **Reasons.** `shortReason` turns a failure into the card's few words. The source is, in turn: the gateway's error code (`upstream_unavailable`, `upstream_auth`, `forbidden` / `not_found`, `rate_limited`, `network`, `timeout`, `server_error` / `bad_response`), a timeout, a raw reason of at most `SHORT_REASON_MAX` (60) characters, or "failed, details in the log".
   - `outcomeLines` builds the card's lines (`PART_LABEL` names the halves: "SEMP (management)", "Messaging (client)"). `outcomeDetails` gives the full texts.
@@ -1754,7 +1779,7 @@ Both boots also call `blockNetworkApis`, which makes `WebSocket`, `EventSource`,
 - **Shared code.** Entitlement is `matchGlob` from `rbac.ts`, and every answer is typed with the app's own interfaces.
 - **What it does not simulate.** Each file states it: cross-site checks, body caps, throttles, the enforcement of a saved access list.
 - **Backup & Restore** ([backup.ts](../src/mock-broker/gateway/backup.ts)) seals and opens the gateway's backup format with WebCrypto, and both sides open the same file, `testdata/contract/backup.json`. Its backup directory is in memory, and its schedule runs only through Back up now. Since the fake keeps passwords in plain text, so do its backups (a real gateway refuses those users).
-- **SMF sockets** are the SDK emulator's sessions. One opened on a `/managed/smf/{broker}/{vpn}` URL goes through the socket gate the Provisioned demo's boot sets (`setSocketGate`). The gate checks the page's session, the entitlement and the dialled login, and closes the socket on the same revocations as `sockets.go`.
+- **SMF sockets** are the SDK emulator's sessions. One opened on a `/managed/smf/{broker}~{id}/{vpn}` URL goes through the socket gate the Provisioned demo's boot sets (`setSocketGate`). The gate checks the page's session, the entitlement and the dialled login, and closes the socket on the same revocations as `sockets.go`.
 - **The gateway's own pages,** `/login` and `/login/password`, are layers over the app with the same copy and flow (`gateway/pages.ts`). A capture-phase listener catches the app's sign-in links.
 - **A sign-in reloads the page,** as the gateway's redirect does. [boot.managed.ts](../src/mock-broker/boot.managed.ts) therefore carries the gateway, the cookie, the queues and the scenario across in sessionStorage. A new tab starts from the seed in `gateway/seed.ts`.
 - **No network.** Like demo.html, it cannot reach a network (`network.ts`, above).
@@ -1985,7 +2010,13 @@ How it works:
 
 Neither the gateway's certificate nor its trust is read once at start and then fixed: both live in holders ([tls.go](../go-web-proxy/tls.go)) that every connection consults when it is made, so a console change applies at once and nothing restarts.
 
-- **Server certificate.** The listener's `tls.Config` has no fixed certificate; its `GetCertificate` is `certHolder.getCertificate`, which returns the current pair (`certHolder` holds an `atomic.Pointer`, `set` swaps it). A handshake after the swap presents the new pair; a connection already open carries on with the old one.
+- **Server certificate.** The listener's `tls.Config` has no fixed certificate; its `GetCertificate` is `certHolder.getCertificate`, which returns the current pair (`certHolder` holds an `atomic.Pointer`, `replace` swaps it). A handshake after the swap presents the new pair.
+  - **No session tickets.** `serverTLS` turns them off: a resumed session carries no certificate, so a browser would go on showing the old one for up to seven days.
+  - **Old connections end, and nothing running is cut.** A browser reloads a page over the connection it has, so that one must go.
+    - `connContext` lists each connection, `getCertificate` notes on it the pair its handshake used, and `connState` notes since when it is idle.
+    - Idle: a second after the swap, `closeIdle` closes each idle connection made with a replaced pair, as the idle timeout would. One that a request kept busy is closed the same way, a second after it falls idle.
+    - Busy: `closeOutdated` (the outermost handler) answers the next request on a connection made with a replaced pair with `Connection: close`, which HTTP/2 turns into a GOAWAY after the open streams.
+    - A WebSocket upgrade is left alone, and an open socket carries on.
 - **Broker trust.** `trustHolder` holds the trust directory's CA pool, the standard-roots flag and the skip flag as one atomic value. The standard roots are a pool of their own, read once at start (`loadStandardRoots(standardRootsFile)`, the bundle the image copies from the Go build stage; never Go's system roots).
   - **One transport.** The three outbound users share the one transport `newUpstreamTransport(trust)` ([proxy.go](../go-web-proxy/proxy.go)): the SEMP relay, the Direct relay and the SMF gate.
   - **Verification.** The transport dials its own TLS (`dialUpstreamTLS`, which offers HTTP/1.1 only) and verifies in `VerifyConnection` against `trust.verify(cs, host)`, with `ServerName` set to the host it dialled. `crypto/tls` leaves `ConnectionState.ServerName` empty for an IP address, so verifying there would never check the name of a broker reached by IP.
@@ -2076,7 +2107,16 @@ Neither the gateway's certificate nor its trust is read once at start and then f
 - versions each record, so a save made from a stale read is refused;
 - bootstraps an admin (held to a password change at first sign-in unless the password came from the secret file), plus the store key, on first run.
 
-**The SEMP relay** ([relay.go](../go-web-proxy/relay.go)) serves `/managed/relay/{broker}/SEMP...` behind the same gate.
+**Connection ids and renames.** An administrator may rename a connection while users work through it. Their sessions go on with the same broker, and never reach another one that is given the old name later. Names cannot carry that, so each connection also has an id ([connid.go](../go-web-proxy/connid.go)).
+
+- **The id** is 16 random hex characters, in memory only. It follows the connection through a rename and is kept by name through an import. A name that was deleted and is created again gets a new one. A restart ends every session, so nothing that holds an id outlives it.
+- **Where it travels.** `/managed/me` gives it with each broker, and the browser puts `name~id` in the path of a relay call and of an SMF socket. The id decides; the name is there for people who read a proxy's log. A bare name means the connection that has it now, and an SMF socket opened by one stays with that connection.
+- **Access after a rename.** A session notes the `seq` of `connections.yaml` at its first dial of a connection (`sessions.noteDial`). A rename notes which of the connection's VPNs each user could reach under the old name. A session that dialled the connection before the rename keeps those until the rows stop granting them under that name (`store.find`). Access that has ended once stays ended (`store.prune`, at each publish), so a row written later for another connection that took the old name opens nothing on this one. For any other session only the current name counts.
+- **A dial goes by the id too.** The browser sends the id it read with the name, so a connected session can switch the VPN or open a Queue Copy destination after a rename with the name it knows. The answer's socket path carries the name of now. A dial with no id goes by the name of now.
+- **The rename itself** is a save with `rename: {to, updateAccess}` (`renameConnection` in [store.go](../go-web-proxy/store.go)). With `updateAccess`, each access row that names exactly the old name is rewritten in the same transaction, and a pattern row never is. No session ends. The audit entry stands under the old name, says the new one and the choice, and lists the users whose rows were rewritten.
+- **In the browser,** a dial answered `not_found` makes the Provisioned panel read `/managed/me` again, so the card offers the new name.
+
+**The SEMP relay** ([relay.go](../go-web-proxy/relay.go)) serves `/managed/relay/{broker}~{id}/SEMP...` behind the same gate.
 
 - **The path.** It parses the escaped path itself (the router would clean it first). It refuses a decoded segment that is empty, `.`, `..`, or holds a backslash, `%`, `;` or a control character, and a query it cannot parse.
 - **Reads only.** It admits `GET`/`HEAD` under `/SEMP/v2/` and a `POST /SEMP` whose body is one `<rpc>` with one `<show>` (`403 read_only` otherwise).
@@ -2088,11 +2128,12 @@ Neither the gateway's certificate nor its trust is read once at start and then f
 
 **`POST /managed/dial`** ([dial.go](../go-web-proxy/dial.go)) is the one route that hands a broker credential to the browser.
 
-- An entitled user, read-only users included, gets `{smfPath, vpn, user, pass}` for one Message VPN. An unknown VPN and one the user may not use are the same `404`.
+- An entitled user, read-only users included, gets `{smfPath, vpn, user, pass, sdk}` for one Message VPN. An unknown VPN and one the user may not use are the same `404`.
+- `sdk` is how the browser's SDK connects and reconnects: `session.connectRetries`, `connectTimeoutSeconds`, `reconnectRetries` and `reconnectWaitSeconds`, the two times in milliseconds.
 - The password is held in a type that prints and logs masked.
 - Nothing is issued as a ticket, so the SDK's own reconnects keep working.
 
-**The SMF gate** ([smf.go](../go-web-proxy/smf.go)) serves `GET /managed/smf/{broker}/{vpn}[/tail]` behind the same gate.
+**The SMF gate** ([smf.go](../go-web-proxy/smf.go)) serves `GET /managed/smf/{broker}~{id}/{vpn}[/tail]` behind the same gate.
 
 - **What it requires.** An `Origin` naming the gateway itself over `https` (a WebSocket is not subject to CORS, and a `GET` passes the cross-origin write check), a WebSocket upgrade and the entitlement.
 - **What it does.** It opens the broker's SMF port over TLS with one round trip on the same transport, and joins the two connections.
@@ -2112,7 +2153,7 @@ Neither the gateway's certificate nor its trust is read once at start and then f
 - a state change from another site is refused (`cross_origin`);
 - **list responses strip stored secrets and password hashes**;
 - a blank password on edit keeps the stored one, while creating a user with a blank password is rejected (`422`);
-- a user's `mustChangePassword` is stored as sent;
+- a user's `mustChangePassword` and `noForwarding` are stored as sent (absent means false);
 - deleting or demoting the **last admin** is refused (`409 last_admin`);
 - a new password, a changed administrator flag or a deletion ends that user's sessions.
 

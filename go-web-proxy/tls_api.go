@@ -128,6 +128,10 @@ func (h *managedHandler) replaceTLSCertificate(w http.ResponseWriter, r *http.Re
 	}
 	call.detail = "subject " + clip(cert.Subject, auditDetailMax) + ", expires " + cert.NotAfter
 	h.recordOK(r, call)
+	// This request came over a connection made with the old certificate
+	// (closeOutdated looked before the swap): end it too, so that reloading
+	// the page shows the new one.
+	w.Header().Set("Connection", "close")
 	writeJSON(w, http.StatusOK, tlsCertAnswerJSON{Certificate: cert})
 }
 

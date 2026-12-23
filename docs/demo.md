@@ -133,8 +133,10 @@ Six of those are shaped to show one thing, not to look realistic:
 | Which queues | The queues of the VPNs asked for whose name fits the pattern, where `*` matches any run of characters. A VPN of another broker, or a pattern that fits nothing, gives an empty list. The broker answers a few queues at a time, so a long list arrives over several requests. |
 | Spool figures | The queue's real message count and spool usage, and the highest usage it has reached (reported in bytes). |
 | Consumers | The number of consumers set for the queue in the demo topology. A queue without one has none. |
-| Incoming, Outgoing | **Incoming** is off for a queue set to Publish rejected. **Outgoing** is off for a bind-denied queue. |
-| One queue, asked for by name | Its settings (the same for every demo queue), its alerts, a quota of 5000 MB, the number of topic subscriptions it holds, and one named consumer per bind (`demo-client-1`, `demo-client-2`, ...), each with a fixed connect time and flow ID. |
+| Subscriptions | The number of topic subscriptions the queue holds in the demo topology. |
+| Status | **Outgoing only** for a queue set to Publish rejected, **Incoming only** for a bind-denied queue, and **Enabled** for the others. |
+| Settings | The same for every demo queue, in the table's optional columns and in the popup: a quota of 5000 MB, the consumer limits, the message handling and the owner (`demo`). **Permission for other users** is **Read-Only** for a read-only queue and **Consume** for the others. |
+| One queue, asked for by name | Its figures and settings, its alerts, and one named consumer per bind (`demo-client-1`, `demo-client-2`, ...), each with a fixed connect time and flow ID. |
 | Rates | Counted from the last minute of publishes, deletes and Queue activity presses. The current rates cover the last second, and the averages the last minute, per second. They are answered for one queue by name. |
 | The popup | Pressing a queue's name opens a popup built from the answers about that one queue and its topic subscriptions. While it is open the table is not read. Publishing or consuming with the panel shows in the popup at its next read, and in the table once the popup closes. |
 
@@ -294,6 +296,8 @@ The setting, and what it changes:
 | `lab` | `sandbox` | `sandbox.scratch`, `sandbox.bulk` (300 messages) |
 
 - Their hosts end in `.demo.invalid`, a name that never resolves.
+- A broker renamed in **Conn. Mgmt** keeps its queues and messages. A connected session stays connected, with or without the access rows following the new name.
+- The demo keeps a broker's queues under the name its connection was created with. A new connection under a renamed broker's old name therefore shows the same queues, and the Demo controls list them under that name.
 - `lab` is saved as an appliance: Conn. Mgmt lists it with a messaging host of its own (`lab-msg.demo.invalid`) and opens it with **Appliance** chosen.
 - `payload-samples` is the same set of messages as `demo/payload-samples` in the Direct demo: see [The payload samples queue](#the-payload-samples-queue). Every account that may browse `east-prod` / `orders` can open it. The operator cannot write to it, because the operator's write rights are `orders.*` only.
 
@@ -350,6 +354,7 @@ The setting, and what it changes:
 
 **Gateway Settings**
 
+- **The messaging connect settings work as in the product:** **Messaging connect retries**, **Messaging connect timeout (seconds)**, **Messaging reconnect retries** and **Wait between messaging reconnects (seconds)** (`session.connectRetries`, `session.connectTimeoutSeconds`, `session.reconnectRetries`, `session.reconnectWaitSeconds`) are checked, saved and handed out with each dial. The demo's messaging connection neither retries nor reconnects by itself, so they change nothing you can see.
 - **The audit options are saved, and no audit trail is written.** The page shows the two Audit trail checkboxes (`audit.stdout`, `audit.access`, both off at first) and the `audit.onFailure` choice (`continue` at first), and saves them. The demo keeps no audit log. It has no Audit page, as the real console has none.
 - **The client access list** is saved and checked against the demo's own address, `192.0.2.10`, so a list that would lock you out is refused. A saved list is never enforced.
 

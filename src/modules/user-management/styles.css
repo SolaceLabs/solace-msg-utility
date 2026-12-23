@@ -78,6 +78,13 @@
     background-color: var(--bg-card);
 }
 
+/* Forwarding is not a module, so a line parts it from the pills. */
+.user-mgmt-forwarding {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+}
+
 .user-mgmt-menu-item {
     display: block;
     width: 100%;

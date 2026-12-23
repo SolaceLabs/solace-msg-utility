@@ -14,14 +14,17 @@
 import { delay, FAULT, scenario } from '../fixtures';
 import { handleSempV1 } from '../server/semp-v1';
 import { handleSempV2 } from '../server/semp-v2';
-import { hasControl, validBroker } from './validate';
-import type { BrokerTarget } from './store';
+import { parseConnSegment } from './connid';
+import { hasControl } from './validate';
+import type { ConnTarget } from './store';
 import type { GatewayRequest, GatewayResponse } from './types';
 
 export const RELAY_PREFIX = '/managed/relay/';
 
 export interface RelayPath {
     broker: string;
+    /** The connection's id (connid.ts); absent when the path names it alone. */
+    id?: string;
     /** The escaped tail from `/SEMP` on, as it goes to the broker. */
     rawTail: string;
     v1: boolean;
@@ -52,7 +55,7 @@ function pathUnescape(s: string): string | null {
     }
 }
 
-/** parseRelayPath: the broker, then exactly `SEMP` or `SEMP/v2/...`. */
+/** parseRelayPath: the broker (`name~id`, or a name alone), then exactly `SEMP` or `SEMP/v2/...`. */
 export function parseRelayPath(escaped: string): RelayPath | null {
     if (!escaped.startsWith(RELAY_PREFIX)) return null;
     const segs = escaped.slice(RELAY_PREFIX.length).split('/');
@@ -62,11 +65,12 @@ export function parseRelayPath(escaped: string): RelayPath | null {
         if (d === null || !safeSegment(d)) return null;
         decoded.push(d);
     }
-    if (!validBroker(decoded[0]) || decoded.length < 2 || decoded[1] !== 'SEMP') return null;
+    const conn = parseConnSegment(decoded[0]);
+    if (!conn || decoded.length < 2 || decoded[1] !== 'SEMP') return null;
     const tail = decoded.slice(1);
     const v1 = tail.length === 1;
     if (!v1 && (tail.length < 3 || tail[1] !== 'v2')) return null;
-    return { broker: decoded[0], rawTail: '/' + segs.slice(1).join('/'), v1 };
+    return { broker: conn.name, id: conn.id, rawTail: '/' + segs.slice(1).join('/'), v1 };
 }
 
 /** url.ParseQuery's refusals: a `;` separator or a bad escape. */
@@ -146,7 +150,7 @@ function forward(a: UpstreamAnswer): GatewayResponse {
  */
 export async function relay(
     req: GatewayRequest,
-    target: (broker: string) => BrokerTarget | null,
+    target: (broker: string, id?: string) => ConnTarget | null,
     unreachable: boolean,
     upstream?: Upstream,
 ): Promise<GatewayResponse> {
@@ -157,7 +161,7 @@ export async function relay(
     if (p.v1 ? method !== 'POST' || !isShowRpc(req.body) : method !== 'GET' && method !== 'HEAD') {
         return refuse(403, 'read_only');
     }
-    const t = target(p.broker);
+    const t = target(p.broker, p.id);
     if (!t) return refuse(404, 'not_found');
     // The connection's URL path stands in front of the path asked for. The demo
     // broker has no proxy in front of it and answers whatever the path is.
@@ -171,7 +175,7 @@ export async function relay(
     if (scenario.fault === FAULT.SEMP_UNAUTHORIZED) return refuse(502, 'upstream_auth');
     if (scenario.fault === FAULT.SEMP_ERROR) return { status: 500, text: 'Internal error', contentType: 'text/plain' };
 
-    if (p.v1) return { status: 200, text: handleSempV1(req.body, p.broker), contentType: 'application/xml' };
-    const page = handleSempV2(new URL(`${at}${asked}`), p.broker) ?? { data: [], meta: {} };
+    if (p.v1) return { status: 200, text: handleSempV1(req.body, t.data), contentType: 'application/xml' };
+    const page = handleSempV2(new URL(`${at}${asked}`), t.data) ?? { data: [], meta: {} };
     return method === 'HEAD' ? { status: 200, contentType: 'application/json' } : { status: 200, json: page };
 }

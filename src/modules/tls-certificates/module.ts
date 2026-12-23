@@ -291,7 +291,7 @@ export const TlsCertificatesModule = {
                 els.certPreview.classList.remove('hidden');
                 const yes = await confirmDialog(
                     `Install this certificate? Subject: ${cert.subject}. Valid to ${formatUtc(cert.notAfter)}. `
-                    + `Fingerprint (SHA-256): ${cert.sha256}. It replaces the gateway's certificate at once; open connections carry on.`,
+                    + `Fingerprint (SHA-256): ${cert.sha256}. It replaces the gateway's certificate at once; open broker connections carry on.`,
                     { confirmLabel: 'Install' });
                 if (!yes) return;
                 const res = await service.replace({ certificate, key });
@@ -302,7 +302,7 @@ export const TlsCertificatesModule = {
                     return;
                 }
                 els.certPem.value = '';
-                showToast('Certificate replaced. New connections use it now.', 'ok');
+                showToast('Certificate replaced. Reload the page to use it.', 'ok');
                 await load();
             } finally {
                 els.keyPem.value = '';

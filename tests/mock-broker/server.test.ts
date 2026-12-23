@@ -347,6 +347,12 @@ describe('mock-broker/server -- SEMP v1 queue lists', () => {
         return pages;
     }
     const detailOf = (pages: string[]) => pages.flatMap(p => detailRows(parse(p)));
+    /** The settings every demo queue has, as a list and the popup read them. */
+    const SAME_SETTINGS = {
+        quotaMb: 5000, maxBinds: 1000, access: 'non-exclusive', durable: true, owner: 'demo', permission: 'Consume',
+        maxMsgSize: 10_000_000, maxUnacked: 10000, deadMessageQueue: '#DEAD_MSG_QUEUE',
+        respectTtl: false, maxTtl: 0, redelivery: true, maxRedelivery: 0, deliveryDelay: 0, rejectOnDiscard: true,
+    };
     const keyOf = (r: { vpn: string; queue: string }) => `${r.vpn}/${r.queue}`;
     /** Every queue the store holds, keyed like a listed row. */
     const storeKeys = () => allQueues().map(q => `${q.vpn}/${q.name}`);
@@ -364,7 +370,8 @@ describe('mock-broker/server -- SEMP v1 queue lists', () => {
         const bulk = getQueue('vpn-dev', 'Q/BULK')!;
         expect(rows.find(r => r.queue === 'Q/BULK')).toEqual({
             vpn: 'vpn-dev', queue: 'Q/BULK', msgs: bulk.messages.length, usage: spoolUsage(bulk),
-            highWater: bulk.highWaterBytes, binds: 3, ingress: true, egress: true,
+            highWater: bulk.highWaterBytes, topicCount: bulk.subscriptions.length, binds: 3, ingress: true, egress: true,
+            unacked: Math.min(bulk.messages.length, 30), ...SAME_SETTINGS,
         });
         expect(rows.find(r => r.queue === 'Q/ORDER/NEW')).toMatchObject({ binds: 2 });
         expect(rows.find(r => r.queue === 'test-queue-2')).toMatchObject({ binds: 0 });
@@ -491,17 +498,12 @@ describe('mock-broker/server -- SEMP v1 queue lists', () => {
                 vpn: 'vpn-dev', queue: 'Q/BULK',
                 msgs: bulk.messages.length, usage: spoolUsage(bulk), highWater: bulk.highWaterBytes,
                 binds: 3, ingress: true, egress: true,
-                quotaMb: 5000, unacked: Math.min(bulk.messages.length, 30), maxBinds: 1000, topicCount: 1,
+                unacked: Math.min(bulk.messages.length, 30), topicCount: 1, ...SAME_SETTINGS,
                 consumers: [0, 1, 2].map(i => ({
                     name: `demo-client-${i + 1}`, state: 'Active-Consumer', connectTime: expect.stringMatching(/^2023-11-14 22:1\d:\d\d UTC$/),
                     connectSeconds: 1_700_000_000 + i * 60, flowId: 100 + i, windowSize: 255,
                 })),
-                settings: {
-                    access: 'non-exclusive', durable: true, owner: 'demo', permission: 'Consume',
-                    maxMsgSize: 10_000_000, maxUnacked: 10000, deadMessageQueue: '#DEAD_MSG_QUEUE',
-                    respectTtl: false, maxTtl: 0, redelivery: true, maxRedelivery: 0, deliveryDelay: 0, rejectOnDiscard: true,
-                    spoolAlert: { set: 25, clear: 18 }, bindAlert: { set: 80, clear: 60 },
-                },
+                spoolAlert: { set: 25, clear: 18 }, bindAlert: { set: 80, clear: 60 },
             });
         });
 

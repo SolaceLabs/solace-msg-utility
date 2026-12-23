@@ -3,14 +3,14 @@ import { loadModuleDOM } from '../../helpers/loadModuleDOM';
 import { createEventBus } from '../../../src/core/event-bus';
 import type { AppContext, AppState, ManagedSession } from '../../../src/core/types';
 
-const svcMock = vi.hoisted(() => ({ listConnections: vi.fn(), saveConnection: vi.fn(), deleteConnection: vi.fn(), lookupVpns: vi.fn() }));
+const svcMock = vi.hoisted(() => ({ listConnections: vi.fn(), saveConnection: vi.fn(), deleteConnection: vi.fn(), lookupVpns: vi.fn(), listAccess: vi.fn() }));
 const toastMock = vi.hoisted(() => ({ showToast: vi.fn() }));
 
 vi.mock('../../../src/core/toast', () => ({ showToast: toastMock.showToast }));
 vi.mock('../../../src/modules/connection-management/service', () => ({
     createConnMgmtService: () => ({
         listConnections: svcMock.listConnections, saveConnection: svcMock.saveConnection, deleteConnection: svcMock.deleteConnection,
-        lookupVpns: svcMock.lookupVpns,
+        lookupVpns: svcMock.lookupVpns, listAccess: svcMock.listAccess,
     }),
 }));
 
@@ -69,6 +69,7 @@ beforeEach(() => {
     svcMock.saveConnection.mockReset();
     svcMock.deleteConnection.mockReset();
     svcMock.lookupVpns.mockReset();
+    svcMock.listAccess.mockReset();
     toastMock.showToast.mockReset();
 });
 
@@ -283,7 +284,7 @@ describe('connection-management — create / edit form', () => {
         // Edit b1 (first row) — passwords arrive blank from the list.
         el(container, '#conn-mgmt-rows').querySelectorAll('tr')[0]
             .querySelector<HTMLButtonElement>('.conn-mgmt-edit')!.click();
-        expect(el<HTMLInputElement>(container, '#conn-mgmt-broker').disabled).toBe(true);
+        expect(el<HTMLInputElement>(container, '#conn-mgmt-broker').disabled).toBe(false);
         el<HTMLButtonElement>(container, '#btn-conn-mgmt-save').click();
         await vi.waitFor(() => expect(svcMock.saveConnection).toHaveBeenCalled());
         const sent = svcMock.saveConnection.mock.calls[0][0];
@@ -900,5 +901,154 @@ describe('connection-management -- Retrieve VPNs', () => {
         await vi.waitFor(() => expect(retrieve(container).disabled).toBe(false));
         expect(vpnRows(container)).toEqual([]);
         expect(toastMock.showToast).not.toHaveBeenCalled();
+    });
+});
+
+describe('connection-management -- rename', () => {
+    const row = (brokers: string) => ({ brokers, msgVpns: '*', queues: '*' });
+    const USERS = [
+        { username: 'exact', operate: [row('b1')], readOnly: [] },
+        { username: 'pattern', operate: [], readOnly: [row('b*')] },
+        { username: '<i>newcomer</i>', operate: [row('x*')], readOnly: [] },
+    ];
+    const listed = () => ({ ok: true, data: { users: USERS } });
+    const broker = (c: HTMLElement) => el<HTMLInputElement>(c, '#conn-mgmt-broker');
+    const box = (c: HTMLElement) => el<HTMLInputElement>(c, '#conn-mgmt-rename-access');
+    const affected = (c: HTMLElement) => [...el(c, '#conn-mgmt-rename-affected').children].map(p => p.textContent);
+    const click = (c: HTMLElement, sel: string) => el<HTMLButtonElement>(c, sel).click();
+    function type(c: HTMLElement, name: string): void {
+        broker(c).value = name;
+        broker(c).dispatchEvent(new Event('input'));
+    }
+    function switchOff(c: HTMLElement): void {
+        box(c).checked = false;
+        box(c).dispatchEvent(new Event('change'));
+    }
+    async function editing() {
+        const { container, ctx } = await setup();
+        svcMock.listAccess.mockResolvedValue(listed());
+        svcMock.saveConnection.mockResolvedValue(saved());
+        el(container, '#conn-mgmt-rows').querySelector<HTMLButtonElement>('.conn-mgmt-edit')!.click();
+        return { container, ctx };
+    }
+
+    it('shows the block only while the edited name differs, switched on, and reads the users once', async () => {
+        const { container } = await editing();
+        expect(broker(container).disabled).toBe(false);
+        expect(hidden(container, '#conn-mgmt-rename')).toBe(true);
+        expect(svcMock.listAccess).not.toHaveBeenCalled();
+
+        type(container, 'x9');
+        expect(hidden(container, '#conn-mgmt-rename')).toBe(false);
+        expect(box(container).checked).toBe(true);
+        expect(affected(container)).toEqual(['Reading which users are affected...']);
+        for (const name of ['', ' b1 ']) {
+            type(container, name);
+            expect(hidden(container, '#conn-mgmt-rename')).toBe(true);
+        }
+        type(container, 'x9');
+        await vi.waitFor(() => expect(affected(container)).toHaveLength(2));
+        expect(svcMock.listAccess).toHaveBeenCalledTimes(1);
+    });
+
+    it('lists who loses and gains access as the name is typed and the switch is turned, names as text', async () => {
+        const { container } = await editing();
+        type(container, 'x9');
+        await vi.waitFor(() => expect(affected(container)).toEqual([
+            'Lose access on new connects: pattern', 'Gain access on new connects: <i>newcomer</i>',
+        ]));
+        expect(container.querySelector('i')).toBeNull();
+        switchOff(container);
+        expect(affected(container)).toEqual([
+            'Lose access on new connects: exact, pattern', 'Gain access on new connects: <i>newcomer</i>',
+        ]);
+        box(container).checked = true;
+        box(container).dispatchEvent(new Event('change'));
+        type(container, 'b9');
+        expect(affected(container)).toEqual(["No one's access changes."]);
+    });
+
+    it.each([[true], [false]])('saves under the saved name with the rename and updateAccess %s', async (updateAccess) => {
+        const { container } = await editing();
+        type(container, ' b9 ');
+        if (!updateAccess) switchOff(container);
+        click(container, '#btn-conn-mgmt-save');
+        await vi.waitFor(() => expect(svcMock.saveConnection).toHaveBeenCalledTimes(1));
+        expect(svcMock.saveConnection).toHaveBeenCalledWith(
+            expect.objectContaining({ broker: 'b1', rev: 4 }), { to: 'b9', updateAccess },
+        );
+    });
+
+    it('sends no rename once the name is put back', async () => {
+        const { container } = await editing();
+        type(container, 'b9');
+        type(container, 'b1');
+        click(container, '#btn-conn-mgmt-save');
+        await vi.waitFor(() => expect(svcMock.saveConnection).toHaveBeenCalledTimes(1));
+        expect(svcMock.saveConnection.mock.calls[0]).toHaveLength(1);
+    });
+
+    it("refuses another loaded connection's name before anything is sent", async () => {
+        const { container } = await editing();
+        type(container, 'b2');
+        click(container, '#btn-conn-mgmt-save');
+        expect(el(container, '#conn-mgmt-form-error').textContent).toBe('Connection "b2" already exists. Use Edit to change it.');
+        expect(svcMock.saveConnection).not.toHaveBeenCalled();
+    });
+
+    it("names the new name when the gateway says it is taken", async () => {
+        const { container } = await editing();
+        svcMock.saveConnection.mockResolvedValue(failed(409, 'exists'));
+        type(container, 'b9');
+        click(container, '#btn-conn-mgmt-save');
+        await vi.waitFor(() => expect(el(container, '#conn-mgmt-form-error').textContent)
+            .toBe('Connection "b9" already exists. Use Edit to change it.'));
+        expect(hidden(container, '#conn-mgmt-form-view')).toBe(false);
+    });
+
+    it('Retrieve VPNs after a new name is typed still sends the saved one', async () => {
+        const { container } = await editing();
+        svcMock.lookupVpns.mockResolvedValue({ ok: true, data: { vpns: [] } });
+        type(container, 'b9');
+        click(container, '#btn-conn-mgmt-retrieve-vpns');
+        await vi.waitFor(() => expect(svcMock.lookupVpns).toHaveBeenCalledWith(expect.objectContaining({ broker: 'b1' })));
+    });
+
+    it('says when the users cannot be read, and the save still goes', async () => {
+        const { container } = await editing();
+        svcMock.listAccess.mockResolvedValue(failed(500, 'internal'));
+        type(container, 'b9');
+        await vi.waitFor(() => expect(affected(container)).toEqual(['The affected users could not be read. You can still save.']));
+        click(container, '#btn-conn-mgmt-save');
+        await vi.waitFor(() => expect(svcMock.saveConnection).toHaveBeenCalledTimes(1));
+    });
+
+    it('a 401 on the user list asks the session owner to sign out', async () => {
+        const { container, ctx } = await editing();
+        const signOut = vi.fn();
+        ctx.eventBus.on('rbac:sign-out-requested', signOut);
+        svcMock.listAccess.mockResolvedValue(failed(401, 'unauthenticated'));
+        type(container, 'b9');
+        await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    });
+
+    it('drops a user list that arrives after the form was closed, and a reopened form starts switched on and empty', async () => {
+        const { container } = await editing();
+        let answer!: (res: unknown) => void;
+        svcMock.listAccess.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+        type(container, 'x9');
+        switchOff(container);
+        click(container, '#btn-conn-mgmt-cancel');
+        el(container, '#conn-mgmt-rows').querySelector<HTMLButtonElement>('.conn-mgmt-edit')!.click();
+        expect(hidden(container, '#conn-mgmt-rename')).toBe(true);
+        expect(box(container).checked).toBe(true);
+        expect(affected(container)).toEqual([]);
+
+        answer({ ok: true, data: { users: [] } });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(affected(container)).toEqual([]);
+        type(container, 'x9');
+        await vi.waitFor(() => expect(affected(container)).toContain('Lose access on new connects: pattern'));
+        expect(svcMock.listAccess).toHaveBeenCalledTimes(2);
     });
 });

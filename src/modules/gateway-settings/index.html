@@ -79,6 +79,22 @@
                 <label for="gw-set-session-connectsPerMinute">Broker connects per user per minute</label>
                 <input type="number" id="gw-set-session-connectsPerMinute" class="form-control" min="1" max="1000" step="1">
             </div>
+            <div class="form-group" data-key="session.connectRetries">
+                <label for="gw-set-session-connectRetries">Messaging connect retries</label>
+                <input type="number" id="gw-set-session-connectRetries" class="form-control" min="0" max="10" step="1">
+            </div>
+            <div class="form-group" data-key="session.connectTimeoutSeconds">
+                <label for="gw-set-session-connectTimeoutSeconds">Messaging connect timeout (seconds)</label>
+                <input type="number" id="gw-set-session-connectTimeoutSeconds" class="form-control" min="1" max="60" step="1">
+            </div>
+            <div class="form-group" data-key="session.reconnectRetries">
+                <label for="gw-set-session-reconnectRetries">Messaging reconnect retries</label>
+                <input type="number" id="gw-set-session-reconnectRetries" class="form-control" min="0" max="100" step="1">
+            </div>
+            <div class="form-group" data-key="session.reconnectWaitSeconds">
+                <label for="gw-set-session-reconnectWaitSeconds">Wait between messaging reconnects (seconds)</label>
+                <input type="number" id="gw-set-session-reconnectWaitSeconds" class="form-control" min="1" max="60" step="1">
+            </div>
         </div>
     </div>
 

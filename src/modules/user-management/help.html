@@ -26,14 +26,14 @@
         <li>Type the <strong>Username</strong> and the <strong>Password</strong>. The rules are in the table below.</li>
         <li>Switch on <strong>Administrator</strong> only if this person is to manage the gateway.</li>
         <li>Leave <strong>Must change password at next sign-in</strong> on, so that the person replaces the password you chose with one only they know.</li>
-        <li>In <strong>Modules</strong>, leave <strong>Deployment default</strong> selected, or choose the modules for this user (see below).</li>
+        <li>In <strong>Modules</strong>, leave <strong>Deployment default</strong> selected, or choose the modules for this user (see below). Switch off <strong>Allow message forwarding</strong> if this person is not to forward messages from Queue Browser.</li>
         <li>In <strong>Entitlements</strong>, add the rows that give the user their brokers, Message VPNs and queues (see below).</li>
         <li>Press <strong>Save</strong>. The toast <code>User saved</code> appears and the list returns with the user in it. <strong>Cancel</strong> returns to the list and keeps nothing.</li>
     </ol>
 
     <h3>The account card</h3>
     <figure class="manual-figure">
-        <img src="help/form-account.svg" width="760" height="390" alt="The user form for alice: the account card with username, password, the Administrator switch and the Must change password at next sign-in switch, and the Modules card with its switch between two answers, two module pills and an Add module button.">
+        <img src="help/form-account.svg" width="760" height="452" alt="The user form for alice: the account card with username, password, the Administrator switch and the Must change password at next sign-in switch, and the Modules card with its switch between two answers, two module pills, an Add module button and, below a line, the Allow message forwarding switch.">
         <figcaption>The first two cards of the user form, here editing alice with a list of modules of her own.</figcaption>
     </figure>
     <ol class="manual-callouts">
@@ -44,6 +44,7 @@
         <li>The switch for the user's modules, between <strong>Deployment default</strong> and <strong>Choose for this user</strong>. The answer in bold is the choice. While <strong>Choose for this user</strong> is on, a line under the switch names what the default gives.</li>
         <li>The modules the user may open, each as a pill.</li>
         <li><strong>+ Add module</strong>, which lists the modules you can still add.</li>
+        <li>The <strong>Allow message forwarding</strong> switch.</li>
     </ol>
     <table>
         <thead>
@@ -54,6 +55,7 @@
             <tr><td><strong>Password</strong></td><td>12 to 128 characters. The lower limit is the <strong>Minimum password length</strong> of Gateway Settings when that is higher than 12. The page sends the password over TLS and the gateway stores only a hash of it. It is never shown again. When you edit a user, leave the box empty to keep the stored password.</td><td>Empty</td></tr>
             <tr><td><strong>Administrator</strong></td><td>A switch. It lets the user open <code>/solAdmin</code>. It gives no access to any broker by itself: an administrator needs entitlement rows like anybody else.</td><td>Off</td></tr>
             <tr><td><strong>Must change password at next sign-in</strong></td><td>A switch. While it is on, the user's next sign-in leads only to the gateway's password page until they set a new password. See "Forcing a password change" below.</td><td>On for a new user. What is saved, when you edit one.</td></tr>
+            <tr><td><strong>Allow message forwarding</strong></td><td>A switch, in the Modules card. While it is off, Queue Browser shows this user no <strong>Forward</strong>. See "Message forwarding" below.</td><td>On for a new user. What is saved, when you edit one.</td></tr>
         </tbody>
     </table>
     <aside class="manual-note" data-kind="tip">
@@ -66,7 +68,7 @@
         <li>Change what you need. Leave <strong>Password</strong> empty unless you are setting a password.</li>
         <li>Press <strong>Save</strong>.</li>
     </ol>
-    <p>The page sends the whole user each time, so a save replaces the user's two switches, modules and both lists of entitlements with what the form shows.</p>
+    <p>The page sends the whole user each time, so a save replaces the user's three switches, modules and both lists of entitlements with what the form shows.</p>
 
     <h3>Deleting a user</h3>
     <ol class="manual-steps">
@@ -88,6 +90,14 @@
     </table>
     <p>A pill marked <code>not offered</code> is a module the gateway does not offer. It has no effect until Gateway Settings offer it, and you can remove it. The gateway never gives a user a module it does not offer.</p>
     <p>When you slide the switch back to <strong>Deployment default</strong>, the user's own list is dropped on save.</p>
+
+    <h3>Message forwarding</h3>
+    <p><strong>Allow message forwarding</strong>, under the modules, decides whether Queue Browser shows this user <strong>Forward</strong>: the button above the message table and the one on each row. It holds for all the user's queues, and for administrators too.</p>
+    <ul>
+        <li>The switch is separate from Queue Copy, which also sends messages. With forwarding off, a user who may open Queue Copy can still send with it, and the page says so under the switch: <code>This user can still send messages with Queue Copy.</code> To take that away too, leave Queue Copy out of the user's modules.</li>
+        <li>The change shows when the user's page next reads the account: on <strong>Refresh</strong> on the Connections page, on a reload, or at the next sign-in. A Forward Message window that is already open can still send.</li>
+        <li>The switch hides the buttons. It does not stop someone from sending with the Message VPN's client username outside the app: the ACL profile of that client username on the broker does.</li>
+    </ul>
 
     <h3>Entitlements</h3>
     <p>The <strong>Entitlements</strong> card decides which brokers, Message VPNs and queues the user reaches. A user without a row reaches nothing.</p>
@@ -162,6 +172,7 @@
             <tr><td><strong>No access</strong></td><td>No row matches this broker and Message VPN.</td><td>The user does not reach this Message VPN.</td></tr>
         </tbody>
     </table>
+    <p>When message forwarding is switched off for the user, the first two answers say <code>no forward</code>.</p>
     <p>Under the answer, <code>Matching row:</code> names the row that gave it, as its three boxes, and <code>Modules:</code> lists the modules the user may open, or <code>none</code>. The test reads the user as saved, never the form you have open. It cannot see the broker's own queue permissions, which still apply, and the broker and Message VPN must be in Connection Management for anyone to reach them.</p>
 
     <h3>Resetting two-factor sign-in</h3>

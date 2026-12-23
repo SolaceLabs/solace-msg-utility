@@ -10,6 +10,7 @@
  * Mock-only.
  */
 import { DEMO_ACCOUNTS } from '../gateway/seed';
+import { forwardingOf } from '../gateway/store';
 import type { Gateway } from '../gateway';
 import type { Page } from '../gateway/pages';
 import { authenticatorSection } from './authenticator';
@@ -69,7 +70,7 @@ export function managedSections({ gateway, navigate }: ManagedPanelDeps): HTMLEl
             const u = gateway.store.findUser(gateway.session()?.user ?? '');
             if (u) {
                 gateway.store.upsertUser({
-                    username: u.username, admin: u.admin, mustChangePassword: u.mustChangePassword, operate: [], readOnly: [], modules: u.modules,
+                    username: u.username, admin: u.admin, mustChangePassword: u.mustChangePassword, operate: [], readOnly: [], modules: u.modules, ...forwardingOf(u),
                 }, '');
             }
         }),

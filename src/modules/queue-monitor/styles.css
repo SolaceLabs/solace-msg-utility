@@ -52,8 +52,10 @@
 
 .qmon-toolbar-end {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
+    justify-content: flex-end;
+    gap: 0.5rem 1rem;
     margin-left: auto;
 }
 
@@ -63,6 +65,8 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+
+.qmon-fit { font-size: 0.875rem; }
 
 .qmon-filters {
     display: flex;
@@ -128,6 +132,27 @@
 
 .qmon-pop-end { left: auto; right: 0; }
 
+/* The Columns popover: its groups flow into two columns where the window has the room, each kept whole. */
+.qmon-pop-columns {
+    width: min(34rem, calc(100vw - 32px));
+    max-width: none;
+    max-height: min(34rem, 70vh);
+}
+
+.qmon-pop-groups {
+    flex: none;
+    columns: 2 13rem;
+    column-gap: 1.5rem;
+}
+
+.qmon-pop-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-bottom: 0.75rem;
+    break-inside: avoid;
+}
+
 .qmon-pop-title {
     margin: 0.25rem 0 0;
     font-size: 0.7rem;
@@ -161,10 +186,27 @@
 }
 
 /* Queue has no width: it takes what the others leave. The table's least width, set in code from the
- * columns shown (tableMinWidthRem in table.ts holds the same figures), keeps it readable. */
+ * columns shown (columnsWidthRem in table.ts holds the same figures), keeps it readable. */
 .qmon-col-vpn { width: 7.5rem; }
 .qmon-col-num { width: 7.25rem; }
-.qmon-col-flag { width: 6.5rem; }
+.qmon-col-wide { width: 8.5rem; }
+.qmon-col-wider { width: 9.5rem; }
+.qmon-col-text { width: 10rem; }
+.qmon-col-status { width: 8rem; }
+
+/* Fit to window: VPN and Queue never go below their least widths, 16.875rem together. Any other column keeps
+ * its width while the frame has room for them all, and otherwise takes its share of what those two leave:
+ * --qmon-rem is what 1rem of width shrinks to, from the full width of the columns shown (--qmon-full-rem,
+ * set in code). The frame is the container cqw measures; a percentage inside min() would be read as auto on
+ * a col. */
+.qmon-table-frame { container-type: inline-size; }
+
+.qmon-table-fit { --qmon-rem: calc((100cqw - 16.875rem) / (var(--qmon-full-rem) - 16.875)); }
+.qmon-table-fit .qmon-col-num { width: min(7.25rem, calc(7.25 * var(--qmon-rem))); }
+.qmon-table-fit .qmon-col-wide { width: min(8.5rem, calc(8.5 * var(--qmon-rem))); }
+.qmon-table-fit .qmon-col-wider { width: min(9.5rem, calc(9.5 * var(--qmon-rem))); }
+.qmon-table-fit .qmon-col-text { width: min(10rem, calc(10 * var(--qmon-rem))); }
+.qmon-table-fit .qmon-col-status { width: min(8rem, calc(8 * var(--qmon-rem))); }
 
 .qmon-table thead {
     position: sticky;
@@ -182,6 +224,31 @@
     padding: 0.35rem 0.6rem;
     vertical-align: top;
 }
+
+.qmon-table-fit td { padding-inline: 0.35rem; }
+
+/* VPN and Queue, always the first two columns, stay in view while the frame scrolls sideways: Queue sticks at
+ * VPN's width. The group row has one cell over both. The body's cells lie under the head, and the head's own
+ * lie over its other headings. */
+.qmon-table tr > :first-child,
+.qmon-table tr:not(.qmon-group-row) > :nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: var(--bg-card);
+}
+
+.qmon-table tr:not(.qmon-group-row) > :nth-child(2) { left: 7.5rem; }
+
+.qmon-table thead tr > :first-child,
+.qmon-table thead tr:not(.qmon-group-row) > :nth-child(2) { z-index: calc(var(--z-content) + 1); }
+
+/* The line at their right edge: a shadow, so it moves with them and lies on the group's dividing line at rest. */
+.qmon-table .qmon-group-row > :first-child,
+.qmon-table tr:not(.qmon-group-row) > :nth-child(2) { box-shadow: 1px 0 0 var(--border-color); }
+
+/* A control that takes the focus scrolls clear of the two columns, not under them. */
+.qmon-table-frame { scroll-padding-left: 16.875rem; }
 
 .qmon-group-row th {
     padding: 0.4rem 0.6rem 0;

@@ -24,6 +24,8 @@ export interface ManagedUser {
     readOnly: QGlob[];
     /** App modules this user may open; null = the deployment default. */
     modules: string[] | null;
+    /** Queue Browser shows this user no Forward. Listed only while it is on; a save stores it as sent. */
+    noForwarding?: boolean;
     /** The record's version, as listed; a save sends it back (0 = a new user). */
     rev: number;
     /** Two-factor sign-in is set up for this user. Read-only: a save never carries it. */

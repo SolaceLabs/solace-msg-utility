@@ -124,7 +124,7 @@ export function isQueueVisible(
     return matchesAny(s.operate, broker, vpn, queue) || matchesAny(s.readOnly, broker, vpn, queue);
 }
 
-/** Whether the user may forward/delete on the queue — operate rows only. */
+/** Whether the user may delete from the queue and copy into it -- operate rows only. */
 export function canOperate(
     s: ManagedSession | null | undefined,
     broker: string,
@@ -133,6 +133,15 @@ export function canOperate(
 ): boolean {
     if (!s) return true;
     return matchesAny(s.operate, broker, vpn, queue);
+}
+
+/**
+ * Whether Queue Browser offers this user Forward: the user's own switch,
+ * whatever the queue. It decides what the page shows and nothing else -- the
+ * VPN's client username can still send, which only the broker can refuse.
+ */
+export function canForward(s: ManagedSession | null | undefined): boolean {
+    return !s?.noForwarding;
 }
 
 /** What an entitlement-row set grants on one queue; see `explainAccess`. */

@@ -4,8 +4,8 @@ import {
     type DetailDeltas, type TopicsView,
 } from '../../../src/modules/queue-monitor/detail-view';
 import { MAX_RENDERED_ROWS } from '../../../src/modules/queue-monitor/table';
-import type { QueueConsumer, QueueSettings } from '../../../src/modules/queue-monitor/parse';
-import { makeDetail } from './fixtures';
+import type { QueueConsumer } from '../../../src/modules/queue-monitor/parse';
+import { UNREPORTED, makeDetail } from './fixtures';
 
 const READ_AT = new Date(2026, 0, 1, 10, 0, 7);
 const TOPICS: TopicsView = { topics: ['orders/new/>', 'orders/*/created'], readAt: READ_AT, error: null };
@@ -41,12 +41,6 @@ function section(root: HTMLElement, heading: string): HTMLElement {
 function settings(root: HTMLElement): Record<string, string> {
     return Object.fromEntries([...root.querySelectorAll('.qmon-prop')].map(p => [text(p.querySelector('dt')), text(p.querySelector('dd'))]));
 }
-
-const NO_SETTINGS: QueueSettings = {
-    access: null, durable: null, owner: null, permission: null, maxMsgSize: null, maxUnacked: null,
-    deadMessageQueue: null, respectTtl: null, maxTtl: null, redelivery: null, maxRedelivery: null,
-    deliveryDelay: null, rejectOnDiscard: null, spoolAlert: null, bindAlert: null,
-};
 
 describe('queue-monitor/detail-view', () => {
     describe('diffDetail', () => {
@@ -129,8 +123,9 @@ describe('queue-monitor/detail-view', () => {
             expect(root.querySelector('[style]')).toBeNull();
         });
 
-        it('keeps a decimal for a share under 10 percent and stops the meter at 100 percent', () => {
+        it('gives the share with at most one decimal and stops it at 100 percent', () => {
             expect(sub(stat(render(makeDetail({ usage: 26214400 })), 'In the queue', 'Spool usage'))).toBe('0.5% of the 5,000 MB quota');
+            expect(sub(stat(render(makeDetail({ usage: 2374000000 })), 'In the queue', 'Spool usage'))).toBe('45.3% of the 5,000 MB quota');
             const over = stat(render(makeDetail({ usage: 6000 * 1048576 })), 'In the queue', 'Spool usage');
             expect(sub(over)).toBe('100% of the 5,000 MB quota');
             expect(over.querySelector<HTMLElement>('[data-meter]')!.dataset.meter).toBe('100.0');
@@ -312,8 +307,7 @@ describe('queue-monitor/detail-view', () => {
         });
 
         it('says "no limit" for a zero limit and "None" for a queue without a dead message queue', () => {
-            const base = makeDetail().settings;
-            const shown = settings(render(makeDetail({ settings: { ...base, maxTtl: 0, maxRedelivery: 0, deadMessageQueue: null, durable: false } })));
+            const shown = settings(render(makeDetail({ maxTtl: 0, maxRedelivery: 0, deadMessageQueue: null, durable: false })));
             expect(shown['Maximum TTL']).toBe('0 (no limit)');
             expect(shown['Maximum redeliveries']).toBe('0 (no limit)');
             expect(shown['Dead message queue']).toBe('None');
@@ -321,23 +315,19 @@ describe('queue-monitor/detail-view', () => {
         });
 
         it('writes an alert with no clear level, and an alert with no set level', () => {
-            const base = makeDetail().settings;
-            const shown = settings(render(makeDetail({
-                settings: { ...base, spoolAlert: { set: 25, clear: null }, bindAlert: { set: null, clear: 60 } },
-            })));
+            const shown = settings(render(makeDetail({ spoolAlert: { set: 25, clear: null }, bindAlert: { set: null, clear: 60 } })));
             expect(shown['Spool usage alert']).toBe('at 25%');
             expect(shown['Consumer count alert']).toBe('-');
         });
 
         it('shows a dash for every setting the broker did not report', () => {
-            const shown = settings(render(makeDetail({ quotaMb: null, maxBinds: null, settings: { ...NO_SETTINGS, deadMessageQueue: '#DMQ' } })));
+            const shown = settings(render(makeDetail({ ...UNREPORTED, deadMessageQueue: '#DMQ', spoolAlert: null, bindAlert: null })));
             expect(Object.entries(shown).filter(([, v]) => v !== '-').map(([k]) => k)).toEqual(['Dead message queue']);
             expect(Object.keys(shown)).toHaveLength(17);
         });
 
         it('writes a hostile owner as text', () => {
-            const base = makeDetail().settings;
-            const root = render(makeDetail({ settings: { ...base, owner: '<img src=x onerror=alert(1)>', deadMessageQueue: '<b>q</b>' } }));
+            const root = render(makeDetail({ owner: '<img src=x onerror=alert(1)>', deadMessageQueue: '<b>q</b>' }));
             expect(root.querySelector('img, b')).toBeNull();
             expect(settings(root)['Owner']).toBe('<img src=x onerror=alert(1)>');
         });

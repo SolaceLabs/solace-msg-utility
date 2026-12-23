@@ -23,7 +23,6 @@ import { ui } from './ui.js';
 import { createServiceSolace, type SolaceConnectionHooks } from '../../core/services/solace-client';
 import { createServiceSemp, type SempConnectionHooks } from '../../core/services/semp-client';
 import { showToast } from '../../core/toast';
-import { INPUT_DEBOUNCE_MS } from '../../core/timing';
 import { logger } from '../../core/logger';
 import { required } from '../../core/dom';
 import { normalizeUrlPath, generateUuid, sdkClientName, sempAccountError, clientUsernameError } from '../../core/utils';
@@ -31,7 +30,8 @@ import { createOptionalField } from '../../core/optional-field';
 import { createBrokerHosts } from '../../core/connections/broker-hosts';
 import { isHostedDeployment, limitSchemeOptions, probeDeployment, usableScheme } from '../../core/hosted';
 import { DEFAULT_CONN_CONFIG } from '../../core/connections/conn-modes';
-import { DEFAULT_MAX_MESSAGES_PER_QUEUE, MAX_MESSAGES_PER_QUEUE } from '../../core/connections/defaults';
+import { DEFAULT_MAX_MESSAGES_PER_QUEUE } from '../../core/connections/defaults';
+import { createClientNameIdField, createMaxMessagesField } from './session-fields';
 import { createVpnSwitch, type CheckConnectionRequest } from './vpn-switch';
 import type { AppContext, ConnectionConfig, SolaceConfig, SempConfig } from '../../core/types';
 
@@ -325,98 +325,19 @@ export function installDirect(app: AppContext, opts: DirectConnectionOptions = {
 
     // 5. Wire Click Handlers
 
-    // Max-messages cap: integer, 1..MAX_MESSAGES_PER_QUEUE. Inline error on blur + blocks save.
-    function validateMaxMessages(): number | null {
-        const raw = els.elMaxMessages.value.trim();
-        const n = Number(raw);
-        let err: string | null = null;
-        if (raw === '' || !Number.isFinite(n) || !Number.isInteger(n)) {
-            err = 'Must be a whole number.';
-        } else if (n < 1) {
-            err = 'Must be at least 1.';
-        } else if (n > MAX_MESSAGES_PER_QUEUE) {
-            err = `Must not exceed ${MAX_MESSAGES_PER_QUEUE}.`;
-        }
-        if (err) {
-            els.elMaxMessages.classList.add('is-invalid');
-            els.elMaxMessagesError.textContent = err;
-            return null;
-        }
-        els.elMaxMessages.classList.remove('is-invalid');
-        els.elMaxMessagesError.textContent = '';
-        return n;
-    }
-    // Debounced input validation: blur fires immediately (cancelling any pending
-    // input timer); typing schedules validation INPUT_DEBOUNCE_MS after the last
-    // keystroke. Gives the user time to finish typing before an error appears and
-    // keeps the eager-clear UX when correcting a previously-invalid value.
-    let validateTimer: ReturnType<typeof setTimeout> | null = null;
-    els.elMaxMessages.addEventListener('blur', () => {
-        if (validateTimer !== null) {
-            clearTimeout(validateTimer);
-            validateTimer = null;
-        }
-        validateMaxMessages();
-    });
-    els.elMaxMessages.addEventListener('input', () => {
-        if (validateTimer !== null) clearTimeout(validateTimer);
-        validateTimer = setTimeout(() => {
-            validateTimer = null;
-            validateMaxMessages();
-        }, INPUT_DEBOUNCE_MS);
-    });
-
-    // Client Name Identifier: 1..100 chars, alphanumeric + !@#$%^&*-=_+/.,
-    // Validated on blur and at save/connect time. The HTML maxlength attribute
-    // caps typed length; this regex catches paste and disallowed characters.
-    const CLIENT_NAME_ID_REGEX = /^[A-Za-z0-9!@#$%^&*\-=_+/.,]{1,100}$/;
-    function validateClientNameId(): string | null {
-        // Trim before validating so surrounding whitespace (typically from
-        // paste) doesn't flag an otherwise-valid identifier — the trimmed
-        // value is also what gets forwarded to the SDK.
-        const raw = els.elSolClientNameId.value.trim();
-        let err: string | null = null;
-        if (!raw) {
-            err = 'Identifier is required.';
-        } else if (raw.length > 100) {
-            err = 'Must not exceed 100 characters.';
-        } else if (!CLIENT_NAME_ID_REGEX.test(raw)) {
-            err = 'Allowed: letters, digits, and !@#$%^&*-=_+/.,';
-        }
-        if (err) {
-            els.elSolClientNameId.classList.add('is-invalid');
-            els.elSolClientNameIdError.textContent = err;
-            return null;
-        }
-        els.elSolClientNameId.classList.remove('is-invalid');
-        els.elSolClientNameIdError.textContent = '';
-        return raw;
-    }
-    // Normalize on blur: write the trimmed value back to the input so the
-    // displayed string matches what's forwarded to the SDK. If the result
-    // is empty (whitespace-only paste, manual clear), autofill a fresh
-    // UUID rather than leave the field invalid — keeps the form in a
-    // ready-to-connect state without an extra error round-trip.
-    els.elSolClientNameId.addEventListener('blur', () => {
-        const trimmed = els.elSolClientNameId.value.trim();
-        els.elSolClientNameId.value = trimmed === '' ? generateUuid() : trimmed;
-        validateClientNameId();
-    });
-    els.elSolClientNameId.addEventListener('input', () => {
-        // Clear stale error eagerly while the user is correcting; full
-        // validation runs on blur to avoid red-flashing mid-edit.
-        els.elSolClientNameId.classList.remove('is-invalid');
-        els.elSolClientNameIdError.textContent = '';
-    });
+    // The two session settings (session-fields.ts): inline errors, and no
+    // save or connect with an invalid value. A blank identifier is filled.
+    const maxMessagesField = createMaxMessagesField(els.elMaxMessages, els.elMaxMessagesError);
+    const clientNameIdField = createClientNameIdField(els.elSolClientNameId, els.elSolClientNameIdError, { blank: 'generate' });
 
     // Save
     els.btnSave.addEventListener('click', () => {
-        const maxMessages = validateMaxMessages();
+        const maxMessages = maxMessagesField.validate();
         if (maxMessages === null) {
-            // Inline error already shown by validateMaxMessages — block save.
+            // The field shows the error: block the save.
             return;
         }
-        const clientNameId = validateClientNameId();
+        const clientNameId = clientNameIdField.validate();
         if (clientNameId === null) {
             return;
         }
@@ -477,8 +398,7 @@ export function installDirect(app: AppContext, opts: DirectConnectionOptions = {
         // always meant to hold a value, and a fresh UUID matches the
         // initial-load behavior.
         els.elSolClientNameId.value = generateUuid();
-        els.elSolClientNameId.classList.remove('is-invalid');
-        els.elSolClientNameIdError.textContent = '';
+        clientNameIdField.clear();
         ui.setAuthMode('basic');
 
         els.elSempProtocol.value = 'https';
@@ -508,7 +428,7 @@ export function installDirect(app: AppContext, opts: DirectConnectionOptions = {
         const userProblem = ui.getAuthMode() === 'basic' ? clientUsernameError(els.elSolUser.value) : null;
         if (!els.elSolUser.value.trim() || userProblem) { ui.showError(els.elSolUser, true); valid = false; } else ui.showError(els.elSolUser, false);
         ui.showConnectError(els.elSolError, userProblem);
-        if (validateClientNameId() === null) valid = false;
+        if (clientNameIdField.validate() === null) valid = false;
         return valid;
     }
 
@@ -539,7 +459,7 @@ export function installDirect(app: AppContext, opts: DirectConnectionOptions = {
         // Match the other Advanced Settings fields: read live from input at
         // connect time. A separate Save click persists to localStorage, but
         // the *current session* uses whatever the modal shows right now.
-        const maxMessages = validateMaxMessages();
+        const maxMessages = maxMessagesField.validate();
         if (maxMessages !== null) {
             eventBus.emit('config:max-messages-changed', { value: maxMessages });
         }

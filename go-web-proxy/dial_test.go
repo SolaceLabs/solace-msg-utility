@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func dialBody(broker, vpn string) string {
@@ -20,7 +21,8 @@ func TestDial_IssuesTheVPNCredential(t *testing.T) {
 	e := newManagedEnv(t, nil)
 	rec := e.do("POST", "/managed/dial", dialBody("b1", "v1"), e.cookie("viewer", false))
 	expect(t, rec, http.StatusOK, "")
-	if want := `{"smfPath":"/managed/smf/b1/v1","vpn":"v1","user":"u1","pass":"cli-b1v1-pw"}` + "\n"; rec.Body.String() != want {
+	if want := `{"smfPath":"/managed/smf/b1~` + connNo(1) + `/v1","vpn":"v1","user":"u1","pass":"cli-b1v1-pw",` +
+		`"sdk":{"connectRetries":1,"connectTimeoutMs":10000,"reconnectRetries":1,"reconnectWaitMs":3000}}` + "\n"; rec.Body.String() != want {
 		t.Errorf("body:\n got %s\nwant %s", rec.Body.String(), want)
 	}
 	if rec.Header().Get("Content-Type") != "application/json" || rec.Header().Get("Cache-Control") != "no-store" {
@@ -46,7 +48,7 @@ func TestDial_PathRoundTripsThroughTheGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, ok := parseSMFPath(got.SMFPath)
-	if got.SMFPath != "/managed/smf/b3/a%20b%2Fc" || !ok || p.broker != "b3" || p.vpn != "a b/c" {
+	if got.SMFPath != "/managed/smf/b3~"+connNo(3)+"/a%20b%2Fc" || !ok || p.broker != "b3" || p.id != connNo(3) || p.vpn != "a b/c" {
 		t.Errorf("smfPath %q parsed as %+v, %v", got.SMFPath, p, ok)
 	}
 }
@@ -136,6 +138,49 @@ func TestDial_ConnectsPerMinuteIsReadLive(t *testing.T) {
 	e.clock.advance(connectWindow)
 	expect(t, dial(), http.StatusOK, "")
 	expect(t, dial(), http.StatusTooManyRequests, "rate_limited")
+}
+
+// The messaging API's connect settings are read at each dial too.
+func TestDial_ConnectSettingsAreReadLive(t *testing.T) {
+	e := newManagedEnv(t, nil)
+	next := e.cfg
+	next.session.sdk = sdkConnect{connectRetries: 0, timeout: 15 * time.Second, reconnectRetries: 5, wait: 4 * time.Second}
+	e.live.apply(next)
+	rec := e.do("POST", "/managed/dial", dialBody("b1", "v1"), e.cookie("viewer", false))
+	expect(t, rec, http.StatusOK, "")
+	var got dialResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if want := (sdkJSON{ConnectRetries: 0, ConnectTimeoutMs: 15000, ReconnectRetries: 5, ReconnectWaitMs: 4000}); got.SDK != want {
+		t.Errorf("sdk: %+v, want %+v", got.SDK, want)
+	}
+}
+
+// The id decides which connection a dial means, and the answer and the audit
+// trail name that one. An id nothing has is refused like an unknown broker.
+func TestDial_TheIDDecides(t *testing.T) {
+	e := newManagedEnv(t, nil)
+	au := e.withAudit(t, auditSettings{access: true})
+	c := e.cookie("viewer", false)
+	body := func(broker, id string) string {
+		return fmt.Sprintf(`{"broker":%q,"vpn":"v1","id":%q}`, broker, id)
+	}
+	rec := e.do("POST", "/managed/dial", body("a-former-name", connNo(1)), c)
+	expect(t, rec, http.StatusOK, "")
+	var got dialResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if want := smfPathFor("b1", connNo(1), "v1"); got.SMFPath != want {
+		t.Errorf("smfPath %q, want %q", got.SMFPath, want)
+	}
+	if last := au.entries(t); last[len(last)-1].Target != "b1/v1" {
+		t.Errorf("the audit trail names %q, want b1/v1", last[len(last)-1].Target)
+	}
+	for _, id := range []string{connNo(2), connNo(99), "b1"} { // another connection's, nobody's, not an id
+		expect(t, e.do("POST", "/managed/dial", body("b1", id), c), http.StatusNotFound, "not_found")
+	}
 }
 
 // A secret marshals as itself and nothing else prints it.

@@ -235,6 +235,13 @@ describe('ConnectionsModule', () => {
         expect((container.querySelector('#sol-connect-timeout') as HTMLInputElement).value).toBe(String(DEFAULT_CONNECT_TIMEOUT_MS));
     });
 
+    // HTML cannot import the constant: both forms' Max Messages inputs repeat it.
+    it.each(['#sol-max-messages', '#managed-max-messages'])('caps %s at the largest message cap', (selector) => {
+        document.body.replaceChildren(); // jsdom looks an id up in the document, where the Direct form has it too
+        const input = loadModuleDOM('connections', 'managed').querySelector(selector) as HTMLInputElement;
+        expect(input.getAttribute('max')).toBe(String(MAX_MESSAGES_PER_QUEUE));
+    });
+
     describe('max-messages cap validation', () => {
         it('persists a valid integer value to localStorage on Save (without emitting — Connect is the only emitter)', async () => {
             vi.useFakeTimers();

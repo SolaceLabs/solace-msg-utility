@@ -18,6 +18,10 @@
  * credential at the moment of connecting and hands it to the caller's
  * `connect` callback only. Nothing here keeps it, and a reconnect dials again.
  *
+ * A broker goes by its name everywhere in the app. Its id travels with it to
+ * the gateway only, so a connection that is up stays with its broker when an
+ * administrator renames it (go-web-proxy/connid.go).
+ *
  * The gateway calls are attached by the managed entry (`attachDialer`, from
  * `createManagedService`), so the `/managed/*` endpoint paths stay out of every
  * bundle without the managed UI. The writer is the module owning the managed
@@ -32,7 +36,7 @@
  * that a gateway session exists.
  */
 import { generateUuid, sdkClientName } from '../utils';
-import { DEFAULT_MAX_MESSAGES_PER_QUEUE, PROVISIONED_SDK_CONNECT } from '../connections/defaults';
+import { DEFAULT_MAX_MESSAGES_PER_QUEUE } from '../connections/defaults';
 import { managedErrorMessage, type ManagedResult } from './managed-api';
 import type { DialResponse, ManagedProfile } from './managed-service';
 // Straight from the connection-domain source rather than the `../types` barrel,
@@ -55,8 +59,8 @@ type DialConn = SolaceDial | SempDial;
 
 /** The gateway calls `dial` needs; `ManagedService` provides them. */
 export interface ManagedDialer {
-    dial(broker: string, vpn: string): Promise<ManagedResult<DialResponse>>;
-    relayBase(broker: string): string;
+    dial(broker: string, id: string, vpn: string): Promise<ManagedResult<DialResponse>>;
+    relayBase(broker: string, id: string): string;
 }
 
 export interface ManagedProfileStore {
@@ -81,8 +85,11 @@ export interface ManagedProfileStore {
      * provisioned (which also closes the connect-click-vs-logout race), or the
      * gateway refuses the dial; `isSessionEnded` tells a refusal because the
      * gateway session ended.
+     *
+     * `clientNameId` is the identifier a Solace dial's client name ends in;
+     * left out or blank, each dial generates one.
      */
-    dial(target: SolaceTarget, cb: { connect(conn: SolaceDial): void | Promise<void> }): Promise<void>;
+    dial(target: SolaceTarget, cb: { connect(conn: SolaceDial): void | Promise<void>; clientNameId?: string }): Promise<void>;
     dial(target: SempTarget, cb: { connect(conn: SempDial): void | Promise<void> }): Promise<void>;
 }
 
@@ -117,8 +124,8 @@ export function createManagedProfile(): ManagedProfileStore {
     let profile: ManagedProfile | null = null;
     let dialer: ManagedDialer | null = null;
 
-    /** The dialer, once the target is known to be provisioned. */
-    function provisioned(target: { broker: string; vpn?: string; kind: 'solace' | 'semp' }): ManagedDialer {
+    /** The dialer and the broker's id, once the target is known to be provisioned. */
+    function provisioned(target: { broker: string; vpn?: string; kind: 'solace' | 'semp' }): { d: ManagedDialer; id: string } {
         if (!profile || !dialer) {
             throw new Error('Connecting requires a sign-in session; none is active.');
         }
@@ -129,7 +136,7 @@ export function createManagedProfile(): ManagedProfileStore {
         if (target.kind === 'solace' && !conn.msgVpns.some(v => v.name === target.vpn)) {
             throw new Error(`VPN "${target.vpn}" is not provisioned on broker "${target.broker}".`);
         }
-        return dialer;
+        return { d: dialer, id: conn.id };
     }
 
     return {
@@ -153,15 +160,15 @@ export function createManagedProfile(): ManagedProfileStore {
 
         async dial(
             target: { broker: string; vpn?: string; kind: 'solace' | 'semp' },
-            cb: { connect(conn: DialConn): void | Promise<void> },
+            cb: { connect(conn: DialConn): void | Promise<void>; clientNameId?: string },
         ): Promise<void> {
-            const d = provisioned(target);
+            const { d, id } = provisioned(target);
             if (target.kind === 'semp') {
-                const cfg: SempConfig = { protocol: 'https', port: '', urlPath: '', user: '', relayBase: d.relayBase(target.broker) };
+                const cfg: SempConfig = { protocol: 'https', port: '', urlPath: '', user: '', relayBase: d.relayBase(target.broker, id) };
                 await cb.connect({ kind: 'semp', cfg, broker: target.broker });
                 return;
             }
-            const res = await d.dial(target.broker, target.vpn as string);
+            const res = await d.dial(target.broker, id, target.vpn as string);
             if (!res.ok) {
                 throw Object.assign(new Error(managedErrorMessage(res)), { code: res.code });
             }
@@ -174,10 +181,12 @@ export function createManagedProfile(): ManagedProfileStore {
             }
             // Connection identity is owned here so the clientName always matches
             // the clientNameId inside the cfg it is composed from.
-            const clientNameId = generateUuid();
+            const clientNameId = cb.clientNameId?.trim() || generateUuid();
+            const { sdk } = res.data;
             const cfg: SolaceConfig = {
                 protocol: 'wss', port: '', urlPath: '', vpn: res.data.vpn, user: res.data.user,
-                authMode: 'basic', ...PROVISIONED_SDK_CONNECT,
+                authMode: 'basic', connectRetries: sdk.connectRetries, connectTimeout: sdk.connectTimeoutMs,
+                reconnectRetries: sdk.reconnectRetries, reconnectWait: sdk.reconnectWaitMs,
                 maxMessagesPerQueue: DEFAULT_MAX_MESSAGES_PER_QUEUE, clientNameId, smfPath: res.data.smfPath,
             };
             const clientName = sdkClientName(clientNameId);

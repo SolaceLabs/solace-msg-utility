@@ -24,3 +24,7 @@
 .conn-mgmt-port {
     flex: 0 0 100px;
 }
+
+.conn-mgmt-rename > .switch-field {
+    margin-bottom: 0.5rem;
+}

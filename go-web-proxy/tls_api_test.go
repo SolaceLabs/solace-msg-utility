@@ -346,6 +346,9 @@ func TestTLSAPI_ReplaceWritesSwapsAndAudits(t *testing.T) {
 	if e.tls.served() != fingerprintOf(next.cert) {
 		t.Error("the new certificate is served at once")
 	}
+	if rec.Header().Get("Connection") != "close" {
+		t.Error("the connection the replacement came over was made with the old certificate, so the answer ends it")
+	}
 	au.expect(t, auditEntry{
 		Actor: "admin", Action: "tls.certificate.replace", Outcome: auditOK,
 		Msg: "admin replaced the gateway certificate (subject CN=next, expires " + got.NotAfter + ")",

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -168,7 +167,7 @@ func defaultConfig() config {
 		defaultConn:     connDirect,
 		session: sessionLimits{
 			idle: 10 * time.Minute, absolute: 30 * time.Minute,
-			ticket: defaultTicketTTL, connects: defaultConnectsPerMinute,
+			ticket: defaultTicketTTL, connects: defaultConnectsPerMinute, sdk: defaultSDKConnect,
 		},
 		login: loginLimits{
 			maxFailures:       5,
@@ -534,13 +533,12 @@ func serveUntilStopped(p process, restart *bool) error {
 	handler := withClient(lv, accessLog(recoverPanics(clientACL(lv, root, accessLogger), base.With("component", "http")), accessLogger))
 
 	srv := &http.Server{
-		Handler:           handler,
+		Handler:           tm.cert.closeOutdated(handler),
+		ConnContext:       tm.cert.connContext,
+		ConnState:         tm.cert.connState,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
-		TLSConfig: &tls.Config{
-			MinVersion:     tls.VersionTLS12,
-			GetCertificate: tm.cert.getCertificate,
-		},
+		TLSConfig:         tm.cert.serverTLS(),
 		// net/http's own errors go to the same log, at info: they are mostly
 		// TLS handshakes a client gave up on. A handler panic never gets here
 		// (recoverPanics logs it at error).
